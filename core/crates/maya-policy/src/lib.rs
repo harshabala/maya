@@ -52,11 +52,36 @@ mod tests {
     use uuid::Uuid;
 
     fn plan(class: RiskClass) -> ActionPlan {
+        use maya_rpc::{
+            CompatibilityStatus, EcuMatch, EvidenceRef, Preconditions, RollbackSpec,
+            VerificationStep,
+        };
         ActionPlan {
             schema_version: 1,
             plan_id: Uuid::nil(),
             intent: "test".into(),
             vehicle_id: "maya".into(),
+            ecu_match: EcuMatch {
+                logical_address: "19".into(),
+                allowed_part_numbers: vec![],
+                allowed_datasets: vec![],
+            },
+            preconditions: Preconditions::default(),
+            compatibility: CompatibilityStatus::Unknown,
+            evidence: vec![EvidenceRef {
+                id: "t1".into(),
+                tier: None,
+                note: None,
+            }],
+            verification: vec![VerificationStep {
+                operation: "READ".into(),
+                target: None,
+                expected: None,
+            }],
+            rollback: RollbackSpec {
+                use_captured_pre_value: true,
+                value: None,
+            },
             evidence_ids: vec![],
             assumptions: vec![],
             proposed_recipe_id: None,

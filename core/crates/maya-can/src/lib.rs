@@ -259,6 +259,12 @@ mod tests {
     }
 
     #[test]
+    fn malformed_adapter_fixture_is_rejected() {
+        let dump = include_str!("../../../../fixtures/replay/malformed-adapter.slcan");
+        assert!(parse_slcan_dump(dump).is_err());
+    }
+
+    #[test]
     fn round_trip_extended_and_remote() {
         for line in ["T00000ABC21122\r", "r1230\r", "R1A2B3C4D4\r"] {
             let SlcanMessage::Frame(f) = parse_slcan_line(line).unwrap() else {

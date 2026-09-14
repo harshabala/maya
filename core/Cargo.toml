@@ -7,6 +7,7 @@ members = [
     "crates/maya-can",
     "crates/maya-adapter",
     "crates/maya-simulator",
+    "crates/maya-knowledge",
     "crates/maya-daemon",
 ]
 

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "pack_id": "generic-obd",
+  "kind": "generic-obd",
+  "version": "1.0.0",
+  "title": "Generic OBD-II (offline documentation)",
+  "definitions_file": "definitions.json",
+  "content_sha256": "04bb2fc9f639417e57ec7f500c42db4d470e6fba3086f0cc3128bf7d144de877",
+  "provenance": {
+    "source": "SAE J1979 public PID names, subset only",
+    "license": "documentation",
+    "retrieved_at": "2026-09-14"
+  }
+}

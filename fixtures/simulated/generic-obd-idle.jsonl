@@ -1,0 +1,5 @@
+{"schema_version":1,"kind":"maya.raw_can","write_capable":false}
+{"timestamp_ns":0,"direction":"rx","channel":"obd_can","arbitration_id":272,"extended":false,"dlc":8,"data_hex":"AA00000000000000","remote":false}
+{"timestamp_ns":1000000,"direction":"rx","channel":"obd_can","arbitration_id":280,"extended":false,"dlc":8,"data_hex":"AA01000000000000","remote":false}
+{"timestamp_ns":2000000,"direction":"rx","channel":"obd_can","arbitration_id":544,"extended":false,"dlc":8,"data_hex":"AA02000000000000","remote":false}
+{"timestamp_ns":3000000,"direction":"rx","channel":"obd_can","arbitration_id":784,"extended":false,"dlc":8,"data_hex":"AA03000000000000","remote":false}

@@ -1,0 +1,11 @@
+{
+  "kind": "maya-verified",
+  "definitions": [
+    {
+      "identifier": "PROFILE_MAYA",
+      "name": "Maya seed profile",
+      "kind": "vehicle_profile",
+      "description": "Default 2018 Octavia 5E L&K seed. Not a live ECU identity. No executable recipes in this pack."
+    }
+  ]
+}

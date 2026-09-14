@@ -14,6 +14,8 @@ pub struct CaptureStartParams {
     pub path: Option<String>,
     #[serde(default)]
     pub bitrate: Option<u32>,
+    #[serde(default)]
+    pub vehicle_id: Option<String>,
 }
 
 #[derive(Default)]
@@ -152,9 +154,14 @@ pub fn start_capture(
     };
 
     let now = chrono::Utc::now().to_rfc3339();
+    let vehicle_id = params
+        .vehicle_id
+        .clone()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "maya".into());
     let session = CaptureSession {
         id: session_id.clone(),
-        vehicle_id: "maya".into(),
+        vehicle_id,
         adapter_identity: Some(source.identity().label),
         firmware_identity: None,
         device_path: params.path.clone(),

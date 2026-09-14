@@ -1,13 +1,16 @@
 use crate::capture::{list_fixtures, start_capture, CaptureRuntime, CaptureStartParams};
+use crate::packs::import_available_packs;
 use maya_adapter::discover_serial_candidates;
 use maya_can::sha256_hex;
+use maya_knowledge::load_pack;
 use maya_policy::decide;
 use maya_rpc::{
-    ActionPlan, HealthResult, HelloResult, OperatingMode, RpcRequest, RpcResponse,
-    SubmitPlanResult, CORE_VERSION, PROTOCOL_VERSION,
+    validate_action_plan, validate_feature_recipe, ActionPlan, FeatureRecipe, HealthResult,
+    HelloResult, OperatingMode, RpcRequest, RpcResponse, SubmitPlanResult, CORE_VERSION,
+    PROTOCOL_VERSION,
 };
-use maya_simulator::{seed_modules, seed_profile};
-use maya_storage::Store;
+use maya_simulator::{modules_for_kind, seed_profile};
+use maya_storage::{Store, VehicleRecord};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,7 +23,15 @@ const ALLOWED: &[&str] = &[
     "core.health",
     "core.shutdown",
     "vehicle.get_profile",
+    "vehicle.list",
+    "vehicle.create",
+    "vehicle.select",
     "vehicle.get_module_map",
+    "pack.list",
+    "pack.import",
+    "pack.verify",
+    "pack.search",
+    "recipe.validate",
     "adapter.list",
     "adapter.discover",
     "capture.status",
@@ -64,6 +75,7 @@ impl AppState {
         std::fs::create_dir_all(&data_dir).ok();
         let store = Store::open(db)?;
         store.seed_maya_if_needed()?;
+        let _ = import_available_packs(&store, &repo_root);
         Ok(Self {
             store: Mutex::new(store),
             shutdown: AtomicBool::new(false),
@@ -140,18 +152,16 @@ impl AppState {
                 self.shutdown.store(true, Ordering::SeqCst);
                 RpcResponse::ok(req.id, json!({"ok": true}))
             }
-            "vehicle.get_profile" => {
-                RpcResponse::ok(req.id, serde_json::to_value(seed_profile()).unwrap())
-            }
-            "vehicle.get_module_map" => RpcResponse::ok(
-                req.id,
-                json!({
-                    "authoritative": false,
-                    "source": "seed_profile_unverified",
-                    "modules": seed_modules(),
-                    "note": "Gateway installation list from the vehicle always overrides this seed."
-                }),
-            ),
+            "vehicle.get_profile" => self.vehicle_profile(req.id),
+            "vehicle.list" => self.vehicle_list(req.id),
+            "vehicle.create" => self.vehicle_create(req.id, req.params),
+            "vehicle.select" => self.vehicle_select(req.id, req.params),
+            "vehicle.get_module_map" => self.vehicle_modules(req.id),
+            "pack.list" => self.pack_list(req.id),
+            "pack.import" => self.pack_import(req.id, req.params),
+            "pack.verify" => self.pack_verify(req.id, req.params),
+            "pack.search" => self.pack_search(req.id, req.params),
+            "recipe.validate" => self.recipe_validate(req.id, req.params),
             "adapter.list" | "adapter.discover" => RpcResponse::ok(
                 req.id,
                 json!({ "candidates": discover_serial_candidates() }),
@@ -186,8 +196,20 @@ impl AppState {
             ),
             "session.list" => {
                 let store = self.store.lock().expect("store");
-                match store.list_sessions() {
-                    Ok(rows) => RpcResponse::ok(req.id, json!({ "sessions": rows })),
+                let vid = req
+                    .params
+                    .get("vehicle_id")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| {
+                        store
+                            .selected_vehicle_id()
+                            .unwrap_or_else(|_| "maya".into())
+                    });
+                match store.list_sessions_for(&vid) {
+                    Ok(rows) => {
+                        RpcResponse::ok(req.id, json!({ "vehicle_id": vid, "sessions": rows }))
+                    }
                     Err(err) => RpcResponse::err(req.id, -32000, err.to_string()),
                 }
             }
@@ -218,6 +240,204 @@ impl AppState {
         }
     }
 
+    fn vehicle_list(&self, id: Option<Value>) -> RpcResponse {
+        let store = self.store.lock().expect("store");
+        match store.list_vehicles() {
+            Ok(rows) => RpcResponse::ok(
+                id,
+                json!({
+                    "selected": store.selected_vehicle_id().ok(),
+                    "vehicles": rows
+                }),
+            ),
+            Err(err) => RpcResponse::err(id, -32000, err.to_string()),
+        }
+    }
+
+    fn vehicle_profile(&self, id: Option<Value>) -> RpcResponse {
+        let store = self.store.lock().expect("store");
+        let vid = store
+            .selected_vehicle_id()
+            .unwrap_or_else(|_| "maya".into());
+        match store.get_vehicle(&vid) {
+            Ok(Some(v)) => RpcResponse::ok(id, serde_json::to_value(v).unwrap()),
+            Ok(None) => RpcResponse::ok(id, serde_json::to_value(seed_profile()).unwrap()),
+            Err(err) => RpcResponse::err(id, -32000, err.to_string()),
+        }
+    }
+
+    fn vehicle_create(&self, id: Option<Value>, params: Value) -> RpcResponse {
+        let rec = VehicleRecord {
+            id: params
+                .get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .into(),
+            nickname: params
+                .get("nickname")
+                .and_then(|v| v.as_str())
+                .unwrap_or("Unnamed")
+                .into(),
+            vin: None,
+            make: params
+                .get("make")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string()),
+            model: params
+                .get("model")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string()),
+            generation: None,
+            model_year: params.get("model_year").and_then(|v| v.as_i64()),
+            trim: None,
+            engine: None,
+            transmission: None,
+            platform: params
+                .get("platform")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string()),
+            profile_kind: params
+                .get("profile_kind")
+                .and_then(|v| v.as_str())
+                .unwrap_or("generic_obd")
+                .into(),
+            supported: params
+                .get("supported")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true),
+        };
+        if rec.id.is_empty() {
+            return RpcResponse::err(id, -32602, "id required");
+        }
+        let store = self.store.lock().expect("store");
+        match store.upsert_vehicle(&rec) {
+            Ok(()) => RpcResponse::ok(id, json!({ "ok": true, "vehicle": rec })),
+            Err(err) => RpcResponse::err(id, -32000, err.to_string()),
+        }
+    }
+
+    fn vehicle_select(&self, id: Option<Value>, params: Value) -> RpcResponse {
+        let vid = params.get("id").and_then(|v| v.as_str()).unwrap_or("");
+        let store = self.store.lock().expect("store");
+        match store.select_vehicle(vid) {
+            Ok(()) => RpcResponse::ok(id, json!({ "selected": vid })),
+            Err(err) => RpcResponse::err(id, -32000, err.to_string()),
+        }
+    }
+
+    fn vehicle_modules(&self, id: Option<Value>) -> RpcResponse {
+        let store = self.store.lock().expect("store");
+        let vid = store
+            .selected_vehicle_id()
+            .unwrap_or_else(|_| "maya".into());
+        let kind = store
+            .get_vehicle(&vid)
+            .ok()
+            .flatten()
+            .map(|v| v.profile_kind)
+            .unwrap_or_else(|| "maya".into());
+        let modules = modules_for_kind(&kind);
+        RpcResponse::ok(
+            id,
+            json!({
+                "authoritative": false,
+                "vehicle_id": vid,
+                "profile_kind": kind,
+                "source": "offline-profile",
+                "modules": modules,
+                "note": "Live gateway installation list is not read in this phase."
+            }),
+        )
+    }
+
+    fn pack_list(&self, id: Option<Value>) -> RpcResponse {
+        let store = self.store.lock().expect("store");
+        match store.list_packs() {
+            Ok(rows) => RpcResponse::ok(id, json!({ "packs": rows })),
+            Err(err) => RpcResponse::err(id, -32000, err.to_string()),
+        }
+    }
+
+    fn pack_import(&self, id: Option<Value>, params: Value) -> RpcResponse {
+        let path = params.get("path").and_then(|v| v.as_str());
+        let store = self.store.lock().expect("store");
+        if let Some(path) = path {
+            match load_pack(Path::new(path)) {
+                Ok(p) => {
+                    let provenance = serde_json::to_string(&p.manifest.provenance)
+                        .unwrap_or_else(|_| "{}".into());
+                    let _ = store.insert_pack(
+                        &p.manifest.pack_id,
+                        p.manifest.kind.as_str(),
+                        &p.manifest.version,
+                        &p.manifest.title,
+                        &provenance,
+                        &p.manifest.content_sha256,
+                        "ok",
+                    );
+                    let defs: Vec<_> = p
+                        .definitions
+                        .iter()
+                        .map(|d| {
+                            (
+                                d.identifier.clone(),
+                                d.name.clone(),
+                                d.kind.clone(),
+                                d.description.clone(),
+                            )
+                        })
+                        .collect();
+                    let _ = store.replace_pack_definitions(&p.manifest.pack_id, &defs);
+                    RpcResponse::ok(id, json!({ "ok": true, "pack_id": p.manifest.pack_id }))
+                }
+                Err(err) => RpcResponse::ok(
+                    id,
+                    json!({ "ok": false, "degraded": true, "error": err.to_string() }),
+                ),
+            }
+        } else {
+            let notes = import_available_packs(&store, &self.repo_root);
+            RpcResponse::ok(id, json!({ "ok": true, "notes": notes }))
+        }
+    }
+
+    fn pack_verify(&self, id: Option<Value>, params: Value) -> RpcResponse {
+        let path = params.get("path").and_then(|v| v.as_str()).unwrap_or("");
+        match load_pack(Path::new(path)) {
+            Ok(p) => RpcResponse::ok(
+                id,
+                json!({ "ok": true, "pack_id": p.manifest.pack_id, "sha256": p.manifest.content_sha256 }),
+            ),
+            Err(err) => RpcResponse::ok(id, json!({ "ok": false, "error": err.to_string() })),
+        }
+    }
+
+    fn pack_search(&self, id: Option<Value>, params: Value) -> RpcResponse {
+        let q = params.get("q").and_then(|v| v.as_str()).unwrap_or("");
+        let store = self.store.lock().expect("store");
+        match store.search_definitions(q) {
+            Ok(rows) => RpcResponse::ok(id, json!({ "hits": rows })),
+            Err(_) => RpcResponse::ok(id, json!({ "hits": [], "degraded": true })),
+        }
+    }
+
+    fn recipe_validate(&self, id: Option<Value>, params: Value) -> RpcResponse {
+        match serde_json::from_value::<FeatureRecipe>(params) {
+            Ok(recipe) => {
+                let errs = validate_feature_recipe(&recipe);
+                RpcResponse::ok(
+                    id,
+                    json!({
+                        "ok": errs.is_empty(),
+                        "executable": false,
+                        "errors": errs.iter().map(|e| format!("{}: {}", e.field, e.message)).collect::<Vec<_>>()
+                    }),
+                )
+            }
+            Err(err) => RpcResponse::err(id, -32602, format!("invalid recipe: {err}")),
+        }
+    }
+
     fn start(&self, id: Option<Value>, params: Value, force_replay: bool) -> RpcResponse {
         let mut params: CaptureStartParams = match serde_json::from_value(params) {
             Ok(p) => p,
@@ -230,6 +450,9 @@ impl AppState {
             return RpcResponse::err(id, -32602, "serial capture requires params.path");
         }
         let store = self.store.lock().expect("store");
+        if params.vehicle_id.is_none() {
+            params.vehicle_id = store.selected_vehicle_id().ok();
+        }
         let mut cap = self.capture.lock().expect("capture");
         match start_capture(&store, &mut cap, &self.data_dir, params) {
             Ok(status) => RpcResponse::ok(id, serde_json::to_value(status).unwrap()),
@@ -242,6 +465,21 @@ impl AppState {
             Ok(p) => p,
             Err(err) => return RpcResponse::err(id, -32602, format!("invalid ActionPlan: {err}")),
         };
+        let schema_errs = validate_action_plan(&plan);
+        if !schema_errs.is_empty() {
+            return RpcResponse::err(
+                id,
+                -32602,
+                format!(
+                    "schema rejected: {}",
+                    schema_errs
+                        .iter()
+                        .map(|e| format!("{}: {}", e.field, e.message))
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                ),
+            );
+        }
         let decision = decide(&plan);
         let store = self.store.lock().expect("store lock");
         if let Err(err) = store.insert_action_plan(
@@ -284,6 +522,23 @@ mod tests {
         (s, dir)
     }
 
+    fn sample_plan(risk: &str) -> Value {
+        json!({
+            "schema_version": 1,
+            "plan_id": "00000000-0000-0000-0000-000000000001",
+            "intent": "proposal",
+            "vehicle_id": "maya",
+            "ecu_match": {"logical_address": "19", "allowed_part_numbers": [], "allowed_datasets": []},
+            "preconditions": {"backup_current_value": true},
+            "compatibility": "VERIFIED",
+            "evidence": [{"id": "ev-1", "tier": "D"}],
+            "verification": [{"operation": "READ_IDENTITY", "target": "19"}],
+            "rollback": {"use_captured_pre_value": true},
+            "risk_class": risk,
+            "agent_confidence": 0.99
+        })
+    }
+
     fn rpc(state: &AppState, method: &str, params: Value) -> Value {
         let line = serde_json::to_string(&RpcRequest {
             jsonrpc: "2.0".into(),
@@ -308,21 +563,13 @@ mod tests {
         let (state, _d) = state();
         let v: Value = rpc(&state, "vehicle.get_profile", json!({}));
         assert!(v["result"]["vin"].is_null());
-        assert_eq!(v["result"]["verified_from_vehicle"], false);
+        assert_eq!(v["result"]["id"], "maya");
     }
 
     #[test]
     fn submitted_plan_is_never_executable() {
         let (state, _d) = state();
-        let plan = json!({
-            "schema_version": 1,
-            "plan_id": "00000000-0000-0000-0000-000000000001",
-            "intent": "raw can",
-            "vehicle_id": "maya",
-            "risk_class": "UNKNOWN_WRITE",
-            "agent_confidence": 0.99
-        });
-        let v: Value = rpc(&state, "action.submit_plan", plan);
+        let v: Value = rpc(&state, "action.submit_plan", sample_plan("UNKNOWN_WRITE"));
         assert_eq!(v["result"]["executable"], false);
         assert_eq!(v["result"]["stored"], true);
     }
@@ -417,6 +664,150 @@ mod tests {
             .unwrap()
             .display()
             .to_string()
+    }
+
+    #[test]
+    fn incomplete_action_plan_is_schema_rejected() {
+        let (state, _d) = state();
+        let v: Value = rpc(
+            &state,
+            "action.submit_plan",
+            json!({
+                "schema_version": 1,
+                "plan_id": "00000000-0000-0000-0000-000000000002",
+                "intent": "bad",
+                "vehicle_id": "maya",
+                "risk_class": "READ_ONLY"
+            }),
+        );
+        assert_eq!(v["error"]["code"], -32602);
+        let msg = v["error"]["message"].as_str().unwrap();
+        assert!(
+            msg.contains("schema rejected") || msg.contains("invalid ActionPlan"),
+            "{msg}"
+        );
+    }
+
+    #[test]
+    fn vehicles_are_isolated_and_maya_is_default() {
+        let (state, _d) = state();
+        let listed: Value = rpc(&state, "vehicle.list", json!({}));
+        assert_eq!(listed["result"]["selected"], "maya");
+        rpc(
+            &state,
+            "vehicle.create",
+            json!({
+                "id": "generic1",
+                "nickname": "Generic",
+                "make": "Toyota",
+                "profile_kind": "generic_obd"
+            }),
+        );
+        rpc(&state, "capture.start", json!({"source": "simulator"}));
+        rpc(&state, "vehicle.select", json!({"id": "generic1"}));
+        rpc(&state, "capture.start", json!({"source": "simulator"}));
+        let maya_sessions: Value = rpc(&state, "session.list", json!({"vehicle_id": "maya"}));
+        let other: Value = rpc(&state, "session.list", json!({"vehicle_id": "generic1"}));
+        assert_eq!(
+            maya_sessions["result"]["sessions"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(other["result"]["sessions"].as_array().unwrap().len(), 1);
+        assert_ne!(
+            maya_sessions["result"]["sessions"][0]["id"],
+            other["result"]["sessions"][0]["id"]
+        );
+        let mods: Value = rpc(&state, "vehicle.get_module_map", json!({}));
+        assert_eq!(mods["result"]["profile_kind"], "generic_obd");
+        assert!(!mods["result"]["modules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m["logical_address"] == "19"));
+    }
+
+    #[test]
+    fn packs_import_and_search_offline() {
+        let (state, _d) = state();
+        let listed: Value = rpc(&state, "pack.list", json!({}));
+        assert!(listed["result"]["packs"].as_array().unwrap().len() >= 3);
+        let hits: Value = rpc(&state, "pack.search", json!({"q": "RPM"}));
+        assert!(!hits["result"]["hits"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn missing_pack_degrades() {
+        let (state, dir) = state();
+        let v: Value = rpc(
+            &state,
+            "pack.verify",
+            json!({"path": dir.path().join("no-such-pack").display().to_string()}),
+        );
+        assert_eq!(v["result"]["ok"], false);
+        assert!(v["error"].is_null());
+    }
+
+    #[test]
+    fn pack_integrity_failure() {
+        let (state, dir) = state();
+        std::fs::write(dir.path().join("manifest.json"), r#"{"schema_version":1,"pack_id":"x","kind":"generic-obd","version":"1","title":"x","definitions_file":"definitions.json","content_sha256":"00","provenance":{"source":"t","license":"t","retrieved_at":"t"}}"#).unwrap();
+        std::fs::write(
+            dir.path().join("definitions.json"),
+            r#"{"kind":"generic-obd","definitions":[]}"#,
+        )
+        .unwrap();
+        let v: Value = rpc(
+            &state,
+            "pack.verify",
+            json!({"path": dir.path().display().to_string()}),
+        );
+        assert_eq!(v["result"]["ok"], false);
+        assert!(v["result"]["error"].as_str().unwrap().contains("integrity"));
+    }
+
+    #[test]
+    fn generic_fixture_replays_without_vag_ids() {
+        let (state, _d) = state();
+        let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../fixtures/simulated/generic-obd-idle.jsonl")
+            .canonicalize()
+            .unwrap();
+        let v: Value = rpc(
+            &state,
+            "replay.load",
+            json!({"source": "replay", "path": fixture.display().to_string()}),
+        );
+        assert!(v["error"].is_null(), "{v}");
+        assert_eq!(v["result"]["frame_count"], 4);
+    }
+
+    #[test]
+    fn unsupported_profile_has_empty_modules() {
+        let (state, _d) = state();
+        rpc(
+            &state,
+            "vehicle.create",
+            json!({
+                "id": "nope",
+                "nickname": "Nope",
+                "profile_kind": "unsupported",
+                "supported": false
+            }),
+        );
+        rpc(&state, "vehicle.select", json!({"id": "nope"}));
+        let mods: Value = rpc(&state, "vehicle.get_module_map", json!({}));
+        assert_eq!(mods["result"]["modules"].as_array().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn cargo_lock_has_no_http_stack() {
+        let lock = include_str!("../../../Cargo.lock");
+        assert!(!lock.contains("name = \"reqwest\""));
+        assert!(!lock.contains("name = \"hyper\""));
+        assert!(!lock.contains("name = \"reqwest-middleware\""));
     }
 
     #[test]

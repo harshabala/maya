@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "pack_id": "vag-mqb",
+  "kind": "vag-mqb",
+  "version": "1.0.0",
+  "title": "VAG MQB module catalogue (offline)",
+  "definitions_file": "definitions.json",
+  "content_sha256": "79056887da931a9231d3b001de88f264f6b01f9fa381ef3b177fde8b147c9ed1",
+  "provenance": {
+    "source": "Public MQB logical-address conventions; not a live installation list",
+    "license": "documentation",
+    "retrieved_at": "2026-09-14"
+  }
+}

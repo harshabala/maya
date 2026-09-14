@@ -69,6 +69,36 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE connection_sessions ADD COLUMN frame_count INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE connection_sessions ADD COLUMN notes TEXT;
     "#,
+    r#"
+    ALTER TABLE vehicles ADD COLUMN profile_kind TEXT NOT NULL DEFAULT 'maya';
+    ALTER TABLE vehicles ADD COLUMN supported INTEGER NOT NULL DEFAULT 1;
+    CREATE TABLE IF NOT EXISTS app_kv (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS knowledge_packs (
+        pack_id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        version TEXT NOT NULL,
+        title TEXT NOT NULL,
+        provenance_json TEXT NOT NULL,
+        content_sha256 TEXT NOT NULL,
+        imported_at TEXT NOT NULL,
+        status TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS knowledge_definitions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pack_id TEXT NOT NULL,
+        identifier TEXT NOT NULL,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        description TEXT NOT NULL,
+        FOREIGN KEY (pack_id) REFERENCES knowledge_packs(pack_id)
+    );
+    CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5(
+        pack_id, identifier, name, description
+    );
+    "#,
 ];
 
 #[derive(Debug, Error)]
@@ -130,6 +160,9 @@ impl Store {
             })
             .optional()?;
         if exists.is_some() {
+            if self.get_kv("selected_vehicle_id")?.is_none() {
+                self.set_kv("selected_vehicle_id", "maya")?;
+            }
             return Ok(());
         }
         self.conn.execute(
@@ -139,6 +172,9 @@ impl Store {
                      '7-speed DSG / DQ200 family', 'MQB', datetime('now'))",
             [],
         )?;
+        if self.get_kv("selected_vehicle_id")?.is_none() {
+            self.set_kv("selected_vehicle_id", "maya")?;
+        }
         Ok(())
     }
 
@@ -229,6 +265,187 @@ impl Store {
         )?;
         Ok(n)
     }
+
+    pub fn upsert_vehicle(&self, v: &VehicleRecord) -> Result<(), StorageError> {
+        self.conn.execute(
+            "INSERT INTO vehicles (id, nickname, vin, make, model, generation, model_year, trim, engine, transmission, platform, created_at, profile_kind, supported)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, datetime('now'), ?12, ?13)
+             ON CONFLICT(id) DO UPDATE SET
+               nickname=excluded.nickname, make=excluded.make, model=excluded.model,
+               profile_kind=excluded.profile_kind, supported=excluded.supported",
+            rusqlite::params![
+                v.id,
+                v.nickname,
+                v.vin,
+                v.make,
+                v.model,
+                v.generation,
+                v.model_year,
+                v.trim,
+                v.engine,
+                v.transmission,
+                v.platform,
+                v.profile_kind,
+                v.supported as i64,
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn list_vehicles(&self) -> Result<Vec<VehicleRecord>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, nickname, vin, make, model, generation, model_year, trim, engine, transmission, platform, profile_kind, supported
+             FROM vehicles ORDER BY nickname",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(VehicleRecord {
+                id: row.get(0)?,
+                nickname: row.get(1)?,
+                vin: row.get(2)?,
+                make: row.get(3)?,
+                model: row.get(4)?,
+                generation: row.get(5)?,
+                model_year: row.get(6)?,
+                trim: row.get(7)?,
+                engine: row.get(8)?,
+                transmission: row.get(9)?,
+                platform: row.get(10)?,
+                profile_kind: row
+                    .get::<_, Option<String>>(11)?
+                    .unwrap_or_else(|| "maya".into()),
+                supported: row.get::<_, i64>(12).unwrap_or(1) != 0,
+            })
+        })?;
+        Ok(rows.flatten().collect())
+    }
+
+    pub fn get_vehicle(&self, id: &str) -> Result<Option<VehicleRecord>, StorageError> {
+        Ok(self.list_vehicles()?.into_iter().find(|v| v.id == id))
+    }
+
+    pub fn set_kv(&self, key: &str, value: &str) -> Result<(), StorageError> {
+        self.conn.execute(
+            "INSERT INTO app_kv (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            rusqlite::params![key, value],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_kv(&self, key: &str) -> Result<Option<String>, StorageError> {
+        Ok(self
+            .conn
+            .query_row("SELECT value FROM app_kv WHERE key = ?1", [key], |row| {
+                row.get(0)
+            })
+            .optional()?)
+    }
+
+    pub fn selected_vehicle_id(&self) -> Result<String, StorageError> {
+        Ok(self
+            .get_kv("selected_vehicle_id")?
+            .unwrap_or_else(|| "maya".into()))
+    }
+
+    pub fn select_vehicle(&self, id: &str) -> Result<(), StorageError> {
+        if self.get_vehicle(id)?.is_none() {
+            return Err(StorageError::Sqlite(rusqlite::Error::QueryReturnedNoRows));
+        }
+        self.set_kv("selected_vehicle_id", id)
+    }
+
+    pub fn list_sessions_for(&self, vehicle_id: &str) -> Result<Vec<CaptureSession>, StorageError> {
+        Ok(self
+            .list_sessions()?
+            .into_iter()
+            .filter(|s| s.vehicle_id == vehicle_id)
+            .collect())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn insert_pack(
+        &self,
+        pack_id: &str,
+        kind: &str,
+        version: &str,
+        title: &str,
+        provenance_json: &str,
+        content_sha256: &str,
+        status: &str,
+    ) -> Result<(), StorageError> {
+        self.conn.execute(
+            "INSERT INTO knowledge_packs (pack_id, kind, version, title, provenance_json, content_sha256, imported_at, status)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, datetime('now'), ?7)
+             ON CONFLICT(pack_id) DO UPDATE SET
+               version=excluded.version, title=excluded.title, content_sha256=excluded.content_sha256,
+               status=excluded.status, imported_at=excluded.imported_at",
+            rusqlite::params![pack_id, kind, version, title, provenance_json, content_sha256, status],
+        )?;
+        Ok(())
+    }
+
+    pub fn replace_pack_definitions(
+        &self,
+        pack_id: &str,
+        defs: &[(String, String, String, String)],
+    ) -> Result<(), StorageError> {
+        self.conn.execute(
+            "DELETE FROM knowledge_definitions WHERE pack_id = ?1",
+            [pack_id],
+        )?;
+        self.conn
+            .execute("DELETE FROM knowledge_fts WHERE pack_id = ?1", [pack_id])?;
+        for (identifier, name, kind, description) in defs {
+            self.conn.execute(
+                "INSERT INTO knowledge_definitions (pack_id, identifier, name, kind, description)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![pack_id, identifier, name, kind, description],
+            )?;
+            self.conn.execute(
+                "INSERT INTO knowledge_fts (pack_id, identifier, name, description) VALUES (?1, ?2, ?3, ?4)",
+                rusqlite::params![pack_id, identifier, name, description],
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn list_packs(&self) -> Result<Vec<(String, String, String, String)>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT pack_id, kind, version, status FROM knowledge_packs ORDER BY pack_id",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })?;
+        Ok(rows.flatten().collect())
+    }
+
+    pub fn search_definitions(
+        &self,
+        query: &str,
+    ) -> Result<Vec<(String, String, String)>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT pack_id, identifier, name FROM knowledge_fts WHERE knowledge_fts MATCH ?1 LIMIT 50",
+        )?;
+        let rows = stmt.query_map([query], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        Ok(rows.flatten().collect())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VehicleRecord {
+    pub id: String,
+    pub nickname: String,
+    pub vin: Option<String>,
+    pub make: Option<String>,
+    pub model: Option<String>,
+    pub generation: Option<String>,
+    pub model_year: Option<i64>,
+    pub trim: Option<String>,
+    pub engine: Option<String>,
+    pub transmission: Option<String>,
+    pub platform: Option<String>,
+    pub profile_kind: String,
+    pub supported: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -290,5 +507,54 @@ mod tests {
         session.transmitting = false;
         store.insert_session(&session).unwrap();
         assert_eq!(store.list_sessions().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn vehicle_sessions_are_isolated() {
+        let store = Store::open(":memory:").unwrap();
+        store.seed_maya_if_needed().unwrap();
+        store
+            .upsert_vehicle(&VehicleRecord {
+                id: "other".into(),
+                nickname: "Other".into(),
+                vin: None,
+                make: Some("Toyota".into()),
+                model: Some("Corolla".into()),
+                generation: None,
+                model_year: Some(2015),
+                trim: None,
+                engine: None,
+                transmission: None,
+                platform: Some("generic-obd".into()),
+                profile_kind: "generic_obd".into(),
+                supported: true,
+            })
+            .unwrap();
+        let mut s = CaptureSession {
+            id: "maya-s".into(),
+            vehicle_id: "maya".into(),
+            adapter_identity: None,
+            firmware_identity: None,
+            device_path: None,
+            bitrate: Some(500_000),
+            started_at: "2026-09-14T00:00:00Z".into(),
+            ended_at: None,
+            raw_log_path: None,
+            raw_log_sha256: None,
+            source_kind: "replay".into(),
+            listen_only: true,
+            transmitting: false,
+            frame_count: 1,
+            notes: None,
+        };
+        store.insert_session(&s).unwrap();
+        s.id = "other-s".into();
+        s.vehicle_id = "other".into();
+        store.insert_session(&s).unwrap();
+        assert_eq!(store.list_sessions_for("maya").unwrap().len(), 1);
+        assert_eq!(store.list_sessions_for("other").unwrap().len(), 1);
+        assert_eq!(store.list_sessions_for("maya").unwrap()[0].id, "maya-s");
+        store.select_vehicle("other").unwrap();
+        assert_eq!(store.selected_vehicle_id().unwrap(), "other");
     }
 }

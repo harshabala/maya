@@ -1,0 +1,23 @@
+{
+  "kind": "vag-mqb",
+  "definitions": [
+    {
+      "identifier": "UDS_19",
+      "name": "CAN Gateway",
+      "kind": "module",
+      "description": "Typical MQB gateway logical address 19. Discovery must still come from the vehicle."
+    },
+    {
+      "identifier": "UDS_01",
+      "name": "Engine",
+      "kind": "module",
+      "description": "Typical MQB engine address 01."
+    },
+    {
+      "identifier": "UDS_09",
+      "name": "Central electronics",
+      "kind": "module",
+      "description": "Typical MQB BCM address 09."
+    }
+  ]
+}

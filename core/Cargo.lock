@@ -408,6 +408,7 @@ dependencies = [
  "chrono",
  "maya-adapter",
  "maya-can",
+ "maya-knowledge",
  "maya-policy",
  "maya-rpc",
  "maya-simulator",
@@ -419,6 +420,16 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "maya-knowledge"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
 ]
 
 [[package]]

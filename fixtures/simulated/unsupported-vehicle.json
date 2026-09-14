@@ -1,0 +1,9 @@
+{
+  "id": "unsupported-demo",
+  "nickname": "Unsupported demo",
+  "profile_kind": "unsupported",
+  "supported": false,
+  "make": "Unknown",
+  "model": "Not in catalogue",
+  "note": "Offline fixture: no module map, no packs required, no bus traffic."
+}

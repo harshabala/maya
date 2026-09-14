@@ -44,8 +44,43 @@ final class AppModel {
     var frameCount: UInt64 = 0
     var frames: [FrameRow] = []
     var fixtureHint: String = "fixtures/simulated/mqb-idle.jsonl"
+    var ipcState: CoreIpcState = .disconnected
+    var selectedVehicleId: String = "maya"
+    var core = CoreClient()
 
     var connectionLabel: String { connection.rawValue }
+
+    var ipcLabel: String {
+        switch ipcState {
+        case .disconnected: return "Core disconnected"
+        case .connecting: return "Connecting to maya-core…"
+        case .connected: return "maya-core connected (stdio)"
+        case .error(let msg): return "Core error: \(msg)"
+        }
+    }
+
+    func connectToCore(binary: URL, repoRoot: URL) {
+        ipcState = .connecting
+        do {
+            try core.startDaemon(binary: binary, extraEnvironment: [
+                "MAYA_ROOT": repoRoot.path,
+            ])
+            ipcState = core.state
+            if case .connected = ipcState {
+                _ = try core.call(method: "core.hello")
+                connectedSubtitle = "2018 Škoda Octavia L&K • Core online • simulator/replay only"
+            }
+        } catch {
+            ipcState = .error(error.localizedDescription)
+            core.stop()
+        }
+    }
+
+    func disconnectCore() {
+        _ = try? core.call(method: "core.shutdown")
+        core.stop()
+        ipcState = .disconnected
+    }
 
     func applyReplay(frameCount: UInt64, rows: [FrameRow]) {
         self.frameCount = frameCount

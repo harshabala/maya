@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "pack_id": "maya-verified",
+  "kind": "maya-verified",
+  "version": "1.0.0",
+  "title": "Maya-verified seed (non-executable)",
+  "definitions_file": "definitions.json",
+  "content_sha256": "406fe44e2942f0aa109c73f74838296b046fab2c2610e794fa323507e84bc2d1",
+  "provenance": {
+    "source": "Owner seed profile for vehicle Maya; no live identities, no recipes",
+    "license": "owner",
+    "retrieved_at": "2026-09-14"
+  }
+}

@@ -41,9 +41,13 @@ struct OverviewView: View {
                     .foregroundStyle(.secondary)
                 Label("No changes will be made", systemImage: "lock.fill")
                     .foregroundStyle(.secondary)
+                Text(model.ipcLabel)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
 
                 GroupBox("Vehicle") {
                     LabeledContent("Health", value: "Unknown — no baseline")
+                    LabeledContent("Core IPC", value: model.ipcLabel)
                     LabeledContent("Connection", value: model.connectionLabel)
                     LabeledContent("Write capable", value: model.writeCapable ? "Yes" : "No")
                     LabeledContent("Transmitting", value: model.transmitting ? "Yes" : "No")

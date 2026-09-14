@@ -1,8 +1,10 @@
 mod capture;
+mod packs;
 mod rpc;
 
 use std::env;
 use std::io::{self, BufRead, Write};
+use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use tracing_subscriber::EnvFilter;
 
@@ -28,6 +30,9 @@ async fn main() {
 
     let stdio = env::args().any(|a| a == "--stdio");
     let memory = env::args().any(|a| a == "--memory");
+    let socket = env::args()
+        .position(|a| a == "--socket")
+        .and_then(|i| env::args().nth(i + 1));
     let data_dir = env::var("MAYA_DATA_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|_| default_data_dir());
@@ -45,10 +50,54 @@ async fn main() {
 
     let state = rpc::AppState::new(&db, data_dir, repo_root()).expect("open database");
 
+    if let Some(path) = socket {
+        serve_unix(&state, PathBuf::from(path));
+        return;
+    }
+
     if stdio {
-        let stdin = io::stdin();
-        let mut stdout = io::stdout();
-        for line in stdin.lock().lines() {
+        serve_stdio(&state);
+        return;
+    }
+
+    eprintln!("maya-core {}", maya_rpc::CORE_VERSION);
+    eprintln!("use --stdio or --socket <path> for local JSON-RPC (no TCP)");
+}
+
+fn serve_stdio(state: &rpc::AppState) {
+    let stdin = io::stdin();
+    let mut stdout = io::stdout();
+    for line in stdin.lock().lines() {
+        let line = match line {
+            Ok(l) => l,
+            Err(_) => break,
+        };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let response = state.handle_line(&line);
+        writeln!(stdout, "{response}").ok();
+        stdout.flush().ok();
+        if state.shutdown_requested() {
+            break;
+        }
+    }
+}
+
+fn serve_unix(state: &rpc::AppState, path: PathBuf) {
+    let _ = std::fs::remove_file(&path);
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let listener = UnixListener::bind(&path).expect("bind unix socket");
+    eprintln!("maya-core listening on unix:{}", path.display());
+    for stream in listener.incoming() {
+        let mut stream = match stream {
+            Ok(s) => s,
+            Err(_) => continue,
+        };
+        let reader = io::BufReader::new(stream.try_clone().expect("clone"));
+        for line in reader.lines() {
             let line = match line {
                 Ok(l) => l,
                 Err(_) => break,
@@ -57,15 +106,12 @@ async fn main() {
                 continue;
             }
             let response = state.handle_line(&line);
-            writeln!(stdout, "{response}").ok();
-            stdout.flush().ok();
+            writeln!(stream, "{response}").ok();
+            stream.flush().ok();
             if state.shutdown_requested() {
-                break;
+                let _ = std::fs::remove_file(&path);
+                return;
             }
         }
-        return;
     }
-
-    eprintln!("maya-core {}", maya_rpc::CORE_VERSION);
-    eprintln!("use --stdio for JSON-RPC on stdin/stdout");
 }

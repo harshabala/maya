@@ -8,6 +8,7 @@ license.workspace = true
 chrono.workspace = true
 maya-adapter = { path = "../maya-adapter" }
 maya-can = { path = "../maya-can" }
+maya-knowledge = { path = "../maya-knowledge" }
 maya-policy = { path = "../maya-policy" }
 maya-rpc = { path = "../maya-rpc" }
 maya-simulator = { path = "../maya-simulator" }

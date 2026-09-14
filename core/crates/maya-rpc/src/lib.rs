@@ -1,6 +1,13 @@
+mod recipe;
+
+pub use recipe::{
+    validate_action_plan, validate_feature_recipe, ActionPlan, CompatibilityStatus, EcuMatch,
+    EvidenceRef, FeatureRecipe, Preconditions, RecipeRisk, RollbackSpec, ValidationError,
+    VerificationStep,
+};
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use uuid::Uuid;
 
 pub const PROTOCOL_VERSION: &str = "1";
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -125,26 +132,6 @@ pub enum RiskClass {
     OdometerOrIdentity,
     EmissionsOrCompliance,
     SecurityBypass,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ActionPlan {
-    pub schema_version: u32,
-    pub plan_id: Uuid,
-    pub intent: String,
-    pub vehicle_id: String,
-    #[serde(default)]
-    pub evidence_ids: Vec<String>,
-    #[serde(default)]
-    pub assumptions: Vec<String>,
-    pub proposed_recipe_id: Option<String>,
-    pub risk_class: RiskClass,
-    #[serde(default)]
-    pub expected_effect: String,
-    #[serde(default)]
-    pub possible_side_effects: Vec<String>,
-    #[serde(default)]
-    pub agent_confidence: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
