@@ -1,16 +1,22 @@
 mod capture;
 mod packs;
 mod rpc;
+mod unix_ipc;
 
 use std::env;
 use std::io::{self, BufRead, Write};
-use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use tracing_subscriber::EnvFilter;
 
 fn default_data_dir() -> PathBuf {
     let home = env::var("HOME").unwrap_or_else(|_| ".".into());
     PathBuf::from(home).join("Library/Application Support/Maya")
+}
+
+fn data_dir_early() -> PathBuf {
+    env::var("MAYA_DATA_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| default_data_dir())
 }
 
 fn repo_root() -> PathBuf {
@@ -30,12 +36,15 @@ async fn main() {
 
     let stdio = env::args().any(|a| a == "--stdio");
     let memory = env::args().any(|a| a == "--memory");
-    let socket = env::args()
-        .position(|a| a == "--socket")
-        .and_then(|i| env::args().nth(i + 1));
-    let data_dir = env::var("MAYA_DATA_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| default_data_dir());
+    let socket_flag = env::args().position(|a| a == "--socket");
+    let socket = socket_flag.map(|i| {
+        env::args()
+            .nth(i + 1)
+            .filter(|s| !s.starts_with("--"))
+            .map(PathBuf::from)
+            .unwrap_or_else(|| unix_ipc::default_socket_path(&data_dir_early()))
+    });
+    let data_dir = data_dir_early();
     let db = env::var("MAYA_DB").unwrap_or_else(|_| {
         if memory {
             ":memory:".into()
@@ -43,6 +52,12 @@ async fn main() {
             let path = data_dir.join("maya.sqlite");
             if let Some(parent) = path.parent() {
                 let _ = std::fs::create_dir_all(parent);
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ =
+                        std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
+                }
             }
             path.display().to_string()
         }
@@ -51,7 +66,7 @@ async fn main() {
     let state = rpc::AppState::new(&db, data_dir, repo_root()).expect("open database");
 
     if let Some(path) = socket {
-        serve_unix(&state, PathBuf::from(path));
+        serve_unix(&state, path);
         return;
     }
 
@@ -85,12 +100,11 @@ fn serve_stdio(state: &rpc::AppState) {
 }
 
 fn serve_unix(state: &rpc::AppState, path: PathBuf) {
-    let _ = std::fs::remove_file(&path);
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    let listener = UnixListener::bind(&path).expect("bind unix socket");
-    eprintln!("maya-core listening on unix:{}", path.display());
+    let listener = unix_ipc::bind_private_socket(&path).expect("bind private unix socket");
+    eprintln!(
+        "maya-core listening on unix:{} (0600, stdio remains primary IPC)",
+        path.display()
+    );
     for stream in listener.incoming() {
         let mut stream = match stream {
             Ok(s) => s,

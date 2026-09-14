@@ -1,4 +1,7 @@
+mod framing;
 mod recipe;
+
+pub use framing::{FramingError, LineBuffer};
 
 pub use recipe::{
     validate_action_plan, validate_feature_recipe, ActionPlan, CompatibilityStatus, EcuMatch,

@@ -99,6 +99,11 @@ const MIGRATIONS: &[&str] = &[
         pack_id, identifier, name, description
     );
     "#,
+    r#"
+    ALTER TABLE connection_sessions ADD COLUMN interpretation_pack_id TEXT;
+    ALTER TABLE connection_sessions ADD COLUMN interpretation_pack_version TEXT;
+    ALTER TABLE connection_sessions ADD COLUMN interpretation_pack_sha256 TEXT;
+    "#,
 ];
 
 #[derive(Debug, Error)]
@@ -107,6 +112,10 @@ pub enum StorageError {
     Sqlite(#[from] rusqlite::Error),
     #[error("refusing to persist a transmitting session")]
     TransmitForbidden,
+    #[error("pack content_sha256 is required before the pack can become authoritative")]
+    PackIntegrityRequired,
+    #[error("injected import failure: {0}")]
+    Injected(&'static str),
 }
 
 pub struct Store {
@@ -362,51 +371,100 @@ impl Store {
             .collect())
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn insert_pack(
+    /// Persist pack metadata + definitions in one transaction.
+    /// SHA-256 must already have been verified by the caller (`content_sha256` non-empty).
+    pub fn import_pack_atomic(
         &self,
-        pack_id: &str,
-        kind: &str,
-        version: &str,
-        title: &str,
-        provenance_json: &str,
-        content_sha256: &str,
-        status: &str,
+        rec: &PackImport,
+        defs: &[(String, String, String, String)],
     ) -> Result<(), StorageError> {
-        self.conn.execute(
+        self.import_pack_atomic_ex(rec, defs, None)
+    }
+
+    fn import_pack_atomic_ex(
+        &self,
+        rec: &PackImport,
+        defs: &[(String, String, String, String)],
+        fail_after: Option<&'static str>,
+    ) -> Result<(), StorageError> {
+        if rec.content_sha256.trim().is_empty() {
+            return Err(StorageError::PackIntegrityRequired);
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute(
             "INSERT INTO knowledge_packs (pack_id, kind, version, title, provenance_json, content_sha256, imported_at, status)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, datetime('now'), ?7)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, datetime('now'), 'ok')
              ON CONFLICT(pack_id) DO UPDATE SET
                version=excluded.version, title=excluded.title, content_sha256=excluded.content_sha256,
-               status=excluded.status, imported_at=excluded.imported_at",
-            rusqlite::params![pack_id, kind, version, title, provenance_json, content_sha256, status],
+               status=excluded.status, imported_at=excluded.imported_at, provenance_json=excluded.provenance_json",
+            rusqlite::params![
+                rec.pack_id,
+                rec.kind,
+                rec.version,
+                rec.title,
+                rec.provenance_json,
+                rec.content_sha256,
+            ],
         )?;
+        if fail_after == Some("after_meta") {
+            return Err(StorageError::Injected("after_meta"));
+        }
+        tx.execute(
+            "DELETE FROM knowledge_definitions WHERE pack_id = ?1",
+            [&rec.pack_id],
+        )?;
+        tx.execute(
+            "DELETE FROM knowledge_fts WHERE pack_id = ?1",
+            [&rec.pack_id],
+        )?;
+        if fail_after == Some("after_delete") {
+            return Err(StorageError::Injected("after_delete"));
+        }
+        for (i, (identifier, name, kind, description)) in defs.iter().enumerate() {
+            tx.execute(
+                "INSERT INTO knowledge_definitions (pack_id, identifier, name, kind, description)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![rec.pack_id, identifier, name, kind, description],
+            )?;
+            tx.execute(
+                "INSERT INTO knowledge_fts (pack_id, identifier, name, description) VALUES (?1, ?2, ?3, ?4)",
+                rusqlite::params![rec.pack_id, identifier, name, description],
+            )?;
+            if fail_after == Some("after_first_def") && i == 0 {
+                return Err(StorageError::Injected("after_first_def"));
+            }
+        }
+        tx.commit()?;
         Ok(())
     }
 
-    pub fn replace_pack_definitions(
+    #[cfg(test)]
+    pub fn import_pack_fail_after(
         &self,
-        pack_id: &str,
+        rec: &PackImport,
         defs: &[(String, String, String, String)],
+        after: &'static str,
     ) -> Result<(), StorageError> {
-        self.conn.execute(
-            "DELETE FROM knowledge_definitions WHERE pack_id = ?1",
-            [pack_id],
+        self.import_pack_atomic_ex(rec, defs, Some(after))
+    }
+
+    pub fn pack_definition_ids(&self, pack_id: &str) -> Result<Vec<String>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT identifier FROM knowledge_definitions WHERE pack_id = ?1 ORDER BY identifier",
         )?;
-        self.conn
-            .execute("DELETE FROM knowledge_fts WHERE pack_id = ?1", [pack_id])?;
-        for (identifier, name, kind, description) in defs {
-            self.conn.execute(
-                "INSERT INTO knowledge_definitions (pack_id, identifier, name, kind, description)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                rusqlite::params![pack_id, identifier, name, kind, description],
-            )?;
-            self.conn.execute(
-                "INSERT INTO knowledge_fts (pack_id, identifier, name, description) VALUES (?1, ?2, ?3, ?4)",
-                rusqlite::params![pack_id, identifier, name, description],
-            )?;
-        }
-        Ok(())
+        let rows = stmt.query_map([pack_id], |row| row.get(0))?;
+        Ok(rows.flatten().collect())
+    }
+
+    pub fn pack_sha(&self, pack_id: &str) -> Result<Option<String>, StorageError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT content_sha256 FROM knowledge_packs WHERE pack_id = ?1",
+                [pack_id],
+                |row| row.get(0),
+            )
+            .optional()?)
     }
 
     pub fn list_packs(&self) -> Result<Vec<(String, String, String, String)>, StorageError> {
@@ -429,6 +487,16 @@ impl Store {
         let rows = stmt.query_map([query], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
         Ok(rows.flatten().collect())
     }
+}
+
+#[derive(Debug, Clone)]
+pub struct PackImport {
+    pub pack_id: String,
+    pub kind: String,
+    pub version: String,
+    pub title: String,
+    pub provenance_json: String,
+    pub content_sha256: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -556,5 +624,85 @@ mod tests {
         assert_eq!(store.list_sessions_for("maya").unwrap()[0].id, "maya-s");
         store.select_vehicle("other").unwrap();
         assert_eq!(store.selected_vehicle_id().unwrap(), "other");
+    }
+
+    fn rec(sha: &str, title: &str) -> PackImport {
+        PackImport {
+            pack_id: "generic-obd".into(),
+            kind: "generic-obd".into(),
+            version: "1.0.0".into(),
+            title: title.into(),
+            provenance_json: "{}".into(),
+            content_sha256: sha.into(),
+        }
+    }
+
+    #[test]
+    fn pack_import_rejects_empty_hash() {
+        let store = Store::open(":memory:").unwrap();
+        store.seed_maya_if_needed().unwrap();
+        let err = store
+            .import_pack_atomic(
+                &rec("", "x"),
+                &[("A".into(), "n".into(), "k".into(), "d".into())],
+            )
+            .unwrap_err();
+        assert!(matches!(err, StorageError::PackIntegrityRequired));
+    }
+
+    #[test]
+    fn pack_import_rollback_keeps_previous_definitions() {
+        let store = Store::open(":memory:").unwrap();
+        store.seed_maya_if_needed().unwrap();
+        let old = vec![("OLD".into(), "old".into(), "k".into(), "prev".into())];
+        store.import_pack_atomic(&rec("aaa", "v1"), &old).unwrap();
+        assert_eq!(
+            store.pack_definition_ids("generic-obd").unwrap(),
+            vec!["OLD"]
+        );
+        let new = vec![
+            ("NEW1".into(), "n1".into(), "k".into(), "d".into()),
+            ("NEW2".into(), "n2".into(), "k".into(), "d".into()),
+        ];
+        let fail = store.import_pack_fail_after(&rec("bbb", "v2"), &new, "after_delete");
+        assert!(matches!(fail, Err(StorageError::Injected("after_delete"))));
+        assert_eq!(
+            store.pack_definition_ids("generic-obd").unwrap(),
+            vec!["OLD"]
+        );
+        assert_eq!(
+            store.pack_sha("generic-obd").unwrap().as_deref(),
+            Some("aaa")
+        );
+        store.import_pack_atomic(&rec("bbb", "v2"), &new).unwrap();
+        assert_eq!(
+            store.pack_definition_ids("generic-obd").unwrap(),
+            vec!["NEW1", "NEW2"]
+        );
+        assert_eq!(
+            store.pack_sha("generic-obd").unwrap().as_deref(),
+            Some("bbb")
+        );
+    }
+
+    #[test]
+    fn pack_import_rollback_after_partial_defs() {
+        let store = Store::open(":memory:").unwrap();
+        store.seed_maya_if_needed().unwrap();
+        let old = vec![("OLD".into(), "old".into(), "k".into(), "prev".into())];
+        store.import_pack_atomic(&rec("aaa", "v1"), &old).unwrap();
+        let new = vec![
+            ("NEW1".into(), "n1".into(), "k".into(), "d".into()),
+            ("NEW2".into(), "n2".into(), "k".into(), "d".into()),
+        ];
+        let fail = store.import_pack_fail_after(&rec("ccc", "v3"), &new, "after_first_def");
+        assert!(matches!(
+            fail,
+            Err(StorageError::Injected("after_first_def"))
+        ));
+        assert_eq!(
+            store.pack_definition_ids("generic-obd").unwrap(),
+            vec!["OLD"]
+        );
     }
 }

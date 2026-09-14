@@ -1,5 +1,5 @@
 use crate::capture::{list_fixtures, start_capture, CaptureRuntime, CaptureStartParams};
-use crate::packs::import_available_packs;
+use crate::packs::{import_available_packs, persist_loaded_pack};
 use maya_adapter::discover_serial_candidates;
 use maya_can::sha256_hex;
 use maya_knowledge::load_pack;
@@ -363,33 +363,14 @@ impl AppState {
         let store = self.store.lock().expect("store");
         if let Some(path) = path {
             match load_pack(Path::new(path)) {
-                Ok(p) => {
-                    let provenance = serde_json::to_string(&p.manifest.provenance)
-                        .unwrap_or_else(|_| "{}".into());
-                    let _ = store.insert_pack(
-                        &p.manifest.pack_id,
-                        p.manifest.kind.as_str(),
-                        &p.manifest.version,
-                        &p.manifest.title,
-                        &provenance,
-                        &p.manifest.content_sha256,
-                        "ok",
-                    );
-                    let defs: Vec<_> = p
-                        .definitions
-                        .iter()
-                        .map(|d| {
-                            (
-                                d.identifier.clone(),
-                                d.name.clone(),
-                                d.kind.clone(),
-                                d.description.clone(),
-                            )
-                        })
-                        .collect();
-                    let _ = store.replace_pack_definitions(&p.manifest.pack_id, &defs);
-                    RpcResponse::ok(id, json!({ "ok": true, "pack_id": p.manifest.pack_id }))
-                }
+                Ok(p) => match persist_loaded_pack(&store, &p) {
+                    Ok(()) => {
+                        RpcResponse::ok(id, json!({ "ok": true, "pack_id": p.manifest.pack_id }))
+                    }
+                    Err(err) => {
+                        RpcResponse::ok(id, json!({ "ok": false, "degraded": true, "error": err }))
+                    }
+                },
                 Err(err) => RpcResponse::ok(
                     id,
                     json!({ "ok": false, "degraded": true, "error": err.to_string() }),

@@ -62,9 +62,11 @@ final class AppModel {
     func connectToCore(binary: URL, repoRoot: URL) {
         ipcState = .connecting
         do {
-            try core.startDaemon(binary: binary, extraEnvironment: [
-                "MAYA_ROOT": repoRoot.path,
-            ])
+            try core.startDaemon(
+                binary: binary,
+                extraEnvironment: ["MAYA_ROOT": repoRoot.path],
+                storage: .persistent
+            )
             ipcState = core.state
             if case .connected = ipcState {
                 _ = try core.call(method: "core.hello")
