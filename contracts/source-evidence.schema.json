@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Maya source evidence",
+  "type": "object",
+  "required": ["id", "type", "retrieved_at", "content_sha256"],
+  "properties": {
+    "id": { "type": "string" },
+    "type": {
+      "enum": [
+        "web",
+        "forum",
+        "youtube",
+        "github",
+        "pdf",
+        "markdown",
+        "vcds",
+        "owner_note"
+      ]
+    },
+    "url": { "type": ["string", "null"] },
+    "title": { "type": "string" },
+    "retrieved_at": { "type": "string" },
+    "content_sha256": { "type": "string" },
+    "tier": { "enum": ["A", "B", "C", "D", "E"] }
+  }
+}

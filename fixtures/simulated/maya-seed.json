@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "mode": "simulator",
+  "write_capable": false,
+  "vehicle": {
+    "nickname": "Maya",
+    "make": "Skoda",
+    "model": "Octavia",
+    "generation": "III / 5E",
+    "model_year": 2018,
+    "trim": "L&K",
+    "engine": "1.8 TSI",
+    "transmission": "7-speed DSG / DQ200 family",
+    "platform": "MQB",
+    "market": "India",
+    "vin": null,
+    "verified_from_vehicle": false
+  },
+  "infotainment_context_unverified": {
+    "family": "MIB2 Standard / Skoda Bolero-Amundsen family",
+    "known_part_number_from_project": "5Q0035864C",
+    "known_hardware_from_project": "H41",
+    "known_software_train_from_project": "MST2_EU_SK_ZR_P0468T"
+  }
+}

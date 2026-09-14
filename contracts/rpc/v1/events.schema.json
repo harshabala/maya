@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maya.local/contracts/rpc/v1/events.schema.json",
+  "title": "Maya RPC event",
+  "type": "object",
+  "required": ["jsonrpc", "method", "params"],
+  "properties": {
+    "jsonrpc": { "const": "2.0" },
+    "method": {
+      "type": "string",
+      "enum": [
+        "event.adapter.changed",
+        "event.capture.frame",
+        "event.session.changed"
+      ]
+    },
+    "params": { "type": "object" }
+  }
+}

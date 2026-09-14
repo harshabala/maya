@@ -1,0 +1,11 @@
+# Maya — agent policy
+
+You are contributing to Maya, a native macOS diagnostic and owner-convenience coding application for one 2018 Skoda Octavia 5E/MQB. Treat `docs/Maya_App_Master_Build_Spec.md` and `/contracts` as authoritative.
+
+Build modular, testable code. Never give an LLM direct access to raw CAN transmission. All vehicle writes must pass the policy engine, an exact-module compatibility check, pre-read, backup, explicit owner approval, readback verification and rollback definition. Unknown writes are denied.
+
+Safety-critical, powertrain-calibration, firmware-flash, immobilizer/key, odometer/identity, emissions and security-bypass operations remain blocked. Prefer read-only capability and inspectable evidence. Do not modify safety policy to make tests pass. All protocol changes need fixtures and replay tests.
+
+The target experience is a quiet, native Apple-quality macOS application, not a terminal frontend.
+
+Phase 0 is read-only. Do not add a reachable write path to the adapter.

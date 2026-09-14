@@ -1,0 +1,21 @@
+{
+  "fixture": "fixtures/simulated/mqb-idle.jsonl",
+  "synthetic": true,
+  "frame_count": 12,
+  "direction": "rx",
+  "channel": "obd_can",
+  "arbitration_ids_hex": [
+    "0x100",
+    "0x108",
+    "0x120",
+    "0x1A0",
+    "0x200",
+    "0x280",
+    "0x3C0",
+    "0x3D0",
+    "0x50E",
+    "0x5F0",
+    "0x6A0",
+    "0x6B0"
+  ]
+}

@@ -1,0 +1,32 @@
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Rust
+core/target/
+**/target/
+Cargo.lock.bak
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Xcode / Swift
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.build/
+.swiftpm/
+
+# Local data
+data/
+*.sqlite
+*.sqlite-journal
+*.can.zst
+
+# Secrets / vehicle identity
+knowledge/imports/private/
+.env
+.env.local

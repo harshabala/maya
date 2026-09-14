@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maya.local/contracts/rpc/v1/requests.schema.json",
+  "title": "Maya RPC request",
+  "type": "object",
+  "required": ["jsonrpc", "method"],
+  "properties": {
+    "jsonrpc": { "const": "2.0" },
+    "id": { "type": ["string", "number", "null"] },
+    "method": {
+      "type": "string",
+      "enum": [
+        "core.hello",
+        "core.health",
+        "core.shutdown",
+        "vehicle.get_profile",
+        "vehicle.get_module_map",
+        "adapter.list",
+        "adapter.discover",
+        "capture.status",
+        "capture.start",
+        "capture.stop",
+        "capture.frames",
+        "replay.list_fixtures",
+        "replay.load",
+        "session.list",
+        "session.get",
+        "log.verify",
+        "action.submit_plan"
+      ]
+    },
+    "params": { "type": "object" }
+  },
+  "additionalProperties": false
+}

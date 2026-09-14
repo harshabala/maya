@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maya.local/contracts/rpc/v1/action-plan.schema.json",
+  "title": "Maya ActionPlan",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "plan_id",
+    "intent",
+    "vehicle_id",
+    "risk_class"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "plan_id": { "type": "string" },
+    "intent": { "type": "string" },
+    "vehicle_id": { "type": "string" },
+    "evidence_ids": { "type": "array", "items": { "type": "string" } },
+    "assumptions": { "type": "array", "items": { "type": "string" } },
+    "required_reads": { "type": "array" },
+    "proposed_recipe_id": { "type": ["string", "null"] },
+    "risk_class": {
+      "type": "string",
+      "enum": [
+        "READ_ONLY",
+        "CLEAR_DTC",
+        "COMFORT_CODING",
+        "SERVICE_ROUTINE",
+        "UNKNOWN_WRITE",
+        "SAFETY_CRITICAL_WRITE",
+        "POWERTRAIN_CALIBRATION",
+        "FIRMWARE_FLASH",
+        "IMMOBILIZER_OR_KEY",
+        "ODOMETER_OR_IDENTITY",
+        "EMISSIONS_OR_COMPLIANCE",
+        "SECURITY_BYPASS"
+      ]
+    },
+    "expected_effect": { "type": "string" },
+    "possible_side_effects": { "type": "array", "items": { "type": "string" } },
+    "verification": { "type": "array" },
+    "rollback": { "type": "object" },
+    "agent_confidence": { "type": "number" }
+  },
+  "additionalProperties": false
+}

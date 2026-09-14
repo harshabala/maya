@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Maya scan export",
+  "type": "object",
+  "required": ["schema_version", "vehicle", "captured_at", "mode"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "vehicle": { "type": "object" },
+    "captured_at": { "type": "string" },
+    "mode": { "enum": ["simulator", "observer", "diagnostics"] },
+    "modules": { "type": "array" },
+    "write_capable": { "const": false }
+  }
+}
