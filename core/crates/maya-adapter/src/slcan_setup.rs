@@ -74,7 +74,7 @@ pub fn drain_control_tokens(buf: &mut Vec<u8>) {
             buf.remove(0);
             continue;
         }
-        if buf[0] == b't' || buf[0] == b'T' || buf[0] == b'r' || buf[0] == b'R' {
+        if is_frame_start(buf[0]) {
             return;
         }
         if matches!(buf[0], b'\r' | b'\n' | b'z' | b'Z') {
@@ -125,6 +125,21 @@ fn close_best_effort(io: &mut dyn SlcanIo) {
     let _ = io.write_all(b"C\r");
 }
 
+fn require_cmd_ok(
+    io: &mut dyn SlcanIo,
+    buf: &mut Vec<u8>,
+    cmd: &[u8],
+    timeout: Duration,
+) -> Result<(), AdapterError> {
+    match command(io, buf, cmd, timeout)? {
+        CmdResult::Ok => Ok(()),
+        CmdResult::Rejected | CmdResult::Unconfirmed => {
+            close_best_effort(io);
+            Err(AdapterError::SilentUnconfirmed)
+        }
+    }
+}
+
 /// Confirm listen-only before the channel is opened in a transmitting mode.
 ///
 /// Order: `C` (verify) → `S6` (verify) → `L` (verify).
@@ -135,20 +150,8 @@ pub fn confirm_listen_only(
     buf: &mut Vec<u8>,
     timeout: Duration,
 ) -> Result<SilentOpenMode, AdapterError> {
-    match command(io, buf, b"C\r", timeout)? {
-        CmdResult::Ok => {}
-        CmdResult::Rejected | CmdResult::Unconfirmed => {
-            close_best_effort(io);
-            return Err(AdapterError::SilentUnconfirmed);
-        }
-    }
-    match command(io, buf, b"S6\r", timeout)? {
-        CmdResult::Ok => {}
-        CmdResult::Rejected | CmdResult::Unconfirmed => {
-            close_best_effort(io);
-            return Err(AdapterError::SilentUnconfirmed);
-        }
-    }
+    require_cmd_ok(io, buf, b"C\r", timeout)?;
+    require_cmd_ok(io, buf, b"S6\r", timeout)?;
     match command(io, buf, b"L\r", timeout)? {
         CmdResult::Ok => {
             drain_control_tokens(buf);
@@ -160,21 +163,49 @@ pub fn confirm_listen_only(
         }
         CmdResult::Rejected => {}
     }
-    match command(io, buf, b"M1\r", timeout)? {
-        CmdResult::Ok => {}
-        CmdResult::Rejected | CmdResult::Unconfirmed => {
-            close_best_effort(io);
-            return Err(AdapterError::SilentUnconfirmed);
+    require_cmd_ok(io, buf, b"M1\r", timeout)?;
+    require_cmd_ok(io, buf, b"O\r", timeout)?;
+    drain_control_tokens(buf);
+    Ok(SilentOpenMode::CanableM1ThenO)
+}
+
+#[cfg(test)]
+pub(crate) struct ScriptedIo {
+    pub writes: Vec<u8>,
+    reads: std::collections::VecDeque<Result<Vec<u8>, std::io::ErrorKind>>,
+    pub read_count: usize,
+}
+
+#[cfg(test)]
+impl ScriptedIo {
+    pub fn new(reads: Vec<Result<Vec<u8>, std::io::ErrorKind>>) -> Self {
+        Self {
+            writes: Vec::new(),
+            reads: reads.into(),
+            read_count: 0,
         }
     }
-    match command(io, buf, b"O\r", timeout)? {
-        CmdResult::Ok => {
-            drain_control_tokens(buf);
-            Ok(SilentOpenMode::CanableM1ThenO)
-        }
-        CmdResult::Rejected | CmdResult::Unconfirmed => {
-            close_best_effort(io);
-            Err(AdapterError::SilentUnconfirmed)
+}
+
+#[cfg(test)]
+impl SlcanIo for ScriptedIo {
+    fn write_all(&mut self, data: &[u8]) -> Result<(), AdapterError> {
+        self.writes.extend_from_slice(data);
+        Ok(())
+    }
+
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, AdapterError> {
+        self.read_count += 1;
+        match self.reads.pop_front() {
+            None | Some(Err(std::io::ErrorKind::TimedOut)) => Err(AdapterError::Io(
+                std::io::Error::new(std::io::ErrorKind::TimedOut, "timeout"),
+            )),
+            Some(Err(kind)) => Err(AdapterError::Io(std::io::Error::new(kind, "io"))),
+            Some(Ok(data)) => {
+                let n = data.len().min(buf.len());
+                buf[..n].copy_from_slice(&data[..n]);
+                Ok(n)
+            }
         }
     }
 }
@@ -182,46 +213,11 @@ pub fn confirm_listen_only(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::VecDeque;
-
-    struct Scripted {
-        writes: Vec<u8>,
-        reads: VecDeque<Result<Vec<u8>, std::io::ErrorKind>>,
-    }
-
-    impl Scripted {
-        fn new(reads: Vec<Result<Vec<u8>, std::io::ErrorKind>>) -> Self {
-            Self {
-                writes: Vec::new(),
-                reads: reads.into(),
-            }
-        }
-    }
-
-    impl SlcanIo for Scripted {
-        fn write_all(&mut self, data: &[u8]) -> Result<(), AdapterError> {
-            self.writes.extend_from_slice(data);
-            Ok(())
-        }
-        fn read(&mut self, buf: &mut [u8]) -> Result<usize, AdapterError> {
-            match self.reads.pop_front() {
-                None | Some(Err(std::io::ErrorKind::TimedOut)) => Err(AdapterError::Io(
-                    std::io::Error::new(std::io::ErrorKind::TimedOut, "timeout"),
-                )),
-                Some(Err(kind)) => Err(AdapterError::Io(std::io::Error::new(kind, "io"))),
-                Some(Ok(data)) => {
-                    let n = data.len().min(buf.len());
-                    buf[..n].copy_from_slice(&data[..n]);
-                    Ok(n)
-                }
-            }
-        }
-    }
 
     fn run(
         reads: Vec<Result<Vec<u8>, std::io::ErrorKind>>,
     ) -> (Result<SilentOpenMode, AdapterError>, Vec<u8>) {
-        let mut io = Scripted::new(reads);
+        let mut io = ScriptedIo::new(reads);
         let mut buf = Vec::new();
         let result = confirm_listen_only(&mut io, &mut buf, Duration::from_millis(30));
         (result, io.writes)

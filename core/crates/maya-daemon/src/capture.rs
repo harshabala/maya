@@ -49,10 +49,9 @@ impl CaptureRuntime {
     }
 
     pub fn recent_frames(&self, limit: usize) -> Vec<FrameView> {
-        self.frames
+        let start = self.frames.len().saturating_sub(limit);
+        self.frames[start..]
             .iter()
-            .rev()
-            .take(limit)
             .map(|f| FrameView {
                 timestamp_ns: f.timestamp_ns,
                 arbitration_id: format!("0x{:03X}", f.arbitration_id),
@@ -60,9 +59,6 @@ impl CaptureRuntime {
                 data_hex: f.data_hex.clone(),
                 direction: f.direction.clone(),
             })
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
             .collect()
     }
 }
@@ -109,32 +105,7 @@ pub fn start_capture(
     };
     source.open(&cfg).map_err(map_err)?;
 
-    let mut collected = Vec::new();
-    match kind {
-        SourceKind::Serial => {
-            // Bounded poll so a missing bus cannot hang the RPC thread forever.
-            for _ in 0..200 {
-                match source.recv() {
-                    Ok(Some(frame)) => collected.push(frame),
-                    Ok(None) => std::thread::sleep(std::time::Duration::from_millis(10)),
-                    Err(err) => {
-                        let _ = source.close();
-                        return Err(map_err(err));
-                    }
-                }
-            }
-        }
-        _ => loop {
-            match source.recv() {
-                Ok(Some(frame)) => collected.push(frame),
-                Ok(None) => break,
-                Err(err) => {
-                    let _ = source.close();
-                    return Err(map_err(err));
-                }
-            }
-        },
-    }
+    let collected = collect_frames(source.as_mut(), matches!(kind, SourceKind::Serial))?;
     let _ = source.close();
 
     if collected.iter().any(|f| f.direction != "rx") {
@@ -168,16 +139,8 @@ pub fn start_capture(
         bitrate: Some(500_000),
         started_at: now.clone(),
         ended_at: Some(now),
-        raw_log_path: if hash.is_empty() {
-            None
-        } else {
-            Some(log_path.display().to_string())
-        },
-        raw_log_sha256: if hash.is_empty() {
-            None
-        } else {
-            Some(hash.clone())
-        },
+        raw_log_path: (!hash.is_empty()).then(|| log_path.display().to_string()),
+        raw_log_sha256: (!hash.is_empty()).then(|| hash.clone()),
         source_kind: params.source.clone(),
         listen_only: true,
         transmitting: false,
@@ -190,14 +153,37 @@ pub fn start_capture(
     runtime.source_kind = Some(params.source);
     runtime.session_id = Some(session_id);
     runtime.frames = collected;
-    runtime.log_path = if hash.is_empty() {
-        None
-    } else {
-        Some(log_path)
-    };
-    runtime.log_sha256 = if hash.is_empty() { None } else { Some(hash) };
+    runtime.log_path = (!hash.is_empty()).then_some(log_path);
+    runtime.log_sha256 = (!hash.is_empty()).then_some(hash);
     runtime.transmitting = false;
     Ok(runtime.status())
+}
+
+fn collect_frames(
+    source: &mut (dyn CanSource + Send),
+    bounded: bool,
+) -> Result<Vec<LoggedFrame>, String> {
+    let mut collected = Vec::new();
+    let mut polls = 0;
+    loop {
+        if bounded && polls >= 200 {
+            break;
+        }
+        match source.recv() {
+            Ok(Some(frame)) => collected.push(frame),
+            // Bounded poll so a missing bus cannot hang the RPC thread forever.
+            Ok(None) if bounded => std::thread::sleep(std::time::Duration::from_millis(10)),
+            Ok(None) => break,
+            Err(err) => {
+                let _ = source.close();
+                return Err(map_err(err));
+            }
+        }
+        if bounded {
+            polls += 1;
+        }
+    }
+    Ok(collected)
 }
 
 fn map_err(err: AdapterError) -> String {
@@ -210,11 +196,8 @@ pub fn list_fixtures(root: &Path) -> Vec<String> {
     if let Ok(entries) = std::fs::read_dir(dir) {
         for e in entries.flatten() {
             let p = e.path();
-            if p.extension().and_then(|s| s.to_str()) == Some("jsonl")
-                || p.file_name()
-                    .and_then(|s| s.to_str())
-                    .is_some_and(|n| n.ends_with(".jsonl.zst"))
-            {
+            let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
+            if name.ends_with(".jsonl") || name.ends_with(".jsonl.zst") {
                 out.push(p.display().to_string());
             }
         }

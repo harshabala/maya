@@ -34,12 +34,11 @@ async fn main() {
         .with_writer(io::stderr)
         .init();
 
-    let stdio = env::args().any(|a| a == "--stdio");
-    let memory = env::args().any(|a| a == "--memory");
-    let socket_flag = env::args().position(|a| a == "--socket");
-    let socket = socket_flag.map(|i| {
-        env::args()
-            .nth(i + 1)
+    let args: Vec<String> = env::args().collect();
+    let stdio = args.iter().any(|a| a == "--stdio");
+    let memory = args.iter().any(|a| a == "--memory");
+    let socket = args.iter().position(|a| a == "--socket").map(|i| {
+        args.get(i + 1)
             .filter(|s| !s.starts_with("--"))
             .map(PathBuf::from)
             .unwrap_or_else(|| unix_ipc::default_socket_path(&data_dir_early()))
@@ -79,21 +78,25 @@ async fn main() {
     eprintln!("use --stdio or --socket <path> for local JSON-RPC (no TCP)");
 }
 
+fn process_line(state: &rpc::AppState, line: io::Result<String>, out: &mut impl Write) -> bool {
+    let line = match line {
+        Ok(l) => l,
+        Err(_) => return false,
+    };
+    if line.trim().is_empty() {
+        return true;
+    }
+    let response = state.handle_line(&line);
+    writeln!(out, "{response}").ok();
+    out.flush().ok();
+    !state.shutdown_requested()
+}
+
 fn serve_stdio(state: &rpc::AppState) {
     let stdin = io::stdin();
     let mut stdout = io::stdout();
     for line in stdin.lock().lines() {
-        let line = match line {
-            Ok(l) => l,
-            Err(_) => break,
-        };
-        if line.trim().is_empty() {
-            continue;
-        }
-        let response = state.handle_line(&line);
-        writeln!(stdout, "{response}").ok();
-        stdout.flush().ok();
-        if state.shutdown_requested() {
+        if !process_line(state, line, &mut stdout) {
             break;
         }
     }
@@ -112,19 +115,12 @@ fn serve_unix(state: &rpc::AppState, path: PathBuf) {
         };
         let reader = io::BufReader::new(stream.try_clone().expect("clone"));
         for line in reader.lines() {
-            let line = match line {
-                Ok(l) => l,
-                Err(_) => break,
-            };
-            if line.trim().is_empty() {
-                continue;
-            }
-            let response = state.handle_line(&line);
-            writeln!(stream, "{response}").ok();
-            stream.flush().ok();
-            if state.shutdown_requested() {
-                let _ = std::fs::remove_file(&path);
-                return;
+            if !process_line(state, line, &mut stream) {
+                if state.shutdown_requested() {
+                    let _ = std::fs::remove_file(&path);
+                    return;
+                }
+                break;
             }
         }
     }

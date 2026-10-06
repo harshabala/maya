@@ -17,8 +17,8 @@ impl ReplaySource {
         Self {
             identity: AdapterIdentity {
                 kind: SourceKind::Replay,
-                path: path.clone(),
-                label: path.unwrap_or_else(|| "replay".into()),
+                label: path.as_deref().unwrap_or("replay").to_string(),
+                path,
             },
             frames,
             index: 0,
@@ -55,10 +55,10 @@ impl CanSource for ReplaySource {
         if !self.open {
             return Err(AdapterError::Closed);
         }
-        if self.index >= self.frames.len() {
-            return Ok(None);
-        }
-        let frame = self.frames[self.index].clone();
+        let frame = match self.frames.get(self.index) {
+            Some(frame) => frame.clone(),
+            None => return Ok(None),
+        };
         self.index += 1;
         Ok(Some(frame))
     }

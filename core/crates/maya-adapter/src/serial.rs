@@ -21,24 +21,26 @@ impl SlcanIo for LivePort {
 enum PortInner {
     Live(LivePort),
     #[cfg(test)]
-    Scripted(ScriptedIo),
+    Scripted(crate::slcan_setup::ScriptedIo),
+}
+
+impl PortInner {
+    fn as_io(&mut self) -> &mut dyn SlcanIo {
+        match self {
+            PortInner::Live(p) => p,
+            #[cfg(test)]
+            PortInner::Scripted(p) => p,
+        }
+    }
 }
 
 impl SlcanIo for PortInner {
     fn write_all(&mut self, data: &[u8]) -> Result<(), AdapterError> {
-        match self {
-            PortInner::Live(p) => p.write_all(data),
-            #[cfg(test)]
-            PortInner::Scripted(p) => p.write_all(data),
-        }
+        self.as_io().write_all(data)
     }
 
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, AdapterError> {
-        match self {
-            PortInner::Live(p) => p.read(buf),
-            #[cfg(test)]
-            PortInner::Scripted(p) => p.read(buf),
-        }
+        self.as_io().read(buf)
     }
 }
 
@@ -164,52 +166,13 @@ impl CanSource for SerialListenOnly {
 }
 
 #[cfg(test)]
-struct ScriptedIo {
-    writes: Vec<u8>,
-    reads: std::collections::VecDeque<Result<Vec<u8>, std::io::ErrorKind>>,
-    read_count: usize,
-}
-
-#[cfg(test)]
-impl ScriptedIo {
-    fn new(reads: Vec<Result<Vec<u8>, std::io::ErrorKind>>) -> Self {
-        Self {
-            writes: Vec::new(),
-            reads: reads.into(),
-            read_count: 0,
-        }
-    }
-}
-
-#[cfg(test)]
-impl SlcanIo for ScriptedIo {
-    fn write_all(&mut self, data: &[u8]) -> Result<(), AdapterError> {
-        self.writes.extend_from_slice(data);
-        Ok(())
-    }
-
-    fn read(&mut self, buf: &mut [u8]) -> Result<usize, AdapterError> {
-        self.read_count += 1;
-        match self.reads.pop_front() {
-            None | Some(Err(std::io::ErrorKind::TimedOut)) => Err(AdapterError::Io(
-                std::io::Error::new(std::io::ErrorKind::TimedOut, "timeout"),
-            )),
-            Some(Err(kind)) => Err(AdapterError::Io(std::io::Error::new(kind, "io"))),
-            Some(Ok(data)) => {
-                let n = data.len().min(buf.len());
-                buf[..n].copy_from_slice(&data[..n]);
-                Ok(n)
-            }
-        }
-    }
-}
-
-#[cfg(test)]
 impl SerialListenOnly {
     fn scripted(reads: Vec<Result<Vec<u8>, std::io::ErrorKind>>) -> Self {
         Self {
             path: "scripted".into(),
-            inner: Some(PortInner::Scripted(ScriptedIo::new(reads))),
+            inner: Some(PortInner::Scripted(crate::slcan_setup::ScriptedIo::new(
+                reads,
+            ))),
             buf: Vec::new(),
             timestamp_base: 0,
             silent_mode: None,
