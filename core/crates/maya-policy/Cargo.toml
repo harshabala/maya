@@ -6,5 +6,6 @@ license.workspace = true
 
 [dependencies]
 maya-rpc = { path = "../maya-rpc" }
-serde.workspace = true
+
+[dev-dependencies]
 uuid.workspace = true
