@@ -726,4 +726,110 @@ mod tests {
             vec!["OLD"]
         );
     }
+
+    fn session(
+        id: &str,
+        vehicle_id: &str,
+        started_at: &str,
+        frame_count: u64,
+    ) -> CaptureSession {
+        CaptureSession {
+            id: id.into(),
+            vehicle_id: vehicle_id.into(),
+            adapter_identity: None,
+            firmware_identity: None,
+            device_path: None,
+            bitrate: Some(500_000),
+            started_at: started_at.into(),
+            ended_at: None,
+            raw_log_path: None,
+            raw_log_sha256: None,
+            source_kind: "replay".into(),
+            listen_only: true,
+            transmitting: false,
+            frame_count,
+            notes: None,
+        }
+    }
+
+    /// Pre-refactor: load-all-then-filter.
+    fn get_session_ref(store: &Store, id: &str) -> Option<CaptureSession> {
+        store
+            .list_sessions()
+            .unwrap()
+            .into_iter()
+            .find(|s| s.id == id)
+    }
+    fn list_sessions_for_ref(store: &Store, vehicle_id: &str) -> Vec<CaptureSession> {
+        store
+            .list_sessions()
+            .unwrap()
+            .into_iter()
+            .filter(|s| s.vehicle_id == vehicle_id)
+            .collect()
+    }
+    fn get_vehicle_ref(store: &Store, id: &str) -> Option<VehicleRecord> {
+        store
+            .list_vehicles()
+            .unwrap()
+            .into_iter()
+            .find(|v| v.id == id)
+    }
+
+    #[test]
+    fn keyed_lookups_match_load_all_then_filter() {
+        let store = Store::open(":memory:").unwrap();
+        store.seed_maya_if_needed().unwrap();
+        store
+            .upsert_vehicle(&VehicleRecord {
+                id: "other".into(),
+                nickname: "Other".into(),
+                vin: None,
+                make: None,
+                model: None,
+                generation: None,
+                model_year: None,
+                trim: None,
+                engine: None,
+                transmission: None,
+                platform: None,
+                profile_kind: "generic_obd".into(),
+                supported: true,
+            })
+            .unwrap();
+        store
+            .insert_session(&session("s-early", "maya", "2026-01-01T00:00:00Z", 1))
+            .unwrap();
+        store
+            .insert_session(&session("s-late", "maya", "2026-06-01T00:00:00Z", 2))
+            .unwrap();
+        store
+            .insert_session(&session("s-other", "other", "2026-03-01T00:00:00Z", 3))
+            .unwrap();
+
+        assert!(store.get_session("missing").unwrap().is_none());
+        assert!(get_session_ref(&store, "missing").is_none());
+        assert_eq!(
+            store.get_session("s-late").unwrap().map(|s| s.id),
+            get_session_ref(&store, "s-late").map(|s| s.id)
+        );
+
+        let keyed = store.list_sessions_for("maya").unwrap();
+        let reference = list_sessions_for_ref(&store, "maya");
+        assert_eq!(
+            keyed.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+            reference.iter().map(|s| s.id.as_str()).collect::<Vec<_>>()
+        );
+        assert_eq!(keyed[0].id, "s-late", "ORDER BY started_at DESC");
+        for s in &keyed {
+            assert!(s.listen_only);
+            assert!(!s.transmitting);
+        }
+
+        assert!(store.get_vehicle("nope").unwrap().is_none());
+        assert_eq!(
+            store.get_vehicle("other").unwrap().map(|v| v.id),
+            get_vehicle_ref(&store, "other").map(|v| v.id)
+        );
+    }
 }
