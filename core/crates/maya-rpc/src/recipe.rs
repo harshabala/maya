@@ -120,24 +120,21 @@ pub struct ValidationError {
 
 pub fn validate_action_plan(plan: &ActionPlan) -> Vec<ValidationError> {
     let mut errs = Vec::new();
-    if plan.schema_version != 1 {
-        errs.push(err("schema_version", "must be 1"));
-    }
-    if plan.vehicle_id.trim().is_empty() {
-        errs.push(err("vehicle_id", "required"));
-    }
-    if plan.ecu_match.logical_address.trim().is_empty() {
-        errs.push(err("ecu_match.logical_address", "required"));
-    }
+    require_schema_v1(&mut errs, plan.schema_version);
+    require_text(&mut errs, "vehicle_id", &plan.vehicle_id);
+    require_text(
+        &mut errs,
+        "ecu_match.logical_address",
+        &plan.ecu_match.logical_address,
+    );
     if plan.verification.is_empty() {
         errs.push(err("verification", "at least one step required"));
     }
-    if !plan.rollback.use_captured_pre_value && plan.rollback.value.is_none() {
-        errs.push(err(
-            "rollback",
-            "must set use_captured_pre_value or an explicit value",
-        ));
-    }
+    require_rollback(
+        &mut errs,
+        &plan.rollback,
+        "must set use_captured_pre_value or an explicit value",
+    );
     if plan.evidence.is_empty() && plan.evidence_ids.is_empty() {
         errs.push(err("evidence", "at least one evidence ref required"));
     }
@@ -156,15 +153,13 @@ pub fn validate_action_plan(plan: &ActionPlan) -> Vec<ValidationError> {
 
 pub fn validate_feature_recipe(recipe: &FeatureRecipe) -> Vec<ValidationError> {
     let mut errs = Vec::new();
-    if recipe.schema_version != 1 {
-        errs.push(err("schema_version", "must be 1"));
-    }
-    if recipe.id.trim().is_empty() {
-        errs.push(err("id", "required"));
-    }
-    if recipe.ecu_match.logical_address.trim().is_empty() {
-        errs.push(err("ecu_match.logical_address", "required"));
-    }
+    require_schema_v1(&mut errs, recipe.schema_version);
+    require_text(&mut errs, "id", &recipe.id);
+    require_text(
+        &mut errs,
+        "ecu_match.logical_address",
+        &recipe.ecu_match.logical_address,
+    );
     if recipe.steps.is_empty() {
         errs.push(err("steps", "at least one step required"));
     }
@@ -174,10 +169,26 @@ pub fn validate_feature_recipe(recipe: &FeatureRecipe) -> Vec<ValidationError> {
     if recipe.evidence.is_empty() {
         errs.push(err("evidence", "at least one evidence ref required"));
     }
-    if !recipe.rollback.use_captured_pre_value && recipe.rollback.value.is_none() {
-        errs.push(err("rollback", "rollback must be defined"));
-    }
+    require_rollback(&mut errs, &recipe.rollback, "rollback must be defined");
     errs
+}
+
+fn require_schema_v1(errs: &mut Vec<ValidationError>, version: u32) {
+    if version != 1 {
+        errs.push(err("schema_version", "must be 1"));
+    }
+}
+
+fn require_text(errs: &mut Vec<ValidationError>, field: &str, value: &str) {
+    if value.trim().is_empty() {
+        errs.push(err(field, "required"));
+    }
+}
+
+fn require_rollback(errs: &mut Vec<ValidationError>, rollback: &RollbackSpec, message: &str) {
+    if !rollback.use_captured_pre_value && rollback.value.is_none() {
+        errs.push(err("rollback", message));
+    }
 }
 
 fn err(field: &str, message: &str) -> ValidationError {

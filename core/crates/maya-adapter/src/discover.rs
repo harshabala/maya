@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AdapterCandidate {
@@ -22,10 +21,7 @@ pub fn discover_serial_candidates() -> Vec<AdapterCandidate> {
             || name.starts_with("cu.wchusbserial")
         {
             out.push(AdapterCandidate {
-                path: PathBuf::from("/dev")
-                    .join(name.as_ref())
-                    .display()
-                    .to_string(),
+                path: format!("/dev/{name}"),
                 kind: "usb_cdc".into(),
             });
         }

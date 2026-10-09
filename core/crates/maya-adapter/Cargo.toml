@@ -7,6 +7,5 @@ license.workspace = true
 [dependencies]
 maya-can = { path = "../maya-can" }
 serde.workspace = true
-serde_json.workspace = true
 serialport.workspace = true
 thiserror.workspace = true

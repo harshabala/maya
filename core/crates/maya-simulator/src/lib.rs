@@ -48,69 +48,63 @@ pub fn seed_modules() -> Vec<SimulatedModule> {
 
 pub fn modules_for_kind(kind: &str) -> Vec<SimulatedModule> {
     match kind {
-        "generic_obd" => [
-            ("0C", "Engine (generic OBD docs)"),
-            ("0D", "Speed (generic OBD docs)"),
-        ]
-        .into_iter()
-        .map(|(addr, role)| SimulatedModule {
-            logical_address: addr.into(),
-            role: role.into(),
-            source: "generic-obd-pack".into(),
-        })
-        .collect(),
+        "generic_obd" => modules(
+            "generic-obd-pack",
+            &[
+                ("0C", "Engine (generic OBD docs)"),
+                ("0D", "Speed (generic OBD docs)"),
+            ],
+        ),
         "unsupported" => Vec::new(),
-        _ => [
-            ("01", "Engine"),
-            ("02", "Automatic transmission"),
-            ("03", "ABS/brakes"),
-            ("08", "HVAC"),
-            ("09", "Central electronics"),
-            ("16", "Steering wheel"),
-            ("17", "Instruments"),
-            ("19", "CAN Gateway"),
-            ("5F", "Information electronics"),
-        ]
-        .into_iter()
-        .map(|(addr, role)| SimulatedModule {
-            logical_address: addr.into(),
-            role: role.into(),
-            source: "seed_profile_unverified".into(),
-        })
-        .collect(),
+        _ => modules(
+            "seed_profile_unverified",
+            &[
+                ("01", "Engine"),
+                ("02", "Automatic transmission"),
+                ("03", "ABS/brakes"),
+                ("08", "HVAC"),
+                ("09", "Central electronics"),
+                ("16", "Steering wheel"),
+                ("17", "Instruments"),
+                ("19", "CAN Gateway"),
+                ("5F", "Information electronics"),
+            ],
+        ),
     }
 }
 
-pub fn generic_obd_idle_frames() -> Vec<LoggedFrame> {
-    const IDS: [u32; 4] = [0x110, 0x118, 0x220, 0x310];
-    IDS.iter()
-        .enumerate()
-        .map(|(i, id)| {
-            LoggedFrame::from_rx(
-                (i as u64) * 1_000_000,
-                "obd_can",
-                &CanFrame {
-                    arbitration_id: *id,
-                    extended: false,
-                    remote: false,
-                    dlc: 8,
-                    data: vec![0xAA, i as u8, 0, 0, 0, 0, 0, 0],
-                },
-            )
+fn modules(source: &str, items: &[(&str, &str)]) -> Vec<SimulatedModule> {
+    items
+        .iter()
+        .map(|(addr, role)| SimulatedModule {
+            logical_address: (*addr).into(),
+            role: (*role).into(),
+            source: source.into(),
         })
         .collect()
+}
+
+pub fn generic_obd_idle_frames() -> Vec<LoggedFrame> {
+    idle_frames(&[0x110, 0x118, 0x220, 0x310], |i| {
+        vec![0xAA, i as u8, 0, 0, 0, 0, 0, 0]
+    })
 }
 
 /// Synthetic MQB-shaped idle traffic for replay tests.
 /// This is **not** a capture from Maya and must not be treated as ECU evidence.
 pub fn synthetic_idle_frames() -> Vec<LoggedFrame> {
-    const IDS: [u32; 12] = [
-        0x100, 0x108, 0x120, 0x1A0, 0x200, 0x280, 0x3C0, 0x3D0, 0x50E, 0x5F0, 0x6A0, 0x6B0,
-    ];
-    IDS.iter()
+    idle_frames(
+        &[
+            0x100, 0x108, 0x120, 0x1A0, 0x200, 0x280, 0x3C0, 0x3D0, 0x50E, 0x5F0, 0x6A0, 0x6B0,
+        ],
+        |i| vec![i as u8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+    )
+}
+
+fn idle_frames(ids: &[u32], data: impl Fn(usize) -> Vec<u8>) -> Vec<LoggedFrame> {
+    ids.iter()
         .enumerate()
         .map(|(i, id)| {
-            let data = vec![i as u8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
             LoggedFrame::from_rx(
                 (i as u64) * 1_000_000,
                 "obd_can",
@@ -119,7 +113,7 @@ pub fn synthetic_idle_frames() -> Vec<LoggedFrame> {
                     extended: false,
                     remote: false,
                     dlc: 8,
-                    data,
+                    data: data(i),
                 },
             )
         })

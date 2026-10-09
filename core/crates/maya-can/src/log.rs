@@ -2,7 +2,6 @@ use crate::CanFrame;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 use thiserror::Error;
 
@@ -101,7 +100,7 @@ pub fn write_log(path: &Path, frames: &[LoggedFrame]) -> Result<String, LogError
         body.push_str(&serde_json::to_string(f)?);
         body.push('\n');
     }
-    if path.extension().and_then(|s| s.to_str()) == Some("zst") {
+    if is_zst(path) {
         let compressed = zstd::encode_all(body.as_bytes(), 3)?;
         fs::write(path, compressed)?;
     } else {
@@ -112,7 +111,7 @@ pub fn write_log(path: &Path, frames: &[LoggedFrame]) -> Result<String, LogError
 
 pub fn read_log(path: &Path) -> Result<RawLog, LogError> {
     let bytes = fs::read(path)?;
-    let text = if path.extension().and_then(|s| s.to_str()) == Some("zst") {
+    let text = if is_zst(path) {
         let decoded = zstd::decode_all(bytes.as_slice())?;
         String::from_utf8(decoded).map_err(|e| LogError::Io(std::io::Error::other(e)))?
     } else {
@@ -146,17 +145,14 @@ pub fn read_log(path: &Path) -> Result<RawLog, LogError> {
     })
 }
 
+fn is_zst(path: &Path) -> bool {
+    path.extension().and_then(|s| s.to_str()) == Some("zst")
+}
+
 pub fn sha256_hex(path: &Path) -> Result<String, LogError> {
     let mut file = fs::File::open(path)?;
     let mut hasher = Sha256::new();
-    let mut buf = [0u8; 8192];
-    loop {
-        let n = file.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        hasher.update(&buf[..n]);
-    }
+    std::io::copy(&mut file, &mut hasher)?;
     Ok(format!("{:x}", hasher.finalize()))
 }
 

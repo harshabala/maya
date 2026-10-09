@@ -14,9 +14,17 @@ use maya_storage::{Store, VehicleRecord};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 const MAX_RPC_LINE: usize = 256 * 1024;
+
+fn param_str<'a>(params: &'a Value, key: &str) -> Option<&'a str> {
+    params.get(key).and_then(Value::as_str)
+}
+
+fn param_string(params: &Value, key: &str) -> Option<String> {
+    param_str(params, key).map(str::to_string)
+}
 
 const ALLOWED: &[&str] = &[
     "core.hello",
@@ -89,6 +97,14 @@ impl AppState {
         self.shutdown.load(Ordering::SeqCst)
     }
 
+    fn locked_store(&self) -> MutexGuard<'_, Store> {
+        self.store.lock().expect("store")
+    }
+
+    fn locked_capture(&self) -> MutexGuard<'_, CaptureRuntime> {
+        self.capture.lock().expect("capture")
+    }
+
     pub fn handle_line(&self, line: &str) -> String {
         if line.len() > MAX_RPC_LINE {
             return serde_json::to_string(&RpcResponse::err(
@@ -133,7 +149,7 @@ impl AppState {
             ),
             "core.health" => {
                 let adapters = discover_serial_candidates();
-                let cap = self.capture.lock().expect("capture");
+                let cap = self.locked_capture();
                 RpcResponse::ok(
                     req.id,
                     serde_json::to_value(HealthResult {
@@ -167,23 +183,23 @@ impl AppState {
                 json!({ "candidates": discover_serial_candidates() }),
             ),
             "capture.status" => {
-                let cap = self.capture.lock().expect("capture");
+                let cap = self.locked_capture();
                 RpcResponse::ok(req.id, serde_json::to_value(cap.status()).unwrap())
             }
             "capture.frames" => {
                 let limit = req
                     .params
                     .get("limit")
-                    .and_then(|v| v.as_u64())
+                    .and_then(Value::as_u64)
                     .unwrap_or(50) as usize;
-                let cap = self.capture.lock().expect("capture");
+                let cap = self.locked_capture();
                 RpcResponse::ok(
                     req.id,
                     json!({ "frames": cap.recent_frames(limit), "transmitting": false }),
                 )
             }
             "capture.stop" => {
-                let mut cap = self.capture.lock().expect("capture");
+                let mut cap = self.locked_capture();
                 cap.active = false;
                 RpcResponse::ok(req.id, serde_json::to_value(cap.status()).unwrap())
             }
@@ -195,17 +211,12 @@ impl AppState {
                 json!({ "fixtures": list_fixtures(&self.repo_root) }),
             ),
             "session.list" => {
-                let store = self.store.lock().expect("store");
-                let vid = req
-                    .params
-                    .get("vehicle_id")
-                    .and_then(|v| v.as_str())
-                    .map(|s| s.to_string())
-                    .unwrap_or_else(|| {
-                        store
-                            .selected_vehicle_id()
-                            .unwrap_or_else(|_| "maya".into())
-                    });
+                let store = self.locked_store();
+                let vid = param_string(&req.params, "vehicle_id").unwrap_or_else(|| {
+                    store
+                        .selected_vehicle_id()
+                        .unwrap_or_else(|_| "maya".into())
+                });
                 match store.list_sessions_for(&vid) {
                     Ok(rows) => {
                         RpcResponse::ok(req.id, json!({ "vehicle_id": vid, "sessions": rows }))
@@ -214,16 +225,16 @@ impl AppState {
                 }
             }
             "session.get" => {
-                let id = req.params.get("id").and_then(|v| v.as_str()).unwrap_or("");
-                let store = self.store.lock().expect("store");
+                let id = param_str(&req.params, "id").unwrap_or("");
+                let store = self.locked_store();
                 match store.get_session(id) {
                     Ok(row) => RpcResponse::ok(req.id, json!({ "session": row })),
                     Err(err) => RpcResponse::err(req.id, -32000, err.to_string()),
                 }
             }
             "log.verify" => {
-                let path = req.params.get("path").and_then(|v| v.as_str());
-                let expected = req.params.get("sha256").and_then(|v| v.as_str());
+                let path = param_str(&req.params, "path");
+                let expected = param_str(&req.params, "sha256");
                 match (path, expected) {
                     (Some(path), Some(expected)) => match sha256_hex(Path::new(path)) {
                         Ok(actual) => RpcResponse::ok(
@@ -241,7 +252,7 @@ impl AppState {
     }
 
     fn vehicle_list(&self, id: Option<Value>) -> RpcResponse {
-        let store = self.store.lock().expect("store");
+        let store = self.locked_store();
         match store.list_vehicles() {
             Ok(rows) => RpcResponse::ok(
                 id,
@@ -255,7 +266,7 @@ impl AppState {
     }
 
     fn vehicle_profile(&self, id: Option<Value>) -> RpcResponse {
-        let store = self.store.lock().expect("store");
+        let store = self.locked_store();
         let vid = store
             .selected_vehicle_id()
             .unwrap_or_else(|_| "maya".into());
@@ -268,48 +279,29 @@ impl AppState {
 
     fn vehicle_create(&self, id: Option<Value>, params: Value) -> RpcResponse {
         let rec = VehicleRecord {
-            id: params
-                .get("id")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .into(),
-            nickname: params
-                .get("nickname")
-                .and_then(|v| v.as_str())
-                .unwrap_or("Unnamed")
-                .into(),
+            id: param_str(&params, "id").unwrap_or("").into(),
+            nickname: param_str(&params, "nickname").unwrap_or("Unnamed").into(),
             vin: None,
-            make: params
-                .get("make")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string()),
-            model: params
-                .get("model")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string()),
+            make: param_string(&params, "make"),
+            model: param_string(&params, "model"),
             generation: None,
-            model_year: params.get("model_year").and_then(|v| v.as_i64()),
+            model_year: params.get("model_year").and_then(Value::as_i64),
             trim: None,
             engine: None,
             transmission: None,
-            platform: params
-                .get("platform")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string()),
-            profile_kind: params
-                .get("profile_kind")
-                .and_then(|v| v.as_str())
+            platform: param_string(&params, "platform"),
+            profile_kind: param_str(&params, "profile_kind")
                 .unwrap_or("generic_obd")
                 .into(),
             supported: params
                 .get("supported")
-                .and_then(|v| v.as_bool())
+                .and_then(Value::as_bool)
                 .unwrap_or(true),
         };
         if rec.id.is_empty() {
             return RpcResponse::err(id, -32602, "id required");
         }
-        let store = self.store.lock().expect("store");
+        let store = self.locked_store();
         match store.upsert_vehicle(&rec) {
             Ok(()) => RpcResponse::ok(id, json!({ "ok": true, "vehicle": rec })),
             Err(err) => RpcResponse::err(id, -32000, err.to_string()),
@@ -317,8 +309,8 @@ impl AppState {
     }
 
     fn vehicle_select(&self, id: Option<Value>, params: Value) -> RpcResponse {
-        let vid = params.get("id").and_then(|v| v.as_str()).unwrap_or("");
-        let store = self.store.lock().expect("store");
+        let vid = param_str(&params, "id").unwrap_or("");
+        let store = self.locked_store();
         match store.select_vehicle(vid) {
             Ok(()) => RpcResponse::ok(id, json!({ "selected": vid })),
             Err(err) => RpcResponse::err(id, -32000, err.to_string()),
@@ -326,7 +318,7 @@ impl AppState {
     }
 
     fn vehicle_modules(&self, id: Option<Value>) -> RpcResponse {
-        let store = self.store.lock().expect("store");
+        let store = self.locked_store();
         let vid = store
             .selected_vehicle_id()
             .unwrap_or_else(|_| "maya".into());
@@ -351,7 +343,7 @@ impl AppState {
     }
 
     fn pack_list(&self, id: Option<Value>) -> RpcResponse {
-        let store = self.store.lock().expect("store");
+        let store = self.locked_store();
         match store.list_packs() {
             Ok(rows) => RpcResponse::ok(id, json!({ "packs": rows })),
             Err(err) => RpcResponse::err(id, -32000, err.to_string()),
@@ -359,8 +351,8 @@ impl AppState {
     }
 
     fn pack_import(&self, id: Option<Value>, params: Value) -> RpcResponse {
-        let path = params.get("path").and_then(|v| v.as_str());
-        let store = self.store.lock().expect("store");
+        let path = param_str(&params, "path");
+        let store = self.locked_store();
         if let Some(path) = path {
             match load_pack(Path::new(path)) {
                 Ok(p) => match persist_loaded_pack(&store, &p) {
@@ -383,7 +375,7 @@ impl AppState {
     }
 
     fn pack_verify(&self, id: Option<Value>, params: Value) -> RpcResponse {
-        let path = params.get("path").and_then(|v| v.as_str()).unwrap_or("");
+        let path = param_str(&params, "path").unwrap_or("");
         match load_pack(Path::new(path)) {
             Ok(p) => RpcResponse::ok(
                 id,
@@ -394,8 +386,8 @@ impl AppState {
     }
 
     fn pack_search(&self, id: Option<Value>, params: Value) -> RpcResponse {
-        let q = params.get("q").and_then(|v| v.as_str()).unwrap_or("");
-        let store = self.store.lock().expect("store");
+        let q = param_str(&params, "q").unwrap_or("");
+        let store = self.locked_store();
         match store.search_definitions(q) {
             Ok(rows) => RpcResponse::ok(id, json!({ "hits": rows })),
             Err(_) => RpcResponse::ok(id, json!({ "hits": [], "degraded": true })),
@@ -430,11 +422,11 @@ impl AppState {
         if params.source == "serial" && params.path.is_none() {
             return RpcResponse::err(id, -32602, "serial capture requires params.path");
         }
-        let store = self.store.lock().expect("store");
+        let store = self.locked_store();
         if params.vehicle_id.is_none() {
             params.vehicle_id = store.selected_vehicle_id().ok();
         }
-        let mut cap = self.capture.lock().expect("capture");
+        let mut cap = self.locked_capture();
         match start_capture(&store, &mut cap, &self.data_dir, params) {
             Ok(status) => RpcResponse::ok(id, serde_json::to_value(status).unwrap()),
             Err(err) => RpcResponse::err(id, -32001, err),
@@ -462,7 +454,7 @@ impl AppState {
             );
         }
         let decision = decide(&plan);
-        let store = self.store.lock().expect("store lock");
+        let store = self.locked_store();
         if let Err(err) = store.insert_action_plan(
             &plan.plan_id.to_string(),
             &plan.vehicle_id,

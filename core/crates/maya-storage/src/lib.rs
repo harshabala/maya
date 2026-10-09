@@ -106,6 +106,12 @@ const MIGRATIONS: &[&str] = &[
     "#,
 ];
 
+const SESSION_SELECT: &str = "SELECT id, vehicle_id, adapter_identity, firmware_identity, device_path, bitrate,
+                    started_at, ended_at, raw_log_path, raw_log_sha256, source_kind, frame_count, notes
+             FROM connection_sessions";
+const VEHICLE_SELECT: &str = "SELECT id, nickname, vin, make, model, generation, model_year, trim, engine, transmission, platform, profile_kind, supported
+             FROM vehicles";
+
 #[derive(Debug, Error)]
 pub enum StorageError {
     #[error(transparent)]
@@ -168,19 +174,15 @@ impl Store {
                 row.get(0)
             })
             .optional()?;
-        if exists.is_some() {
-            if self.get_kv("selected_vehicle_id")?.is_none() {
-                self.set_kv("selected_vehicle_id", "maya")?;
-            }
-            return Ok(());
-        }
-        self.conn.execute(
-            "INSERT INTO vehicles
+        if exists.is_none() {
+            self.conn.execute(
+                "INSERT INTO vehicles
              (id, nickname, vin, make, model, generation, model_year, trim, engine, transmission, platform, created_at)
              VALUES ('maya', 'Maya', NULL, 'Skoda', 'Octavia', 'III / 5E', 2018, 'L&K', '1.8 TSI',
                      '7-speed DSG / DQ200 family', 'MQB', datetime('now'))",
-            [],
-        )?;
+                [],
+            )?;
+        }
         if self.get_kv("selected_vehicle_id")?.is_none() {
             self.set_kv("selected_vehicle_id", "maya")?;
         }
@@ -194,14 +196,13 @@ impl Store {
         intent: &str,
         risk_class: &str,
         payload_json: &str,
-        executable: bool,
+        _executable: bool,
     ) -> Result<(), StorageError> {
         self.conn.execute(
             "INSERT INTO action_plans (id, vehicle_id, intent, risk_class, payload_json, executable, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, datetime('now'))",
             rusqlite::params![id, vehicle_id, intent, risk_class, payload_json, 0_i64],
         )?;
-        let _ = executable;
         Ok(())
     }
 
@@ -235,35 +236,18 @@ impl Store {
     }
 
     pub fn list_sessions(&self) -> Result<Vec<CaptureSession>, StorageError> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, vehicle_id, adapter_identity, firmware_identity, device_path, bitrate,
-                    started_at, ended_at, raw_log_path, raw_log_sha256, source_kind, frame_count, notes
-             FROM connection_sessions ORDER BY started_at DESC",
-        )?;
-        let rows = stmt.query_map([], |row| {
-            Ok(CaptureSession {
-                id: row.get(0)?,
-                vehicle_id: row.get(1)?,
-                adapter_identity: row.get(2)?,
-                firmware_identity: row.get(3)?,
-                device_path: row.get(4)?,
-                bitrate: row.get(5)?,
-                started_at: row.get(6)?,
-                ended_at: row.get(7)?,
-                raw_log_path: row.get(8)?,
-                raw_log_sha256: row.get(9)?,
-                source_kind: row.get::<_, Option<String>>(10)?.unwrap_or_default(),
-                listen_only: true,
-                transmitting: false,
-                frame_count: row.get::<_, i64>(11)? as u64,
-                notes: row.get(12)?,
-            })
-        })?;
-        Ok(rows.flatten().collect())
+        self.query_sessions(&format!("{SESSION_SELECT} ORDER BY started_at DESC"), [])
     }
 
     pub fn get_session(&self, id: &str) -> Result<Option<CaptureSession>, StorageError> {
-        Ok(self.list_sessions()?.into_iter().find(|s| s.id == id))
+        Ok(self
+            .conn
+            .query_row(
+                &format!("{SESSION_SELECT} WHERE id = ?1"),
+                [id],
+                session_from_row,
+            )
+            .optional()?)
     }
 
     pub fn executable_plan_count(&self) -> Result<i64, StorageError> {
@@ -302,34 +286,22 @@ impl Store {
     }
 
     pub fn list_vehicles(&self) -> Result<Vec<VehicleRecord>, StorageError> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, nickname, vin, make, model, generation, model_year, trim, engine, transmission, platform, profile_kind, supported
-             FROM vehicles ORDER BY nickname",
-        )?;
-        let rows = stmt.query_map([], |row| {
-            Ok(VehicleRecord {
-                id: row.get(0)?,
-                nickname: row.get(1)?,
-                vin: row.get(2)?,
-                make: row.get(3)?,
-                model: row.get(4)?,
-                generation: row.get(5)?,
-                model_year: row.get(6)?,
-                trim: row.get(7)?,
-                engine: row.get(8)?,
-                transmission: row.get(9)?,
-                platform: row.get(10)?,
-                profile_kind: row
-                    .get::<_, Option<String>>(11)?
-                    .unwrap_or_else(|| "maya".into()),
-                supported: row.get::<_, i64>(12).unwrap_or(1) != 0,
-            })
-        })?;
+        let mut stmt = self
+            .conn
+            .prepare(&format!("{VEHICLE_SELECT} ORDER BY nickname"))?;
+        let rows = stmt.query_map([], vehicle_from_row)?;
         Ok(rows.flatten().collect())
     }
 
     pub fn get_vehicle(&self, id: &str) -> Result<Option<VehicleRecord>, StorageError> {
-        Ok(self.list_vehicles()?.into_iter().find(|v| v.id == id))
+        Ok(self
+            .conn
+            .query_row(
+                &format!("{VEHICLE_SELECT} WHERE id = ?1"),
+                [id],
+                vehicle_from_row,
+            )
+            .optional()?)
     }
 
     pub fn set_kv(&self, key: &str, value: &str) -> Result<(), StorageError> {
@@ -364,11 +336,20 @@ impl Store {
     }
 
     pub fn list_sessions_for(&self, vehicle_id: &str) -> Result<Vec<CaptureSession>, StorageError> {
-        Ok(self
-            .list_sessions()?
-            .into_iter()
-            .filter(|s| s.vehicle_id == vehicle_id)
-            .collect())
+        self.query_sessions(
+            &format!("{SESSION_SELECT} WHERE vehicle_id = ?1 ORDER BY started_at DESC"),
+            [vehicle_id],
+        )
+    }
+
+    fn query_sessions(
+        &self,
+        sql: &str,
+        params: impl rusqlite::Params,
+    ) -> Result<Vec<CaptureSession>, StorageError> {
+        let mut stmt = self.conn.prepare(sql)?;
+        let rows = stmt.query_map(params, session_from_row)?;
+        Ok(rows.flatten().collect())
     }
 
     /// Persist pack metadata + definitions in one transaction.
@@ -487,6 +468,46 @@ impl Store {
         let rows = stmt.query_map([query], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
         Ok(rows.flatten().collect())
     }
+}
+
+fn session_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<CaptureSession> {
+    Ok(CaptureSession {
+        id: row.get(0)?,
+        vehicle_id: row.get(1)?,
+        adapter_identity: row.get(2)?,
+        firmware_identity: row.get(3)?,
+        device_path: row.get(4)?,
+        bitrate: row.get(5)?,
+        started_at: row.get(6)?,
+        ended_at: row.get(7)?,
+        raw_log_path: row.get(8)?,
+        raw_log_sha256: row.get(9)?,
+        source_kind: row.get::<_, Option<String>>(10)?.unwrap_or_default(),
+        listen_only: true,
+        transmitting: false,
+        frame_count: row.get::<_, i64>(11)? as u64,
+        notes: row.get(12)?,
+    })
+}
+
+fn vehicle_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<VehicleRecord> {
+    Ok(VehicleRecord {
+        id: row.get(0)?,
+        nickname: row.get(1)?,
+        vin: row.get(2)?,
+        make: row.get(3)?,
+        model: row.get(4)?,
+        generation: row.get(5)?,
+        model_year: row.get(6)?,
+        trim: row.get(7)?,
+        engine: row.get(8)?,
+        transmission: row.get(9)?,
+        platform: row.get(10)?,
+        profile_kind: row
+            .get::<_, Option<String>>(11)?
+            .unwrap_or_else(|| "maya".into()),
+        supported: row.get::<_, i64>(12).unwrap_or(1) != 0,
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -703,6 +724,112 @@ mod tests {
         assert_eq!(
             store.pack_definition_ids("generic-obd").unwrap(),
             vec!["OLD"]
+        );
+    }
+
+    fn session(
+        id: &str,
+        vehicle_id: &str,
+        started_at: &str,
+        frame_count: u64,
+    ) -> CaptureSession {
+        CaptureSession {
+            id: id.into(),
+            vehicle_id: vehicle_id.into(),
+            adapter_identity: None,
+            firmware_identity: None,
+            device_path: None,
+            bitrate: Some(500_000),
+            started_at: started_at.into(),
+            ended_at: None,
+            raw_log_path: None,
+            raw_log_sha256: None,
+            source_kind: "replay".into(),
+            listen_only: true,
+            transmitting: false,
+            frame_count,
+            notes: None,
+        }
+    }
+
+    /// Pre-refactor: load-all-then-filter.
+    fn get_session_ref(store: &Store, id: &str) -> Option<CaptureSession> {
+        store
+            .list_sessions()
+            .unwrap()
+            .into_iter()
+            .find(|s| s.id == id)
+    }
+    fn list_sessions_for_ref(store: &Store, vehicle_id: &str) -> Vec<CaptureSession> {
+        store
+            .list_sessions()
+            .unwrap()
+            .into_iter()
+            .filter(|s| s.vehicle_id == vehicle_id)
+            .collect()
+    }
+    fn get_vehicle_ref(store: &Store, id: &str) -> Option<VehicleRecord> {
+        store
+            .list_vehicles()
+            .unwrap()
+            .into_iter()
+            .find(|v| v.id == id)
+    }
+
+    #[test]
+    fn keyed_lookups_match_load_all_then_filter() {
+        let store = Store::open(":memory:").unwrap();
+        store.seed_maya_if_needed().unwrap();
+        store
+            .upsert_vehicle(&VehicleRecord {
+                id: "other".into(),
+                nickname: "Other".into(),
+                vin: None,
+                make: None,
+                model: None,
+                generation: None,
+                model_year: None,
+                trim: None,
+                engine: None,
+                transmission: None,
+                platform: None,
+                profile_kind: "generic_obd".into(),
+                supported: true,
+            })
+            .unwrap();
+        store
+            .insert_session(&session("s-early", "maya", "2026-01-01T00:00:00Z", 1))
+            .unwrap();
+        store
+            .insert_session(&session("s-late", "maya", "2026-06-01T00:00:00Z", 2))
+            .unwrap();
+        store
+            .insert_session(&session("s-other", "other", "2026-03-01T00:00:00Z", 3))
+            .unwrap();
+
+        assert!(store.get_session("missing").unwrap().is_none());
+        assert!(get_session_ref(&store, "missing").is_none());
+        assert_eq!(
+            store.get_session("s-late").unwrap().map(|s| s.id),
+            get_session_ref(&store, "s-late").map(|s| s.id)
+        );
+
+        let keyed = store.list_sessions_for("maya").unwrap();
+        let reference = list_sessions_for_ref(&store, "maya");
+        assert_eq!(
+            keyed.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+            reference.iter().map(|s| s.id.as_str()).collect::<Vec<_>>()
+        );
+        assert_eq!(keyed[0].id, "s-late", "ORDER BY started_at DESC");
+        for s in &keyed {
+            assert!(s.listen_only);
+            assert!(!s.transmitting);
+        }
+
+        assert!(store.get_vehicle("nope").unwrap().is_none());
+        assert_eq!(
+            store.get_vehicle("other").unwrap().map(|v| v.id),
+            get_vehicle_ref(&store, "other").map(|v| v.id)
         );
     }
 }
