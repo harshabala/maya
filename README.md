@@ -39,6 +39,40 @@ printf '%s\n' \
   | cargo run -q -p maya-daemon -- --stdio
 ```
 
+## Phase 2 prep (offline foundations, merged)
+
+Offline groundwork that still has no transmit path: a SQLite vehicle registry (Maya is the default profile), versioned knowledge packs under `knowledge/packs/` verified by SHA-256, stricter ActionPlan / FeatureRecipe schemas, simulator profiles (`maya`, `generic_obd`, `unsupported`), and a local Unix-socket IPC mode alongside stdio. Details in `PHASE2_PREP_REPORT.md`.
+
+## Development commands
+
+Requires a Rust toolchain; `just` is optional (recipes live in `justfile`).
+
+```bash
+just test       # cd core && cargo test
+just clippy     # cargo clippy --all-targets -D warnings
+just fmt        # cargo fmt
+just daemon     # run maya-daemon over stdio
+just smoke      # scripts/phase1_smoke.sh
+just schemas    # python3 scripts/validate_schemas.py
+just detect     # scripts/detect_canable.sh
+```
+
+CI (`.github/workflows/ci.yml`) runs `cargo test`, `cargo clippy` and schema validation on macOS.
+
+## Repository layout
+
+```
+core/        Rust workspace: maya-daemon, maya-rpc, maya-can, maya-adapter, maya-policy, maya-storage, maya-knowledge, maya-simulator
+apps/macos/  SwiftUI app shell
+contracts/   JSON schemas (RPC v1, action plans, recipes, scan export, source evidence)
+knowledge/   Versioned knowledge packs
+fixtures/    Simulated and replay data
+docs/        Master spec, UI spec, ADRs, protocol stack, hardware, runbooks
+scripts/     Bootstrap, smoke test, CANable detection, schema validation
+```
+
+Other docs: `ARCHITECTURE.md`, `SECURITY_AND_WRITE_POLICY.md`, `CONTRIBUTING.md`, `AGENTS.md`.
+
 ## Hardware
 
 MKS CANable V2.0, OBD-II pins 6/14/GND only, termination **off**. See `docs/runbooks/canable-bring-up.md`.
@@ -46,3 +80,7 @@ MKS CANable V2.0, OBD-II pins 6/14/GND only, termination **off**. See `docs/runb
 ## Spec
 
 `docs/Maya_App_Master_Build_Spec.md` is authoritative with `/contracts`.
+
+## License
+
+Private project; no license file is included. All rights reserved by the owner.

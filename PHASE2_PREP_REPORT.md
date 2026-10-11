@@ -2,7 +2,7 @@
 
 Branch: `phase2-prep-grok`  
 Base: `8fb823dec89e41e6681eddd7cb5dad4f48e3e10b`  
-Scope: offline / non-vehicle-control foundations only. **Not merged to `develop`.**
+Scope: offline / non-vehicle-control foundations only. Merged to `develop` (branch since deleted).
 
 ## Architecture
 
