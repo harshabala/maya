@@ -5,7 +5,7 @@
 **Date:** 14 September 2026  
 **Primary source of truth:** `Maya_App_Master_Build_Spec.md`  
 **Review target:** Current Maya repository + latest Grok implementation/output  
-**Repository:** `/Users/harshabalakrishnan/Documents/Projects/maya`  
+**Repository:** `<local-path>`  
 **Expected branch:** `develop`  
 **Target vehicle:** Maya — 2018 Škoda Octavia L&K 1.8 TSI DSG, Octavia III / 5E, MQB  
 **Primary host:** Apple Silicon Mac, currently M1 MacBook Pro  
@@ -68,7 +68,7 @@ Treat these as claims to verify where repository access permits:
 
 ```text
 Repository:
-  /Users/harshabalakrishnan/Documents/Projects/maya
+  <local-path>
 
 Branch:
   develop
@@ -149,7 +149,7 @@ You may create review output **outside the repository** if necessary.
 At review start record:
 
 ```bash
-cd /Users/harshabalakrishnan/Documents/Projects/maya
+cd <local-path>
 
 git status --short
 git branch --show-current
