@@ -727,12 +727,7 @@ mod tests {
         );
     }
 
-    fn session(
-        id: &str,
-        vehicle_id: &str,
-        started_at: &str,
-        frame_count: u64,
-    ) -> CaptureSession {
+    fn session(id: &str, vehicle_id: &str, started_at: &str, frame_count: u64) -> CaptureSession {
         CaptureSession {
             id: id.into(),
             vehicle_id: vehicle_id.into(),
