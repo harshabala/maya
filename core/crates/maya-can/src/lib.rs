@@ -12,6 +12,11 @@ pub use log::{
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+/// Largest 11-bit identifier.
+pub const MAX_STANDARD_ID: u32 = 0x7FF;
+/// Largest 29-bit identifier.
+pub const MAX_EXTENDED_ID: u32 = 0x1FFF_FFFF;
+
 /// One classic CAN 2.0 frame. CAN-FD is out of scope until adapter firmware is confirmed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CanFrame {
@@ -78,19 +83,50 @@ pub enum SlcanMessage {
     Bell,
 }
 
+pub(crate) fn hex_nibble(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// Parse `bytes` as big-endian hex. Only ASCII hex digits are accepted (no sign,
+/// no whitespace, no multi-byte characters), and the function never slices a `str`.
+fn parse_hex_u32(bytes: &[u8]) -> Result<u32, SlcanError> {
+    let mut acc: u32 = 0;
+    for &b in bytes {
+        let n = hex_nibble(b).ok_or(SlcanError::Malformed)?;
+        acc = acc
+            .checked_mul(16)
+            .and_then(|v| v.checked_add(u32::from(n)))
+            .ok_or(SlcanError::Malformed)?;
+    }
+    Ok(acc)
+}
+
 fn parse_data_frame(line: &str, extended: bool, remote: bool) -> Result<CanFrame, SlcanError> {
     let id_len = if extended { 8 } else { 3 };
-    let body = line.get(1..).ok_or(SlcanError::Malformed)?;
+    // Work on bytes: `line` may contain multi-byte characters, so byte offsets are
+    // not guaranteed to be char boundaries.
+    let body = line.as_bytes().get(1..).ok_or(SlcanError::Malformed)?;
     if body.len() < id_len + 1 {
         return Err(SlcanError::Malformed);
     }
-    let id = u32::from_str_radix(&body[..id_len], 16).map_err(|_| SlcanError::Malformed)?;
-    let dlc =
-        u8::from_str_radix(&body[id_len..id_len + 1], 16).map_err(|_| SlcanError::Malformed)?;
+    let id = parse_hex_u32(&body[..id_len])?;
+    let max_id = if extended {
+        MAX_EXTENDED_ID
+    } else {
+        MAX_STANDARD_ID
+    };
+    if id > max_id {
+        return Err(SlcanError::Malformed);
+    }
+    let dlc = hex_nibble(body[id_len]).ok_or(SlcanError::Malformed)?;
     if dlc > 8 {
         return Err(SlcanError::Malformed);
     }
-    let data_hex = &body[id_len + 1..];
     if remote {
         return Ok(CanFrame {
             arbitration_id: id,
@@ -100,14 +136,16 @@ fn parse_data_frame(line: &str, extended: bool, remote: bool) -> Result<CanFrame
             data: vec![],
         });
     }
-    if data_hex.len() < (dlc as usize) * 2 {
+    let data_hex = &body[id_len + 1..];
+    let want = usize::from(dlc) * 2;
+    if data_hex.len() < want {
         return Err(SlcanError::Malformed);
     }
-    let mut data = Vec::with_capacity(dlc as usize);
-    let bytes = &data_hex[..(dlc as usize) * 2];
-    for chunk in bytes.as_bytes().chunks(2) {
-        let s = std::str::from_utf8(chunk).map_err(|_| SlcanError::Malformed)?;
-        data.push(u8::from_str_radix(s, 16).map_err(|_| SlcanError::Malformed)?);
+    let mut data = Vec::with_capacity(usize::from(dlc));
+    for pair in data_hex[..want].chunks_exact(2) {
+        let hi = hex_nibble(pair[0]).ok_or(SlcanError::Malformed)?;
+        let lo = hex_nibble(pair[1]).ok_or(SlcanError::Malformed)?;
+        data.push((hi << 4) | lo);
     }
     Ok(CanFrame {
         arbitration_id: id,
@@ -162,6 +200,20 @@ mod tests {
                 assert_eq!(f.data, vec![0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88]);
             }
             _ => panic!("expected frame"),
+        }
+    }
+
+    #[test]
+    fn non_ascii_input_never_panics() {
+        // Multi-byte chars straddling the id/dlc byte offsets used to panic on slicing.
+        for line in [
+            "t\u{00e4}\u{00e4}1",
+            "tA\u{00e4}1",
+            "T\u{20ac}\u{20ac}\u{20ac}\u{20ac}\u{20ac}",
+            "t123\u{00e9}00",
+            "t1231\u{00e9}",
+        ] {
+            let _ = parse_slcan_line(line);
         }
     }
 
