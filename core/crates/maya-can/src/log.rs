@@ -55,7 +55,7 @@ impl LoggedFrame {
         if self.direction != "rx" {
             return Err(LogError::TransmitInLog);
         }
-        if self.dlc > 8 || self.data_hex.len() % 2 != 0 {
+        if self.dlc > 8 || self.data_hex.len() & 1 != 0 {
             return Err(LogError::BadFrame);
         }
         let mut data = Vec::with_capacity(self.data_hex.len() / 2);

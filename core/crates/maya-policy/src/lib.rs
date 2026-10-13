@@ -226,7 +226,6 @@ mod tests {
     #[test]
     fn transmit_is_compiled_out() {
         const _: () = assert!(!TRANSMIT_ENABLED);
-        assert!(!TRANSMIT_ENABLED);
     }
 
     #[test]
