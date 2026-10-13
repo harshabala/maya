@@ -20,3 +20,7 @@ smoke:
 
 schemas:
     python3 scripts/validate_schemas.py
+
+# Full local gate: fmt, clippy, tests, transmit tripwire, audit/deny if installed, schemas.
+verify:
+    ./scripts/verify.sh
