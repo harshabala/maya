@@ -250,6 +250,17 @@ impl Store {
             .optional()?)
     }
 
+    /// Delete one capture session row (owner-initiated data deletion). Returns the
+    /// deleted row so the caller can also remove its raw log file.
+    pub fn delete_session(&self, id: &str) -> Result<Option<CaptureSession>, StorageError> {
+        let existing = self.get_session(id)?;
+        if existing.is_some() {
+            self.conn
+                .execute("DELETE FROM connection_sessions WHERE id = ?1", [id])?;
+        }
+        Ok(existing)
+    }
+
     pub fn executable_plan_count(&self) -> Result<i64, StorageError> {
         let n: i64 = self.conn.query_row(
             "SELECT COUNT(*) FROM action_plans WHERE executable = 1",
@@ -727,12 +738,7 @@ mod tests {
         );
     }
 
-    fn session(
-        id: &str,
-        vehicle_id: &str,
-        started_at: &str,
-        frame_count: u64,
-    ) -> CaptureSession {
+    fn session(id: &str, vehicle_id: &str, started_at: &str, frame_count: u64) -> CaptureSession {
         CaptureSession {
             id: id.into(),
             vehicle_id: vehicle_id.into(),

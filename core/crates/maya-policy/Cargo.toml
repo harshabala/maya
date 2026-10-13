@@ -9,3 +9,7 @@ maya-rpc = { path = "../maya-rpc" }
 
 [dev-dependencies]
 uuid.workspace = true
+
+[features]
+# Tripwire only. Enabling it fails the build (see `compile_error!` in src/lib.rs).
+transmit = []

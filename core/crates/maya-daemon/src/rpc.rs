@@ -50,6 +50,8 @@ const ALLOWED: &[&str] = &[
     "replay.load",
     "session.list",
     "session.get",
+    "session.export",
+    "session.delete",
     "log.verify",
     "action.submit_plan",
 ];
@@ -98,11 +100,11 @@ impl AppState {
     }
 
     fn locked_store(&self) -> MutexGuard<'_, Store> {
-        self.store.lock().expect("store")
+        self.store.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn locked_capture(&self) -> MutexGuard<'_, CaptureRuntime> {
-        self.capture.lock().expect("capture")
+        self.capture.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn handle_line(&self, line: &str) -> String {
@@ -232,6 +234,8 @@ impl AppState {
                     Err(err) => RpcResponse::err(req.id, -32000, err.to_string()),
                 }
             }
+            "session.export" => self.session_export(req.id, req.params),
+            "session.delete" => self.session_delete(req.id, req.params),
             "log.verify" => {
                 let path = param_str(&req.params, "path");
                 let expected = param_str(&req.params, "sha256");
@@ -249,6 +253,53 @@ impl AppState {
             "action.submit_plan" => self.submit_plan(req.id, req.params),
             other => RpcResponse::err(req.id, -32601, format!("method not found: {other}")),
         }
+    }
+
+    /// Resolve a stored raw-log path, accepting it only if it lives under
+    /// `<data_dir>/logs`. Anything else is never read or deleted by session RPCs.
+    fn owned_log_path(&self, stored: &str) -> Option<PathBuf> {
+        let logs = self.data_dir.join("logs").canonicalize().ok()?;
+        let p = Path::new(stored).canonicalize().ok()?;
+        p.starts_with(&logs).then_some(p)
+    }
+
+    fn session_export(&self, id: Option<Value>, params: Value) -> RpcResponse {
+        let Some(sid) = param_str(&params, "id") else {
+            return RpcResponse::err(id, -32602, "id required");
+        };
+        let session = match self.locked_store().get_session(sid) {
+            Ok(Some(s)) => s,
+            Ok(None) => return RpcResponse::err(id, -32004, "session not found"),
+            Err(err) => return RpcResponse::err(id, -32000, err.to_string()),
+        };
+        let frames = session
+            .raw_log_path
+            .as_deref()
+            .and_then(|p| self.owned_log_path(p))
+            .and_then(|p| maya_can::read_log(&p).ok())
+            .map(|log| log.frames);
+        RpcResponse::ok(
+            id,
+            json!({ "export_version": 1, "session": session, "frames": frames }),
+        )
+    }
+
+    fn session_delete(&self, id: Option<Value>, params: Value) -> RpcResponse {
+        let Some(sid) = param_str(&params, "id") else {
+            return RpcResponse::err(id, -32602, "id required");
+        };
+        let deleted = match self.locked_store().delete_session(sid) {
+            Ok(Some(s)) => s,
+            Ok(None) => return RpcResponse::err(id, -32004, "session not found"),
+            Err(err) => return RpcResponse::err(id, -32000, err.to_string()),
+        };
+        let log_removed = deleted
+            .raw_log_path
+            .as_deref()
+            .and_then(|p| self.owned_log_path(p))
+            .map(|p| std::fs::remove_file(p).is_ok())
+            .unwrap_or(false);
+        RpcResponse::ok(id, json!({ "deleted": true, "log_removed": log_removed }))
     }
 
     fn vehicle_list(&self, id: Option<Value>) -> RpcResponse {
@@ -545,6 +596,35 @@ mod tests {
         let v: Value = rpc(&state, "action.submit_plan", sample_plan("UNKNOWN_WRITE"));
         assert_eq!(v["result"]["executable"], false);
         assert_eq!(v["result"]["stored"], true);
+    }
+
+    #[test]
+    fn session_export_and_delete_round_trip() {
+        let (state, _d) = state();
+        let _ = rpc(&state, "capture.start", json!({"source": "simulator"}));
+        let list: Value = rpc(&state, "session.list", json!({}));
+        let sid = list["result"]["sessions"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let log_path = list["result"]["sessions"][0]["raw_log_path"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let exp: Value = rpc(&state, "session.export", json!({"id": sid}));
+        assert!(exp["error"].is_null(), "{exp}");
+        assert_eq!(exp["result"]["frames"].as_array().unwrap().len(), 12);
+
+        let del: Value = rpc(&state, "session.delete", json!({"id": sid}));
+        assert_eq!(del["result"]["deleted"], true);
+        assert_eq!(del["result"]["log_removed"], true);
+        assert!(!Path::new(&log_path).exists());
+
+        let again: Value = rpc(&state, "session.get", json!({"id": sid}));
+        assert!(again["result"]["session"].is_null());
+        let missing: Value = rpc(&state, "session.delete", json!({"id": sid}));
+        assert_eq!(missing["error"]["code"], -32004);
     }
 
     #[test]

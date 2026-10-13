@@ -34,6 +34,12 @@ async fn main() {
         .with_writer(io::stderr)
         .init();
 
+    // Privacy: the default panic message embeds source locations and payloads that
+    // can contain user data. Emit a fixed line instead; the process then exits.
+    std::panic::set_hook(Box::new(|_| {
+        eprintln!("maya-core: internal error (details withheld to avoid logging personal data)");
+    }));
+
     let args: Vec<String> = env::args().collect();
     let stdio = args.iter().any(|a| a == "--stdio");
     let memory = args.iter().any(|a| a == "--memory");
@@ -62,7 +68,13 @@ async fn main() {
         }
     });
 
-    let state = rpc::AppState::new(&db, data_dir, repo_root()).expect("open database");
+    let state = match rpc::AppState::new(&db, data_dir, repo_root()) {
+        Ok(s) => s,
+        Err(err) => {
+            eprintln!("maya-core: cannot open local database: {err}");
+            std::process::exit(2);
+        }
+    };
 
     if let Some(path) = socket {
         serve_unix(&state, path);

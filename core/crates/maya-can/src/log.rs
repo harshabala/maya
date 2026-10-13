@@ -1,4 +1,4 @@
-use crate::CanFrame;
+use crate::{hex_nibble, CanFrame};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -17,6 +17,8 @@ pub enum LogError {
     TransmitInLog,
     #[error("unsupported log schema {0}")]
     Schema(u32),
+    #[error("malformed logged frame")]
+    BadFrame,
     #[error("empty log")]
     Empty,
 }
@@ -53,14 +55,17 @@ impl LoggedFrame {
         if self.direction != "rx" {
             return Err(LogError::TransmitInLog);
         }
-        let mut data = Vec::new();
-        let hex = self.data_hex.as_bytes();
-        for chunk in hex.chunks(2) {
-            if chunk.len() < 2 {
-                break;
-            }
-            let s = std::str::from_utf8(chunk).unwrap_or("00");
-            data.push(u8::from_str_radix(s, 16).unwrap_or(0));
+        if self.dlc > 8 || self.data_hex.len() & 1 != 0 {
+            return Err(LogError::BadFrame);
+        }
+        let mut data = Vec::with_capacity(self.data_hex.len() / 2);
+        for pair in self.data_hex.as_bytes().chunks_exact(2) {
+            let hi = hex_nibble(pair[0]).ok_or(LogError::BadFrame)?;
+            let lo = hex_nibble(pair[1]).ok_or(LogError::BadFrame)?;
+            data.push((hi << 4) | lo);
+        }
+        if !self.remote && data.len() != usize::from(self.dlc) {
+            return Err(LogError::BadFrame);
         }
         Ok(CanFrame {
             arbitration_id: self.arbitration_id,

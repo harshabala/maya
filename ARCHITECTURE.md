@@ -23,11 +23,15 @@ Only `maya-core` opens the serial device.
 |---|---|
 | `maya-rpc` | JSON-RPC types and method names |
 | `maya-storage` | SQLite + migrations |
-| `maya-policy` | Operation classes; blocks writes |
+| `maya-policy` | Operation classes, service-ID classification, `transmit` tripwire; blocks writes |
 | `maya-can` | SLCAN parse/serialize, CAN frames |
 | `maya-adapter` | `CanSource` trait (no `send`); serial listen-only; replay |
 | `maya-simulator` | Offline Maya seed vehicle |
 | `maya-daemon` | Process, RPC server, lifecycle |
+
+## Safety and privacy
+
+See `SAFETY.md` (no-transmit boundary and its tests), `SECURITY.md` and `PRIVACY.md`. Verification: `./scripts/verify.sh`.
 
 ## License note
 

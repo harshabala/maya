@@ -9,3 +9,5 @@ Safety-critical, powertrain-calibration, firmware-flash, immobilizer/key, odomet
 The target experience is a quiet, native Apple-quality macOS application, not a terminal frontend.
 
 Phase 0 is read-only. Do not add a reachable write path to the adapter.
+
+Read `SAFETY.md` first. Run `./scripts/verify.sh` before finishing. Never add a transmit, write, coding, adaptation or actuation path, never enable the `transmit` feature, and never run anything against a real vehicle or adapter.

@@ -53,6 +53,7 @@ just clippy     # cargo clippy --all-targets -D warnings
 just fmt        # cargo fmt
 just daemon     # run maya-daemon over stdio
 just smoke      # scripts/phase1_smoke.sh
+just verify     # full gate: fmt, clippy, tests, tripwire, audit/deny, schemas
 just schemas    # python3 scripts/validate_schemas.py
 just detect     # scripts/detect_canable.sh
 ```
@@ -84,3 +85,7 @@ MKS CANable V2.0, OBD-II pins 6/14/GND only, termination **off**. See `docs/runb
 ## License
 
 Private project; no license file is included. All rights reserved by the owner.
+
+## Safety, security, privacy
+
+`SAFETY.md` (observer-only, no transmit path), `SECURITY.md`, `PRIVACY.md`, `CHANGELOG.md`, `docs/RELEASE.md`, `docs/PRODUCTION_READINESS.md`.
