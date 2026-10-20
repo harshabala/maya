@@ -115,7 +115,17 @@ fn serve_stdio(state: &rpc::AppState) {
 }
 
 fn serve_unix(state: &rpc::AppState, path: PathBuf) {
-    let listener = unix_ipc::bind_private_socket(&path).expect("bind private unix socket");
+    let listener = match unix_ipc::bind_private_socket(&path) {
+        Ok(l) => l,
+        Err(err) => {
+            // The panic hook withholds details, so report the cause explicitly.
+            eprintln!(
+                "maya-core: cannot bind unix socket {}: {err}",
+                path.display()
+            );
+            std::process::exit(2);
+        }
+    };
     eprintln!(
         "maya-core listening on unix:{} (0600, stdio remains primary IPC)",
         path.display()
@@ -125,7 +135,10 @@ fn serve_unix(state: &rpc::AppState, path: PathBuf) {
             Ok(s) => s,
             Err(_) => continue,
         };
-        let reader = io::BufReader::new(stream.try_clone().expect("clone"));
+        let reader = match stream.try_clone() {
+            Ok(s) => io::BufReader::new(s),
+            Err(_) => continue,
+        };
         for line in reader.lines() {
             if !process_line(state, line, &mut stream) {
                 if state.shutdown_requested() {
