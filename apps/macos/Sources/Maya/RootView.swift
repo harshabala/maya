@@ -1,3 +1,4 @@
+import MayaKit
 import SwiftUI
 
 struct RootView: View {
@@ -37,30 +38,40 @@ struct OverviewView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Maya")
                     .font(.largeTitle)
+                    .accessibilityAddTraits(.isHeader)
                 Text(model.connectedSubtitle)
                     .foregroundStyle(.secondary)
                 Label("No changes will be made", systemImage: "lock.fill")
                     .foregroundStyle(.secondary)
-                Text(model.ipcLabel)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Observer mode. No changes will be made to the car.")
 
                 GroupBox("Vehicle") {
                     LabeledContent("Health", value: "Unknown — no baseline")
-                    LabeledContent("Core IPC", value: model.ipcLabel)
+                    LabeledContent("Core", value: model.ipcLabel)
+                    if let version = model.coreVersion {
+                        LabeledContent("Core version", value: version)
+                    }
                     LabeledContent("Connection", value: model.connectionLabel)
                     LabeledContent("Write capable", value: model.writeCapable ? "Yes" : "No")
                     LabeledContent("Transmitting", value: model.transmitting ? "Yes" : "No")
                     LabeledContent("Last session", value: model.lastSessionSummary)
                 }
 
-                Text("Scan Maya is disabled until a real listen-only CANable session exists. Use Replay Lab with the synthetic fixture, or plug the adapter and follow the bring-up runbook.")
+                if case .error = model.ipcState {
+                    Button("Retry connection") {
+                        Task { await model.connectAutomatically() }
+                    }
+                    .help("Start maya-core again")
+                }
+
+                Text("Scan Maya is disabled until a real listen-only CANable session exists. Use Replay Lab with a synthetic fixture, or plug the adapter and follow the bring-up runbook.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
 
                 Button("Scan Maya") {}
                     .disabled(true)
                     .help("Live scan is enabled after CANable listen-only bring-up.")
+                    .accessibilityHint("Unavailable until listen-only adapter bring-up.")
             }
             .padding(24)
             .frame(maxWidth: 720, alignment: .leading)
@@ -75,6 +86,7 @@ struct LiveDataView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Live Data")
                 .font(.title2)
+                .accessibilityAddTraits(.isHeader)
             Text("Raw RX only. Nothing is decoded as a measurement yet.")
                 .foregroundStyle(.secondary)
             if model.frames.isEmpty {
@@ -84,12 +96,20 @@ struct LiveDataView: View {
                     description: Text("Load a fixture in Replay Lab or capture listen-only from the CANable.")
                 )
             } else {
+                if model.frameCount > UInt64(model.frames.count) {
+                    Text("Showing the last \(model.frames.count) of \(model.frameCount) frames.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Table(model.frames) {
                     TableColumn("ID", value: \.arbitrationId)
                     TableColumn("DLC") { row in Text("\(row.dlc)") }
-                    TableColumn("Data", value: \.dataHex)
+                    TableColumn("Data") { row in
+                        Text(row.dataHex).font(.body.monospaced())
+                    }
                     TableColumn("Dir", value: \.direction)
                 }
+                .accessibilityLabel("Received CAN frames")
             }
         }
         .padding(24)
@@ -103,22 +123,50 @@ struct ReplayLabView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Replay Lab")
                 .font(.title2)
-            Text("Offline. Uses the same CanSource path as a future serial capture. Synthetic fixtures are not Maya evidence.")
+                .accessibilityAddTraits(.isHeader)
+            Text("Offline. Uses the same CanSource path as a serial capture. Synthetic fixtures are not Maya evidence.")
                 .foregroundStyle(.secondary)
-            LabeledContent("Fixture", value: model.fixtureHint)
-            Button("Load synthetic MQB idle") {
-                model.applyReplay(
-                    frameCount: 12,
-                    rows: [
-                        FrameRow(timestampNs: 0, arbitrationId: "0x100", dlc: 8, dataHex: "0000000000000000", direction: "rx"),
-                        FrameRow(timestampNs: 1, arbitrationId: "0x280", dlc: 8, dataHex: "0500000000000000", direction: "rx"),
-                        FrameRow(timestampNs: 2, arbitrationId: "0x6B0", dlc: 8, dataHex: "0B00000000000000", direction: "rx"),
-                    ]
-                )
+
+            GroupBox("Fixtures") {
+                if !model.isConnected {
+                    Text(model.ipcLabel).foregroundStyle(.secondary)
+                } else if model.fixtures.isEmpty {
+                    Text("No fixtures found under fixtures/simulated.").foregroundStyle(.secondary)
+                } else {
+                    ForEach(model.fixtures, id: \.self) { path in
+                        let name = URL(fileURLWithPath: path).lastPathComponent
+                        HStack {
+                            Text(name).font(.body.monospaced())
+                            Spacer()
+                            Button("Load") {
+                                Task {
+                                    await model.loadFixture(path)
+                                    model.selection = .liveData
+                                }
+                            }
+                            .disabled(model.busy)
+                            .accessibilityLabel("Load fixture \(name)")
+                        }
+                    }
+                }
             }
-            Text("When maya-core is launched from the app, this button will call replay.load instead of using preview rows.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+
+            if let error = model.lastError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
+                    .accessibilityLabel("Error: \(error)")
+            }
+
+            GroupBox("Sessions") {
+                if model.sessions.isEmpty {
+                    Text("No sessions recorded for this vehicle yet.").foregroundStyle(.secondary)
+                } else {
+                    ForEach(model.sessions) { s in
+                        LabeledContent(s.startedAt, value: "\(s.sourceKind) • \(s.frameCount) frames • RX only")
+                            .accessibilityElement(children: .combine)
+                    }
+                }
+            }
             Spacer()
         }
         .padding(24)

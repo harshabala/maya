@@ -1,0 +1,217 @@
+import Foundation
+import Observation
+
+public enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
+    case overview = "Overview"
+    case health = "Health"
+    case liveData = "Live Data"
+    case faults = "Faults"
+    case modules = "Modules"
+    case features = "Features"
+    case changes = "Changes"
+    case research = "Research"
+    case maintenance = "Maintenance"
+    case replay = "Replay Lab"
+    case settings = "Settings"
+
+    public var id: String { rawValue }
+}
+
+public enum ConnectionKind: String, Sendable {
+    case adapterDisconnected = "Adapter disconnected"
+    case adapterConnectedBusInactive = "Adapter connected / bus inactive"
+    case canActiveObserver = "CAN active / observer"
+    case replay = "Replay / simulator"
+}
+
+public struct FrameRow: Identifiable, Hashable, Sendable {
+    /// Position in the capture; unique within one frame list (timestamps can repeat).
+    public var id: Int
+    public var timestampNs: UInt64
+    public var arbitrationId: String
+    public var dlc: UInt8
+    public var dataHex: String
+    public var direction: String
+
+    public init(id: Int, timestampNs: UInt64, arbitrationId: String, dlc: UInt8, dataHex: String, direction: String) {
+        self.id = id
+        self.timestampNs = timestampNs
+        self.arbitrationId = arbitrationId
+        self.dlc = dlc
+        self.dataHex = dataHex
+        self.direction = direction
+    }
+}
+
+/// Where the app finds the repo (fixtures, packs) and the `maya-daemon` binary.
+public enum CoreLocator {
+    /// `MAYA_ROOT`, else the checkout this file was compiled from.
+    public static func repoRoot(environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
+        if let root = environment["MAYA_ROOT"], !root.isEmpty {
+            return URL(fileURLWithPath: root)
+        }
+        // Sources/MayaKit/AppModel.swift -> apps/macos -> repo root
+        return URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent() // MayaKit
+            .deletingLastPathComponent() // Sources
+            .deletingLastPathComponent() // macos
+            .deletingLastPathComponent() // apps
+            .deletingLastPathComponent() // repo root
+    }
+
+    /// `MAYA_DAEMON`, then a `maya-daemon` next to the app executable, then the cargo build output.
+    public static func daemonBinary(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        repoRoot: URL
+    ) -> URL? {
+        let fm = FileManager.default
+        var candidates: [URL] = []
+        if let path = environment["MAYA_DAEMON"], !path.isEmpty {
+            candidates.append(URL(fileURLWithPath: path))
+        }
+        if let exe = Bundle.main.executableURL {
+            candidates.append(exe.deletingLastPathComponent().appendingPathComponent("maya-daemon"))
+        }
+        for profile in ["release", "debug"] {
+            candidates.append(repoRoot.appendingPathComponent("core/target/\(profile)/maya-daemon"))
+        }
+        return candidates.first { fm.isExecutableFile(atPath: $0.path) }
+    }
+}
+
+@MainActor
+@Observable
+public final class AppModel {
+    public var selection: SidebarItem = .overview
+    public var writeCapable: Bool = false
+    public var transmitting: Bool = false
+    public var connection: ConnectionKind = .adapterDisconnected
+    public var connectedSubtitle: String = "2018 Škoda Octavia L&K • Offline"
+    public var lastSessionSummary: String = "No capture yet"
+    public var frameCount: UInt64 = 0
+    public var frames: [FrameRow] = []
+    public var fixtures: [String] = []
+    public var sessions: [SessionSummary] = []
+    public var ipcState: CoreIpcState = .disconnected
+    public var coreVersion: String?
+    public var lastError: String?
+    public var busy: Bool = false
+    /// Rows shown in Live Data after a load. The core keeps the full capture.
+    public let frameLimit = 1000
+
+    @ObservationIgnored public let core: CoreClient
+
+    public init(core: CoreClient = CoreClient()) {
+        self.core = core
+    }
+
+    public var connectionLabel: String { connection.rawValue }
+
+    public var ipcLabel: String {
+        switch ipcState {
+        case .disconnected: return "Core disconnected"
+        case .connecting: return "Connecting to maya-core…"
+        case .connected: return "maya-core connected (stdio)"
+        case .error(let msg): return "Core error: \(msg)"
+        }
+    }
+
+    public var isConnected: Bool { ipcState == .connected }
+
+    /// Find the daemon and connect with persistent storage. Used on app launch.
+    public func connectAutomatically() async {
+        let root = CoreLocator.repoRoot()
+        guard let binary = CoreLocator.daemonBinary(repoRoot: root) else {
+            ipcState = .error("maya-daemon not found; run `cargo build -p maya-daemon` in core/ or set MAYA_DAEMON")
+            return
+        }
+        await connect(binary: binary, repoRoot: root, storage: .persistent)
+    }
+
+    public func connect(
+        binary: URL,
+        repoRoot: URL,
+        storage: CoreStorage,
+        extraEnvironment: [String: String] = [:]
+    ) async {
+        ipcState = .connecting
+        let core = self.core
+        var env = extraEnvironment
+        env["MAYA_ROOT"] = repoRoot.path
+        do {
+            let hello = try await Task.detached {
+                try core.startDaemon(binary: binary, extraEnvironment: env, storage: storage)
+                return try core.hello()
+            }.value
+            ipcState = core.state
+            coreVersion = hello.coreVersion
+            writeCapable = hello.writeCapable
+            connectedSubtitle = "2018 Škoda Octavia L&K • Core online • simulator/replay only"
+            await refresh()
+        } catch {
+            core.stop()
+            ipcState = .error(error.localizedDescription)
+        }
+    }
+
+    public func disconnect() {
+        core.shutdown()
+        ipcState = .disconnected
+    }
+
+    /// Reload fixtures and sessions from the core.
+    public func refresh() async {
+        let core = self.core
+        do {
+            let (fixtures, sessions) = try await Task.detached {
+                (try core.listFixtures(), try core.sessions())
+            }.value
+            self.fixtures = fixtures
+            self.sessions = sessions
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+            ipcState = core.state
+        }
+    }
+
+    /// Replay a fixture through the core's `CanSource` path and show its frames.
+    public func loadFixture(_ path: String) async {
+        let core = self.core
+        let limit = frameLimit
+        busy = true
+        defer { busy = false }
+        do {
+            let (status, views) = try await Task.detached {
+                let status = try core.replayLoad(path: path)
+                return (status, try core.frames(limit: limit))
+            }.value
+            applyReplay(status: status, views: views, name: URL(fileURLWithPath: path).lastPathComponent)
+            await refresh()
+        } catch {
+            lastError = error.localizedDescription
+            ipcState = core.state
+        }
+    }
+
+    public func applyReplay(status: CaptureStatus, views: [FrameView], name: String) {
+        frameCount = status.frameCount
+        frames = views.enumerated().map { index, f in
+            FrameRow(
+                id: index,
+                timestampNs: f.timestampNs,
+                arbitrationId: f.arbitrationId,
+                dlc: f.dlc,
+                dataHex: f.dataHex,
+                direction: f.direction
+            )
+        }
+        connection = .replay
+        connectedSubtitle = "2018 Škoda Octavia L&K • Replay"
+        lastSessionSummary = "Replay \(name): \(status.frameCount) RX frames • listen-only"
+        // The core is authoritative and in this version always reports false.
+        transmitting = status.transmitting
+        writeCapable = false
+        lastError = nil
+    }
+}
