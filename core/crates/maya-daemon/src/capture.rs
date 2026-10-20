@@ -136,7 +136,7 @@ pub fn start_capture(
         adapter_identity: Some(source.identity().label),
         firmware_identity: None,
         device_path: params.path.clone(),
-        bitrate: Some(500_000),
+        bitrate: Some(i64::from(cfg.bitrate)),
         started_at: now.clone(),
         ended_at: Some(now),
         raw_log_path: (!hash.is_empty()).then(|| log_path.display().to_string()),
