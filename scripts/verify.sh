@@ -29,4 +29,25 @@ fi
 cd ..
 
 echo "== schemas"; python3 scripts/validate_schemas.py
+echo "== smoke";   ./scripts/phase1_smoke.sh >/dev/null && echo "ok: phase1 smoke assertions passed"
+
+# macOS app (SwiftPM). Its tests drive the real maya-daemon over stdio with --memory.
+if [ "${MAYA_SKIP_SWIFT:-0}" != "1" ] && command -v swift >/dev/null 2>&1; then
+  echo "== swift (apps/macos)"
+  (cd core && cargo build -q -p maya-daemon)
+  swift_test_args=()
+  CLT=/Library/Developer/CommandLineTools
+  if [ "$(xcode-select -p 2>/dev/null)" = "$CLT" ]; then
+    # Command Line Tools only (no Xcode): the newest CLT SDK can lack the SwiftUI macro
+    # plugin, and swift-testing's macro plugin is not on the default search path.
+    if [ -z "${SDKROOT:-}" ] && [ -d "$CLT/SDKs/MacOSX26.sdk" ]; then
+      export SDKROOT="$CLT/SDKs/MacOSX26.sdk"
+    fi
+    swift_test_args=(-Xswiftc -plugin-path -Xswiftc "$CLT/usr/lib/swift/host/plugins/testing")
+  fi
+  (cd apps/macos && swift build 2>&1 | grep -v "ld: warning: search path" && \
+    swift test ${swift_test_args[@]+"${swift_test_args[@]}"} 2>&1 | grep -v "ld: warning: search path")
+else
+  echo "== swift: SKIPPED (no swift toolchain, or MAYA_SKIP_SWIFT=1)"
+fi
 echo "verify: OK"

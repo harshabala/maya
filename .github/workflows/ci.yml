@@ -23,6 +23,16 @@ jobs:
           if cargo check -p maya-policy --features transmit; then
             echo "transmit feature compiled; boundary broken"; exit 1
           fi
+  app:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build -p maya-daemon
+        working-directory: core
+      - run: ./scripts/phase1_smoke.sh
+      - run: swift test
+        working-directory: apps/macos
   msrv:
     runs-on: macos-latest
     defaults:
