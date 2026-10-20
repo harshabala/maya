@@ -5,6 +5,8 @@ Format: Keep a Changelog. Versioning: SemVer (workspace version in `core/Cargo.t
 ## [Unreleased]
 
 ### Added
+- `apps/macos` Swift package (`MayaKit`, `Maya`, `MayaKitTests`). The app now starts maya-core, lists and replays fixtures, and shows frames and sessions from the core instead of preview rows. Accessibility labels on status, tables and buttons.
+- Swift tests that drive the real daemon; golden replay test against `fixtures/expected/mqb-idle.summary.json`; `phase1_smoke.sh` asserts every response; `verify.sh` runs smoke and Swift.
 - `maya-policy`: service-ID classification (deny by default), `transmit` compile-time tripwire feature, `TRANSMIT_ENABLED = false`.
 - Source-scan tests proving no transmit path exists (`maya-policy/tests/no_transmit_path.rs`).
 - Property tests for SLCAN parsing and raw-log round trips.
@@ -13,6 +15,10 @@ Format: Keep a Changelog. Versioning: SemVer (workspace version in `core/Cargo.t
 - `scripts/verify.sh`, `just verify`, `core/deny.toml`; CI jobs for fmt, MSRV, audit and deny.
 
 ### Fixed
+- macOS `CoreClient` hung on every call (`readData(ofLength:)` waits for 64 KiB or EOF on a pipe) and never drained the daemon's stderr.
+- `log.verify` hashed any local file; it now accepts only logs under `<data dir>/logs`.
+- `core.health` reported `database: ok` without checking; it now pings SQLite.
+- `capture.frames` limit capped at 5000; session bitrate comes from the opened config.
 - SLCAN parser could panic on non-ASCII input; IDs and logged frames are now validated.
 - Poisoned locks no longer abort the daemon; panic hook withholds payloads.
 - Clippy (1.94) and rustfmt clean.
