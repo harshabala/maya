@@ -35,7 +35,7 @@ struct RootView: View {
                             Text(model.selection.displayLabel)
                                 .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(MayaTheme.text)
-                            Text("This diagnostic pane is configured for passive read-only observation. No write access permitted.")
+                            Text("Passive read-only observation mode. Bus write methods are disabled by compile-time tripwire.")
                                 .font(.system(size: 13))
                                 .foregroundStyle(MayaTheme.textMuted)
                                 .multilineTextAlignment(.center)
@@ -411,7 +411,7 @@ struct HeroVehicleGreetingCard: View {
         HStack(alignment: .center, spacing: 20) {
             // Left Content
             VStack(alignment: .leading, spacing: 6) {
-                Text("Good evening!")
+                Text("Good evening")
                     .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(MayaTheme.text)
 
@@ -1159,10 +1159,10 @@ struct CopilotIntelligencePanel: View {
                 VStack(alignment: .leading, spacing: 12) {
                     // Welcome Introduction Card
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Hello! I'm your Maya AI assistant.")
+                        Text("Maya Copilot")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(MayaTheme.text)
-                        Text("I can help you understand your car, predict issues, and keep you on the road with confidence.")
+                        Text("Diagnostic intelligence assistant for vehicle telemetry, ECU health, and maintenance planning.")
                             .font(.system(size: 11))
                             .foregroundStyle(MayaTheme.textMuted)
                             .lineSpacing(2)
@@ -1486,7 +1486,7 @@ struct EnhancedLiveDataView: View {
             if model.frames.isEmpty {
                 VStack {
                     Spacer()
-                    Text("No frames. Load a fixture in Replay Lab or start capture.")
+                    Text("No frames yet. Load a fixture in Replay Lab or connect to the bus to stream frames.")
                         .font(.system(size: 13))
                         .foregroundStyle(MayaTheme.textMuted)
                     Spacer()
@@ -1551,7 +1551,7 @@ struct EnhancedReplayLabView: View {
                     .foregroundStyle(MayaTheme.textMuted)
 
                 if model.fixtures.isEmpty {
-                    Text("No fixtures found.")
+                    Text("No fixtures found. Add CAN log files (.jsonl) to the fixtures directory to replay them.")
                         .font(.system(size: 13))
                         .foregroundStyle(MayaTheme.textMuted)
                         .padding(12)
