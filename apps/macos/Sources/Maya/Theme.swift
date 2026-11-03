@@ -53,7 +53,7 @@ public extension Color {
     }
 }
 
-// MARK: - Intelligence Card Modifier (12pt continuous corner radius with subtle border)
+// MARK: - Intelligence Card Modifier (8pt continuous corner radius with subtle border)
 
 public struct IntelligenceCardModifier: ViewModifier {
     var borderOpacity: Double = 0.07
@@ -61,9 +61,9 @@ public struct IntelligenceCardModifier: ViewModifier {
     public func body(content: Content) -> some View {
         content
             .background(MayaTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .stroke(Color.white.opacity(borderOpacity), lineWidth: 1)
             )
     }
