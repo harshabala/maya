@@ -346,6 +346,12 @@ impl Store {
         self.set_kv("selected_vehicle_id", id)
     }
 
+    /// Cheap liveness check used by `core.health`.
+    pub fn ping(&self) -> Result<(), StorageError> {
+        self.conn.query_row("SELECT 1", [], |_| Ok(()))?;
+        Ok(())
+    }
+
     pub fn list_sessions_for(&self, vehicle_id: &str) -> Result<Vec<CaptureSession>, StorageError> {
         self.query_sessions(
             &format!("{SESSION_SELECT} WHERE vehicle_id = ?1 ORDER BY started_at DESC"),

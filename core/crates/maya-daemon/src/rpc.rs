@@ -17,6 +17,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
 const MAX_RPC_LINE: usize = 256 * 1024;
+/// Upper bound on frames returned by one `capture.frames` call.
+const MAX_FRAMES_PER_CALL: usize = 5_000;
 
 fn param_str<'a>(params: &'a Value, key: &str) -> Option<&'a str> {
     params.get(key).and_then(Value::as_str)
@@ -151,12 +153,16 @@ impl AppState {
             ),
             "core.health" => {
                 let adapters = discover_serial_candidates();
+                let database = match self.locked_store().ping() {
+                    Ok(()) => "ok".to_string(),
+                    Err(err) => format!("error: {err}"),
+                };
                 let cap = self.locked_capture();
                 RpcResponse::ok(
                     req.id,
                     serde_json::to_value(HealthResult {
-                        ok: true,
-                        database: "ok".into(),
+                        ok: database == "ok",
+                        database,
                         adapter_candidates: adapters.len(),
                         simulator: true,
                         capture_active: cap.active,
@@ -193,7 +199,8 @@ impl AppState {
                     .params
                     .get("limit")
                     .and_then(Value::as_u64)
-                    .unwrap_or(50) as usize;
+                    .unwrap_or(50)
+                    .min(MAX_FRAMES_PER_CALL as u64) as usize;
                 let cap = self.locked_capture();
                 RpcResponse::ok(
                     req.id,
@@ -240,12 +247,20 @@ impl AppState {
                 let path = param_str(&req.params, "path");
                 let expected = param_str(&req.params, "sha256");
                 match (path, expected) {
-                    (Some(path), Some(expected)) => match sha256_hex(Path::new(path)) {
-                        Ok(actual) => RpcResponse::ok(
+                    // Only Maya's own raw logs: never a hashing oracle for arbitrary files.
+                    (Some(path), Some(expected)) => match self.owned_log_path(path) {
+                        Some(owned) => match sha256_hex(&owned) {
+                            Ok(actual) => RpcResponse::ok(
+                                req.id,
+                                json!({ "ok": actual == expected, "actual": actual, "expected": expected }),
+                            ),
+                            Err(err) => RpcResponse::err(req.id, -32000, err.to_string()),
+                        },
+                        None => RpcResponse::err(
                             req.id,
-                            json!({ "ok": actual == expected, "actual": actual, "expected": expected }),
+                            -32602,
+                            "path must be a Maya raw log under the data directory",
                         ),
-                        Err(err) => RpcResponse::err(req.id, -32000, err.to_string()),
                     },
                     _ => RpcResponse::err(req.id, -32602, "path and sha256 required"),
                 }
@@ -861,6 +876,97 @@ mod tests {
         assert!(!lock.contains("name = \"reqwest\""));
         assert!(!lock.contains("name = \"hyper\""));
         assert!(!lock.contains("name = \"reqwest-middleware\""));
+    }
+
+    #[test]
+    fn session_bitrate_comes_from_the_opened_config() {
+        let (state, _d) = state();
+        let bad: Value = rpc(
+            &state,
+            "capture.start",
+            json!({"source": "simulator", "bitrate": 250_000}),
+        );
+        assert_eq!(bad["error"]["code"], -32001, "{bad}");
+        let list: Value = rpc(&state, "session.list", json!({}));
+        assert!(list["result"]["sessions"].as_array().unwrap().is_empty());
+
+        let ok: Value = rpc(
+            &state,
+            "capture.start",
+            json!({"source": "simulator", "bitrate": 500_000}),
+        );
+        assert!(ok["error"].is_null(), "{ok}");
+        let list: Value = rpc(&state, "session.list", json!({}));
+        assert_eq!(list["result"]["sessions"][0]["bitrate"], 500_000);
+    }
+
+    #[test]
+    fn log_verify_only_reads_owned_logs() {
+        let (state, dir) = state();
+        let outside = dir.path().join("not-a-log.txt");
+        std::fs::write(&outside, b"owner file").unwrap();
+        let hash = sha256_hex(&outside).unwrap();
+        let v: Value = rpc(
+            &state,
+            "log.verify",
+            json!({"path": outside.display().to_string(), "sha256": hash}),
+        );
+        assert_eq!(v["error"]["code"], -32602, "{v}");
+        assert!(v["result"].is_null());
+    }
+
+    #[test]
+    fn capture_frames_limit_is_capped() {
+        let (state, _d) = state();
+        let _ = rpc(&state, "capture.start", json!({"source": "simulator"}));
+        let all: Value = rpc(&state, "capture.frames", json!({"limit": u64::MAX}));
+        assert_eq!(all["result"]["frames"].as_array().unwrap().len(), 12);
+        let none: Value = rpc(&state, "capture.frames", json!({"limit": 0}));
+        assert_eq!(none["result"]["frames"].as_array().unwrap().len(), 0);
+        assert_eq!(MAX_FRAMES_PER_CALL, 5_000);
+    }
+
+    #[test]
+    fn health_checks_database() {
+        let (state, _d) = state();
+        let v: Value = rpc(&state, "core.health", json!({}));
+        assert_eq!(v["result"]["database"], "ok");
+        assert_eq!(v["result"]["ok"], true);
+    }
+
+    /// Golden replay: the committed fixture must reproduce fixtures/expected/mqb-idle.summary.json.
+    #[test]
+    fn committed_fixture_matches_expected_summary() {
+        let (state, _d) = state();
+        let expected: Value = serde_json::from_str(include_str!(
+            "../../../../fixtures/expected/mqb-idle.summary.json"
+        ))
+        .unwrap();
+        let v: Value = rpc(
+            &state,
+            "replay.load",
+            json!({"source": "replay", "path": state_repo_fixture()}),
+        );
+        assert!(v["error"].is_null(), "{v}");
+        assert_eq!(v["result"]["frame_count"], expected["frame_count"]);
+        let frames: Value = rpc(&state, "capture.frames", json!({"limit": 1000}));
+        let frames = frames["result"]["frames"].as_array().unwrap();
+        let mut ids: Vec<&str> = frames
+            .iter()
+            .map(|f| f["arbitration_id"].as_str().unwrap())
+            .collect();
+        ids.sort();
+        ids.dedup();
+        let want: Vec<&str> = expected["arbitration_ids_hex"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        assert_eq!(ids, want);
+        assert!(frames
+            .iter()
+            .all(|f| f["direction"] == expected["direction"]));
     }
 
     #[test]

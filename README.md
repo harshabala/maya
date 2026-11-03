@@ -58,13 +58,26 @@ just schemas    # python3 scripts/validate_schemas.py
 just detect     # scripts/detect_canable.sh
 ```
 
-CI (`.github/workflows/ci.yml`) runs `cargo test`, `cargo clippy` and schema validation on macOS.
+`scripts/verify.sh` is the local gate: fmt, clippy, Rust tests, the `transmit` tripwire, cargo audit/deny (if installed), schemas, the asserting smoke test and the Swift package build and tests. CI (`.github/workflows/ci.yml`) mirrors it.
+
+## macOS app
+
+`apps/macos` is a Swift package: `MayaKit` (stdio RPC client and app model) and the SwiftUI `Maya` executable. The app starts `maya-daemon --stdio` itself, lists the fixtures under `fixtures/simulated`, loads them through `replay.load` and shows the frames and sessions.
+
+```bash
+(cd core && cargo build -p maya-daemon)
+cd apps/macos
+swift test        # drives the real daemon with --memory and a temp data dir
+swift run Maya    # opens the app; data goes to ~/Library/Application Support/Maya
+```
+
+The app looks for the daemon in `MAYA_DAEMON`, next to its own executable, then `core/target/{release,debug}/`. With only the Command Line Tools installed (no Xcode), set `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk` and pass `-Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing` to `swift test`; `scripts/verify.sh` does this for you. A signed `.app` bundle needs Xcode and is not built here.
 
 ## Repository layout
 
 ```
 core/        Rust workspace: maya-daemon, maya-rpc, maya-can, maya-adapter, maya-policy, maya-storage, maya-knowledge, maya-simulator
-apps/macos/  SwiftUI app shell
+apps/macos/  Swift package: MayaKit (RPC client, model) + SwiftUI app + tests
 contracts/   JSON schemas (RPC v1, action plans, recipes, scan export, source evidence)
 knowledge/   Versioned knowledge packs
 fixtures/    Simulated and replay data

@@ -46,4 +46,12 @@ Verified locally on rustc/cargo 1.94 (macOS): `cargo fmt --check`, `cargo clippy
 - Install and run `cargo audit` and `cargo deny` (or fix GitHub Actions billing so CI runs them).
 - Optional: cargo-fuzz targets on a nightly toolchain.
 - Real-vehicle validation with a listen-only CANable (manual; never automated).
-- LICENSE decision is untouched (workspace declares MIT).
+- LICENSE: workspace has now been explicitly aligned with the private, all-rights-reserved designation (`license = "UNLICENSED"`, `publish = false`, cargo-deny configured to ignore private crates). Any future public licensing or open-source distribution decision remains with the owner.
+
+## Update 2026-10-20 (branch `harsha/path-to-10`)
+
+See `docs/plans/2026-10-20-path-to-10.md` for the full rating. Changes against the rows above:
+UX 3 -> 6 (the app is now a buildable Swift package that drives maya-core, with
+accessibility labels; still no visual/VoiceOver check or signed bundle), Tests 8 -> 9
+(Swift tests against the real daemon, golden replay, asserting smoke), Security 8 -> 9
+(`log.verify` confined to owned logs; audit/deny still not run).

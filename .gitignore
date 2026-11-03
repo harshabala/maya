@@ -19,6 +19,7 @@ DerivedData/
 xcuserdata/
 .build/
 .swiftpm/
+dist/
 
 # Local data
 data/
