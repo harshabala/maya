@@ -355,6 +355,7 @@ struct EnhancedLiveDataView: View {
                             .font(.system(.body, design: .monospaced))
                             .foregroundStyle(MayaTheme.textPrimary)
                     }
+                    .width(min: 160, ideal: 220)
 
                     TableColumn("Dir") { row in
                         Text(row.direction.uppercased())
