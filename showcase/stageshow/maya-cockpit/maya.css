@@ -1,0 +1,244 @@
+.maya-stage {
+  --maya-bg: #0E0E0F;
+  --maya-surface: #151517;
+  --maya-surface-raised: #1B1B1E;
+  --maya-border: rgba(255, 255, 255, 0.06);
+  --maya-border-highlight: rgba(255, 255, 255, 0.12);
+  --maya-text: #ECECEC;
+  --maya-text-muted: #8A8A90;
+  --maya-text-faint: #5C5C63;
+  --maya-ok: #7FB58A;
+  --maya-cyan: #6BA8C4;
+  --maya-gold: #D4AF37;
+  --maya-accent: #F2F2F2;
+
+  background: var(--maya-bg);
+  color: var(--maya-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.maya-window {
+  border: 1px solid var(--maya-border);
+  background: var(--maya-bg);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+  width: 820px;
+  height: 520px;
+}
+
+.maya-header {
+  height: 38px;
+  border-bottom: 1px solid var(--maya-border);
+  background: var(--maya-bg);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 16px;
+}
+
+.maya-traffic-lights {
+  display: flex;
+  gap: 6px;
+}
+
+.maya-light {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #333;
+}
+
+.maya-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--maya-text);
+}
+
+.maya-search {
+  flex: 1;
+  max-width: 280px;
+  height: 24px;
+  background: var(--maya-surface);
+  border: 1px solid var(--maya-border);
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--maya-text-muted);
+}
+
+.maya-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--maya-text-muted);
+}
+
+.maya-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--maya-ok);
+}
+
+.maya-body {
+  display: flex;
+  flex: 1;
+  height: calc(100% - 38px - 24px);
+}
+
+.maya-sidebar {
+  width: 170px;
+  border-right: 1px solid var(--maya-border);
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.maya-nav-item {
+  height: 26px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--maya-text-muted);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.maya-nav-item.active {
+  background: var(--maya-surface-raised);
+  color: var(--maya-text);
+  font-weight: 500;
+  border-left: 2px solid var(--maya-accent);
+}
+
+.maya-canvas {
+  flex: 1;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.maya-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.maya-metric-tile {
+  background: var(--maya-surface);
+  border: 1px solid var(--maya-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.maya-metric-label {
+  font-size: 9px;
+  font-family: ui-monospace, monospace;
+  color: var(--maya-text-muted);
+}
+
+.maya-metric-value {
+  font-size: 15px;
+  font-weight: 600;
+  font-family: ui-monospace, monospace;
+  color: var(--maya-text);
+}
+
+.maya-table-card {
+  background: var(--maya-surface);
+  border: 1px solid var(--maya-border);
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.maya-table-header {
+  font-size: 9px;
+  font-family: ui-monospace, monospace;
+  color: var(--maya-text-muted);
+  margin-bottom: 2px;
+}
+
+.maya-table-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 22px;
+  font-size: 11px;
+  border-bottom: 1px solid var(--maya-border);
+}
+
+.maya-table-row:last-child {
+  border-bottom: none;
+}
+
+.maya-ecu-id {
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+  color: var(--maya-cyan);
+  width: 24px;
+}
+
+.maya-copilot-pane {
+  width: 220px;
+  border-left: 1px solid var(--maya-border);
+  background: var(--maya-surface);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.maya-copilot-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--maya-text);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--maya-border);
+}
+
+.maya-copilot-msg {
+  background: var(--maya-surface-raised);
+  border: 1px solid var(--maya-border);
+  border-radius: 5px;
+  padding: 8px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--maya-text);
+}
+
+.maya-footer {
+  height: 24px;
+  border-top: 1px solid var(--maya-border);
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  justify-content: space-between;
+  font-size: 9px;
+  font-family: ui-monospace, monospace;
+  color: var(--maya-text-faint);
+}
