@@ -63,6 +63,7 @@ struct RootView: View {
 
 struct GlobalOmnibarHeader: View {
     @Environment(AppModel.self) private var model
+    @FocusState private var isSearchFocused: Bool
 
     var body: some View {
         @Bindable var model = model
@@ -82,6 +83,8 @@ struct GlobalOmnibarHeader: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                     .foregroundStyle(MayaTheme.text)
+                    .focused($isSearchFocused)
+                    .accessibilityLabel("Search telemetry, DTCs, or ask Maya")
                     .onSubmit {
                         if !model.omnibarQuery.isEmpty {
                             model.sendCopilotQuery(model.omnibarQuery)
@@ -89,16 +92,23 @@ struct GlobalOmnibarHeader: View {
                         }
                     }
 
-                HStack(spacing: 2) {
-                    Text("⌘")
-                    Text("K")
+                Button {
+                    isSearchFocused = true
+                } label: {
+                    HStack(spacing: 2) {
+                        Text("⌘")
+                        Text("K")
+                    }
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(MayaTheme.surfaceRaised)
+                    .foregroundStyle(MayaTheme.textMuted)
+                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 }
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .padding(.horizontal, 5)
-                .padding(.vertical, 2)
-                .background(MayaTheme.surfaceRaised)
-                .foregroundStyle(MayaTheme.textMuted)
-                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .buttonStyle(.plain)
+                .keyboardShortcut("k", modifiers: .command)
+                .accessibilityLabel("Focus search command bar")
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
@@ -107,7 +117,7 @@ struct GlobalOmnibarHeader: View {
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(MayaTheme.border, lineWidth: 1)
+                    .stroke(isSearchFocused ? MayaTheme.borderHighlight : MayaTheme.border, lineWidth: 1)
             )
 
             Spacer()
@@ -338,6 +348,7 @@ struct MayaIntelligenceSidebar: View {
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Refresh telemetry synchronization")
                 }
                 .padding(.horizontal, 4)
                 .padding(.top, 2)
@@ -540,10 +551,10 @@ struct QuickStatsKpiRow: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("98%")
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.system(size: 18, weight: .bold, design: .monospaced))
                         .foregroundStyle(MayaTheme.text)
                     Text("▲ +1%")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .foregroundStyle(MayaTheme.ok)
                 }
 
@@ -583,10 +594,10 @@ struct QuickStatsKpiRow: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("16.3 km/l")
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.system(size: 18, weight: .bold, design: .monospaced))
                         .foregroundStyle(MayaTheme.text)
                     Text("▲ +0.4")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .foregroundStyle(MayaTheme.ok)
                 }
 
@@ -623,7 +634,7 @@ struct QuickStatsKpiRow: View {
                 }
 
                 Text("in 12,500 km")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 15, weight: .bold, design: .monospaced))
                     .foregroundStyle(MayaTheme.text)
                     .padding(.top, 2)
 
@@ -1286,6 +1297,7 @@ struct CopilotIntelligencePanel: View {
                             .foregroundStyle(MayaTheme.textMuted)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Attach diagnostic file")
 
                     // Live Data pill
                     HStack(spacing: 4) {
@@ -1310,6 +1322,7 @@ struct CopilotIntelligencePanel: View {
                             .foregroundStyle(MayaTheme.textMuted)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Voice input")
 
                     // Circular send button with arrow
                     Button {
@@ -1317,12 +1330,13 @@ struct CopilotIntelligencePanel: View {
                     } label: {
                         Image(systemName: "arrow.up")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(Color.black)
+                            .foregroundStyle(MayaTheme.bg)
                             .frame(width: 22, height: 22)
                             .background(MayaTheme.ok)
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Send query to Copilot")
                     .disabled(model.copilotInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding(.horizontal, 2)
