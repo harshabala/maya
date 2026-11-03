@@ -24,6 +24,16 @@ private func startedClient() throws -> (CoreClient, URL) {
     #expect(FileManager.default.fileExists(atPath: repoRoot.appendingPathComponent("SAFETY.md").path))
 }
 
+@Test func testFormatHexPayload() {
+    #expect(formatHexPayload("") == "")
+    #expect(formatHexPayload("00") == "00")
+    #expect(formatHexPayload("0102") == "0102")
+    #expect(formatHexPayload("010203") == "0102 03")
+    #expect(formatHexPayload("0100000000000000") == "0100 0000 0000 0000")
+    #expect(formatHexPayload("deadbeef") == "DEAD BEEF")
+    #expect(formatHexPayload("de ad be ef") == "DEAD BEEF")
+}
+
 @Suite(.enabled(if: daemon != nil, "build maya-daemon first: cd core && cargo build -p maya-daemon"))
 struct CoreClientTests {
     @Test func helloReportsObserverOnly() throws {

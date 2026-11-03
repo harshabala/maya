@@ -215,3 +215,18 @@ public final class AppModel {
         lastError = nil
     }
 }
+
+/// Formats a hex string into spaced 2-byte (4-character) chunks (e.g. "0100 0000 0000 0000").
+public func formatHexPayload(_ hex: String) -> String {
+    let clean = hex.filter { $0.isHexDigit }
+    guard !clean.isEmpty else { return hex }
+    var chunks: [String] = []
+    var index = clean.startIndex
+    while index < clean.endIndex {
+        let nextIndex = clean.index(index, offsetBy: 4, limitedBy: clean.endIndex) ?? clean.endIndex
+        chunks.append(String(clean[index..<nextIndex]).uppercased())
+        index = nextIndex
+    }
+    return chunks.joined(separator: " ")
+}
+
