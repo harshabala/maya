@@ -25,6 +25,7 @@ This PRD sets a new direction:
 6. **An offline Library** of owner's manuals, technical specifications, wiring and service knowledge for the connected vehicle, searchable and citable by the assistant.
 7. **Universal by design, Octavia first.** Vehicle support lives in community-contributed *vehicle packs*; the 2018 Octavia 5E 1.8 TSI DSG is the reference pack.
 8. **The car is the assistant.** You ask *Maya*, and the car answers about itself, in its own voice, from its own data (§9).
+9. **Your data is always within reach, and always yours.** Encrypted backups go to storage the user already owns (iCloud Drive, Google Drive, Dropbox/OneDrive, a NAS or external disk), with one-click restore on a new Mac (§6.13). There is no Maya cloud.
 
 ---
 
@@ -364,7 +365,7 @@ Each screen lists: **purpose**, **sections**, **data and source**, **interaction
 
 ### 6.10 Settings
 
-Sections: Vehicle (profile, VIN, odometer offset, nickname), Vehicle packs (§4.3), Connection (adapter, bitrate, auto-connect, mode: Observer or Diagnostics), Assistant (voice: first person on or off, model provider, local vs cloud, what data may leave the device; default is nothing), Units (metric/imperial, km/l vs l/100 km), Appearance (dark, light, auto; reduce motion; twin quality), Storage (sessions size, retention, export all), Privacy, Developer mode, About (versions, safety posture statement).
+Sections: Vehicle (profile, VIN, odometer offset, nickname), Vehicle packs (§4.3), Connection (adapter, bitrate, auto-connect, mode: Observer or Diagnostics), Assistant (voice: first person on or off, model provider, local vs cloud, what data may leave the device; default is nothing), Units (metric/imperial, km/l vs l/100 km), Appearance (dark, light, auto; reduce motion; twin quality), Storage (sessions size, retention, export all), Backup & sync (§6.13), Privacy, Developer mode, About (versions, safety posture statement).
 
 ### 6.11 Developer (hidden by default)
 
@@ -374,7 +375,68 @@ Sections: Vehicle (profile, VIN, odometer offset, nickname), Vehicle packs (§4.
 
 ### 6.12 First run
 
-Five calm screens (Master Spec §29, restyled): Welcome (the lotus mark drawing itself) → Safety promise ("Maya reads. It never writes.") → Choose vehicle / auto-detect pack → Connect adapter, with an illustrated OBD port location from the pack → First scan, with the twin assembling as modules respond → Home.
+Five calm screens (Master Spec §29, restyled): Welcome (the lotus mark drawing itself) → Safety promise ("Maya reads. It never writes.") → Choose vehicle / auto-detect pack → Connect adapter, with an illustrated OBD port location from the pack → First scan, with the twin assembling as modules respond → Home. An optional sixth step, "Keep Maya's history safe", offers to restore from an existing backup or set up a backup destination (skippable, never pre-selected).
+
+### 6.13 Backup & sync (Settings › Backup & sync)
+
+**Purpose:** years of trips, baselines, service history and invoices are irreplaceable. They must survive a lost laptop and be reachable from anywhere, without Maya ever running a server or seeing the data.
+
+**Destinations (the user can pick one or more):**
+
+| Destination | Mechanism | Notes |
+|---|---|---|
+| **iCloud Drive** | The app writes to its iCloud ubiquity container (`NSFileManager.url(forUbiquityContainerIdentifier:)`) | Needs a signed build with the iCloud entitlement. Unsigned dev builds fall back to the plain `~/Library/Mobile Documents/com~apple~CloudDocs/Maya Backups/` folder |
+| **Google Drive** | OAuth 2.0 with PKCE via `ASWebAuthenticationSession`, Drive REST v3, resumable uploads | Request **only** the `drive.file` scope (files Maya creates; user-visible "Maya Backups" folder) or `drive.appdata` (hidden app folder). Never full-Drive scope. Refresh token stored in the Keychain |
+| **Any synced folder** | Plain folder target | Covers Dropbox, OneDrive, Box, Synology/NAS, SMB shares and external SSDs with zero extra code |
+| **Export once** | A single `.mayabackup` file via the save panel | For manual archiving or moving to a new Mac |
+
+**What is backed up** (each category can be toggled, and the size is shown next to it):
+
+- Core database: vehicles, sessions index, readings history, personal baselines, findings, maintenance log, settings. This is a consistent snapshot via the SQLite online backup API, taken by the core and never copied mid-write.
+- Raw CAN session logs (append-only, ADR-005). These are the largest; on by default, but the retention window is user-set.
+- Maintenance attachments (invoices, photos).
+- Assistant conversation history (off by default).
+- User-imported vehicle packs.
+- Library downloads (off by default: large, and they can be re-fetched from `sources.json`. These are personal copies only and are never shared).
+- **Never included:** OAuth tokens, Keychain items, adapter serials beyond what is in session metadata.
+
+**Security and privacy (amends Master Spec §54 "no cloud upload"):** cloud backup is **opt-in and off by default**.
+
+- Every bundle is **end-to-end encrypted on the Mac before upload** (XChaCha20-Poly1305 per chunk; key derived with Argon2id from a backup passphrase).
+- The key is kept in the macOS Keychain (optionally iCloud Keychain-synced, so another Mac of the same user restores without retyping).
+- The cloud provider only ever sees opaque chunk files plus an encrypted manifest.
+- A recovery key is shown once at setup (printable, like FileVault's). Losing both the passphrase and the recovery key means losing the backup, and the UI says so plainly.
+- The VIN and any location data are inside the encryption, never in file names or metadata.
+
+**Format: incremental, verifiable**
+
+- Content-addressed chunks (≈4 MB, BLAKE3-hashed), deduplicated. A daily backup after a short drive uploads megabytes, not the whole history.
+- `manifest.json` (encrypted) lists snapshots, chunk hashes, app and core versions, and schema version.
+- The raw-log hash chain (`log.verify`) is re-checked on restore, so a tampered or corrupted backup is detected, not silently loaded.
+- Snapshot retention: hourly for 24 h, daily for 30 days, monthly forever (configurable), pruned server-side by deleting unreferenced chunks.
+
+**Schedule and triggers:** automatically after each recorded drive or scan ends, daily otherwise, and only on power or above 30 % battery. Uploads are paused on metered or Low Data networks. Never during an active capture.
+
+**Restore**
+
+- Settings › Backup & sync › Restore, or first run on a new Mac. The user picks a destination and snapshot, and enters the passphrase (or it comes from iCloud Keychain).
+- A preview shows what will be restored (vehicles, date range, sizes) before anything is replaced.
+- Restore goes into a fresh data directory, the core is verified on it, and then the switch is atomic. The previous local data is kept as a dated folder until the user removes it.
+- Partial restore: a single vehicle, or maintenance records only.
+
+**"Within reach" from other devices:** alongside the encrypted backup, the user may opt to also write a **readable summary** to the same destination. That's a monthly PDF health report and `maintenance.csv` with invoices, unencrypted by explicit choice, so service history can be opened on a phone at the workshop without Maya installed. It's clearly labelled as *not* end-to-end encrypted.
+
+**UI:**
+
+- A status row in Settings: destination icons, "Last backup 12 min ago · 2.4 GB · verified", and a "Back up now" button.
+- A quiet cloud glyph in the status bar shows syncing (gentle progress ring) or an error (amber, clickable).
+- Never a modal interruption. A failure becomes an Insights-style card after 3 consecutive misses ("Backups to Google Drive have failed since Tuesday · Reconnect").
+
+**Architecture constraint:** the Rust core deliberately has **no HTTP stack** (enforced by the `cargo_lock_has_no_http_stack` test). Keep it that way.
+
+- The **core** produces encrypted chunks into a local staging directory and restores from one (`backup.*` RPC).
+- The **Swift app** owns all network I/O (URLSession for Drive, the file system for iCloud and folders).
+- The vehicle-facing process never talks to the internet, and the uploader never sees plaintext.
 
 ---
 
@@ -549,6 +611,7 @@ There is no motion on the safety or write-adjacent surfaces beyond fades (Master
 | `library.sources`, `library.fetch`, `library.search`, `library.get` | Offline documentation with FTS5 | P2 |
 | `assistant.ask` (streamed) | Ask Maya: assistant with structured context | P3 |
 | `events.subscribe` | Push stream (state changes, findings, scan progress) instead of polling | P1 |
+| `backup.plan`, `backup.create(staging_dir)`, `backup.verify`, `backup.list_snapshots`, `backup.restore(staging_dir, snapshot, scope)` | Encrypted, chunked snapshots to and from a local staging dir; the app handles upload and download (§6.13) | P2 |
 
 ### 13.2 App architecture
 
@@ -571,7 +634,7 @@ There is no motion on the safety or write-adjacent surfaces beyond fades (Master
 |---|---|---|
 | **P0 Honesty and shell** | Remove all fabricated values; `Reading` + provenance; new shell (sidebar, toolbar, ⌘K, Inspector, Ask bar, status bar); design system v2 and motion; Home with a static twin (pack model, hotspots, neutral state); Developer CAN Monitor per-ID view; Diagnostics mode in the core | Zero literals; policy test on the request builder |
 | **P1 Read the car** | `vehicle.identify`, DTC scan, module scan, broadcast decode for the Octavia pack, Live lanes, Faults, Modules topology, live twin states | Real car capture plus fixtures in CI |
-| **P2 Understand the car** | Health systems and schematics, regimes and personal bands, Insights, Trips, Maintenance, Library | Band stability tests on recorded drives |
+| **P2 Understand the car** | Health systems and schematics, regimes and personal bands, Insights, Trips, Maintenance, Library, **Backup & sync** (folder + iCloud first, Google Drive next) | Band stability tests on recorded drives; restore-to-fresh-Mac drill passes with hash-chain verification |
 | **P3 Ask Maya and joy** | Assistant with evidence chips, weekly digest, twin live cues, first-run polish, light mode | Answer-grounding eval set (every claim cites) |
 | **P4 Universal** | Pack schema 1.0, contribution kit, Generic OBD-II pack, second community pack | An external contributor merges a pack |
 
@@ -579,7 +642,7 @@ There is no motion on the safety or write-adjacent surfaces beyond fades (Master
 
 ## 15. Non-goals (this PRD)
 
-Writes of any kind (coding, adaptations, clearing DTCs); feature recipes; cloud accounts and sync; mobile apps; GPS route maps; remote/telematics.
+Writes of any kind (coding, adaptations, clearing DTCs); feature recipes; a Maya-hosted cloud or Maya accounts (backups go only to user-owned storage, §6.13); live multi-Mac sync of an open database (backup/restore only); mobile apps; GPS route maps; remote/telematics.
 
 ---
 
@@ -590,4 +653,6 @@ Writes of any kind (coding, adaptations, clearing DTCs); feature recipes; cloud 
 3. **Diagnostics mode UX:** is it a per-session toggle or a default after first-run consent? (Recommendation: consent once, with an always-visible mode chip.)
 4. **Assistant provider:** a local model (MLX) by default, or Claude via API with explicit opt-in per question?
 5. **Brand naming in the UI:** can "Škoda"/"Octavia" appear as text? (Yes, as factual identification. No logos.)
-6. Should `PRODUCT.md` and `DESIGN.md` be rewritten now from §2.3 and §10 so agents stop enforcing the v1 rules?
+6. **Backup readable summary:** is it acceptable to offer an *unencrypted* PDF/CSV summary in the user's Drive for phone access, or should it stay encrypted-only and wait for a future iOS companion? (Recommendation: offer it, off by default, clearly labelled.)
+7. **Apple Developer account:** iCloud container sync needs a signed, entitled build. Until then, is the plain iCloud Drive folder fallback acceptable?
+8. Should `PRODUCT.md` and `DESIGN.md` be rewritten now from §2.3 and §10 so agents stop enforcing the v1 rules?
