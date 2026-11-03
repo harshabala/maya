@@ -19,6 +19,7 @@ struct MayaApp: App {
         WindowGroup {
             RootView()
                 .preferredColorScheme(.dark)
+                .frame(minWidth: 1100, minHeight: 700)
                 .environment(model)
                 .task {
                     await model.connectAutomatically()

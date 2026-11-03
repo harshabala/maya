@@ -236,6 +236,7 @@ struct MayaSidebar: View {
                             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Navigate to \(item.displayLabel)")
                     }
                 }
                 .padding(.horizontal, 8)
@@ -653,6 +654,7 @@ struct DiagnosticCopilotPanel: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                     .foregroundStyle(MayaTheme.text)
+                    .accessibilityLabel("Query diagnostic trouble codes, telemetry, or ECU parameters")
                     .onSubmit {
                         model.sendCopilotQuery(model.copilotInputText)
                     }
