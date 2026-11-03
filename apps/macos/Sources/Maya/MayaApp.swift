@@ -27,6 +27,6 @@ struct MayaApp: App {
                 }
         }
         .windowStyle(.automatic)
-        .defaultSize(width: 1100, height: 720)
+        .defaultSize(width: 1280, height: 820)
     }
 }

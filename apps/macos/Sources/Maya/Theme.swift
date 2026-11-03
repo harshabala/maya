@@ -1,190 +1,116 @@
 import MayaKit
 import SwiftUI
 
-// MARK: - Tactile MQB Telemetry / Precision Avionics Design System
+// MARK: - Maya Intelligence Layer Design Tokens
 
 public enum MayaTheme {
-    /// Dark asphalt canvas (#0C0E11)
-    public static let canvasAsphalt = Color(red: 12 / 255.0, green: 14 / 255.0, blue: 17 / 255.0)
+    // Surfaces: Premium automotive dark cockpit
+    public static let bg = Color(hex: 0x0D0F12)
+    public static let surface = Color(hex: 0x14171E)
+    public static let surfaceRaised = Color(hex: 0x1A1E27)
+    public static let surfaceHover = Color(hex: 0x222733)
 
-    /// Elevated panel surfaces (#15181D)
-    public static let panelElevated = Color(red: 21 / 255.0, green: 24 / 255.0, blue: 29 / 255.0)
+    // Borders: Subtle hairline structure
+    public static let border = Color.white.opacity(0.07)
+    public static let borderHighlight = Color.white.opacity(0.14)
 
-    /// Recessed telemetry well surface (#0E1015)
-    public static let panelWell = Color(red: 14 / 255.0, green: 16 / 255.0, blue: 21 / 255.0)
+    // Text hierarchy
+    public static let text = Color(hex: 0xF8FAFC)
+    public static let textMuted = Color(hex: 0x94A3B8)
+    public static let textFaint = Color(hex: 0x64748B)
 
-    /// Machined border strokes (#2A3039)
-    public static let borderMachined = Color(red: 42 / 255.0, green: 48 / 255.0, blue: 57 / 255.0)
+    // Accents
+    public static let emerald = Color(hex: 0x10B981)
+    public static let emeraldGlow = Color(hex: 0x059669)
+    public static let goldLotus = Color(hex: 0xEAB308)
+    public static let phosphorCyan = Color(hex: 0x38BDF8)
+    public static let coralOrange = Color(hex: 0xFB923C)
+    public static let alertRed = Color(hex: 0xEF4444)
 
-    /// Škoda Rally Green (#00E598)
-    public static let skodaGreen = Color(red: 0 / 255.0, green: 229 / 255.0, blue: 152 / 255.0)
+    // Semantic status
+    public static let ok = Color(hex: 0x10B981)
+    public static let warn = Color(hex: 0xF59E0B)
+    public static let fault = Color(hex: 0xEF4444)
+    public static let info = Color(hex: 0x94A3B8)
 
-    /// Phosphor Cyan (#38BDF8)
-    public static let phosphorCyan = Color(red: 56 / 255.0, green: 189 / 255.0, blue: 248 / 255.0)
-
-    /// Color-coded arbitration IDs & bus signals (#38BDF8)
-    public static let busCyan = Color(red: 56 / 255.0, green: 189 / 255.0, blue: 248 / 255.0)
-
-    /// Safety Tripwire Amber (#F59E0B)
-    public static let tripwireAmber = Color(red: 245 / 255.0, green: 158 / 255.0, blue: 11 / 255.0)
-
-    /// Alert Red (#EF4444)
-    public static let alertRed = Color(red: 239 / 255.0, green: 68 / 255.0, blue: 68 / 255.0)
-
-    /// Muted Text (#94A3B8)
-    public static let textMuted = Color(red: 148 / 255.0, green: 163 / 255.0, blue: 184 / 255.0)
-
-    /// High-contrast Primary Text (#F8FAFC)
-    public static let textPrimary = Color(red: 248 / 255.0, green: 250 / 255.0, blue: 252 / 255.0)
+    // Backward compatibility aliases
+    public static var canvasAsphalt: Color { bg }
+    public static var panelElevated: Color { surface }
+    public static var panelWell: Color { surfaceRaised }
+    public static var borderMachined: Color { border }
+    public static var skodaGreen: Color { emerald }
+    public static var busCyan: Color { phosphorCyan }
+    public static var tripwireAmber: Color { warn }
+    public static var textPrimary: Color { text }
 }
 
-// MARK: - Cockpit Card Modifier
-
-public struct CockpitCardModifier: ViewModifier {
-    public var isWarning: Bool
-
-    public init(isWarning: Bool = false) {
-        self.isWarning = isWarning
+public extension Color {
+    init(hex: UInt32, alpha: Double = 1.0) {
+        let r = Double((hex >> 16) & 0xFF) / 255.0
+        let g = Double((hex >> 8) & 0xFF) / 255.0
+        let b = Double(hex & 0xFF) / 255.0
+        self.init(.sRGB, red: r, green: g, blue: b, opacity: alpha)
     }
+}
+
+// MARK: - Intelligence Card Modifier (12pt continuous corner radius with subtle border)
+
+public struct IntelligenceCardModifier: ViewModifier {
+    var borderOpacity: Double = 0.07
 
     public func body(content: Content) -> some View {
         content
-            .padding(16)
-            .background(MayaTheme.panelElevated)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(MayaTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(
-                        isWarning ? MayaTheme.tripwireAmber.opacity(0.85) : MayaTheme.borderMachined,
-                        lineWidth: 1
-                    )
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(Color.white.opacity(borderOpacity), lineWidth: 1)
             )
-            .shadow(color: Color.black.opacity(0.35), radius: 6, x: 0, y: 3)
     }
 }
 
 public extension View {
+    func intelligenceCard(borderOpacity: Double = 0.07) -> some View {
+        modifier(IntelligenceCardModifier(borderOpacity: borderOpacity))
+    }
+
+    func quietPanel() -> some View {
+        modifier(IntelligenceCardModifier())
+    }
+
     func cockpitCard(isWarning: Bool = false) -> some View {
-        modifier(CockpitCardModifier(isWarning: isWarning))
+        modifier(IntelligenceCardModifier(borderOpacity: isWarning ? 0.35 : 0.07))
     }
 }
 
-// MARK: - Tripwire Status Pill
+// MARK: - Compatibility Aliases & Stubs
 
-public struct TripwirePill: View {
-    public let label: String
-    public let systemImage: String
-    public let color: Color
+public struct GhostButtonStyle: ButtonStyle {
+    public var isMuted: Bool = false
 
-    public init(label: String, systemImage: String, color: Color) {
-        self.label = label
-        self.systemImage = systemImage
-        self.color = color
-    }
-
-    public var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: systemImage)
-                .font(.system(size: 9, weight: .bold))
-            Text(label)
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(color.opacity(0.12))
-        .foregroundStyle(color)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .stroke(color.opacity(0.35), lineWidth: 1)
-        )
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(configuration.isPressed ? MayaTheme.textFaint : (isMuted ? MayaTheme.textMuted : MayaTheme.text))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(configuration.isPressed ? MayaTheme.surfaceRaised : Color.clear)
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .stroke(MayaTheme.border, lineWidth: 1)
+            )
     }
 }
 
-// MARK: - Safety Tripwire Header HUD
+public struct QuietAppHeader: View {
+    public init() {}
+    public var body: some View { EmptyView() }
+}
 
 public struct SafetyTripwireHeader: View {
-    @Environment(AppModel.self) private var model
-    @State private var isPulsing: Bool = false
-
     public init() {}
-
-    public var body: some View {
-        HStack(spacing: 12) {
-            // Pulsing green/amber beacon HUD element
-            HStack(spacing: 8) {
-                ZStack {
-                    Circle()
-                        .stroke(beaconColor.opacity(isPulsing ? 0.05 : 0.6), lineWidth: isPulsing ? 6 : 2)
-                        .scaleEffect(isPulsing ? 1.7 : 1.0)
-                        .frame(width: 10, height: 10)
-                    Circle()
-                        .fill(beaconColor)
-                        .frame(width: 8, height: 8)
-                }
-                .onAppear {
-                    withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) {
-                        isPulsing = true
-                    }
-                }
-
-                Text("TRIPWIRE HUD")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(MayaTheme.textMuted)
-            }
-            .padding(.trailing, 4)
-
-            // Bold status pills
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    TripwirePill(
-                        label: "HARDWARE TRIPWIRE ACTIVE",
-                        systemImage: "shield.checkered",
-                        color: MayaTheme.tripwireAmber
-                    )
-                    TripwirePill(
-                        label: "STRICT OBSERVER MODE",
-                        systemImage: "eye.fill",
-                        color: MayaTheme.skodaGreen
-                    )
-                    TripwirePill(
-                        label: "TX CAPABILITY: DISABLED",
-                        systemImage: "bolt.slash.fill",
-                        color: MayaTheme.alertRed
-                    )
-                    TripwirePill(
-                        label: "BUS MODE: OBSERVER",
-                        systemImage: "network",
-                        color: MayaTheme.phosphorCyan
-                    )
-                }
-            }
-
-            Spacer()
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(MayaTheme.panelElevated)
-        .overlay(
-            Rectangle()
-                .frame(height: 1)
-                .foregroundStyle(MayaTheme.borderMachined),
-            alignment: .bottom
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Hardware Tripwire HUD: Active. Strict observer mode. Transmit capability disabled. Bus observer.")
-        .accessibilityAddTraits(.isHeader)
-    }
-
-    private var beaconColor: Color {
-        if model.transmitting || model.writeCapable {
-            return MayaTheme.alertRed
-        }
-        if model.isConnected {
-            return MayaTheme.skodaGreen
-        }
-        return MayaTheme.tripwireAmber
-    }
+    public var body: some View { EmptyView() }
 }
 
 // MARK: - Sidebar Item System Icons
@@ -192,17 +118,33 @@ public struct SafetyTripwireHeader: View {
 public extension SidebarItem {
     var iconName: String {
         switch self {
-        case .overview: return "gauge.with.needle"
-        case .health: return "heart.text.square"
+        case .overview: return "house.fill"
+        case .health: return "heart.fill"
         case .liveData: return "waveform.path.ecg"
-        case .faults: return "exclamationmark.triangle"
+        case .faults: return "stethoscope"
         case .modules: return "cpu"
         case .features: return "slider.horizontal.3"
         case .changes: return "clock.arrow.circlepath"
-        case .research: return "text.magnifyingglass"
-        case .maintenance: return "wrench.and.screwdriver"
-        case .replay: return "play.rectangle"
-        case .settings: return "gearshape"
+        case .research: return "lightbulb.fill"
+        case .maintenance: return "wrench.and.screwdriver.fill"
+        case .replay: return "play.rectangle.fill"
+        case .settings: return "gearshape.fill"
+        }
+    }
+
+    var displayLabel: String {
+        switch self {
+        case .overview: return "Home"
+        case .health: return "Health"
+        case .liveData: return "Live Data"
+        case .faults: return "Diagnostics"
+        case .modules: return "Modules"
+        case .features: return "Features"
+        case .changes: return "Changes"
+        case .research: return "Insights"
+        case .maintenance: return "Maintenance"
+        case .replay: return "Replay Lab"
+        case .settings: return "Settings"
         }
     }
 }

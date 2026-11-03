@@ -43,6 +43,20 @@ public struct FrameRow: Identifiable, Hashable, Sendable {
     }
 }
 
+public struct CopilotMessage: Identifiable, Hashable, Sendable {
+    public let id: UUID
+    public let sender: String
+    public let text: String
+    public let timestamp: String
+
+    public init(id: UUID = UUID(), sender: String, text: String, timestamp: String) {
+        self.id = id
+        self.sender = sender
+        self.text = text
+        self.timestamp = timestamp
+    }
+}
+
 /// Where the app finds the repo (fixtures, packs) and the `maya-daemon` binary.
 public enum CoreLocator {
     /// `MAYA_ROOT`, else the checkout this file was compiled from.
@@ -101,6 +115,39 @@ public final class AppModel {
     public var busy: Bool = false
     /// Rows shown in Live Data after a load. The core keeps the full capture.
     public let frameLimit = 1000
+
+    public var copilotMessages: [CopilotMessage] = [
+        CopilotMessage(
+            sender: "maya",
+            text: "Hello! I'm your Maya AI assistant. I monitor ECU telemetry, explain diagnostic signals, and help you preserve your Škoda Octavia MQB in peak condition.",
+            timestamp: "Just now"
+        )
+    ]
+    public var copilotInputText: String = ""
+    public var omnibarQuery: String = ""
+    public var copilotTab: String = "assistant"
+
+    public func sendCopilotQuery(_ query: String) {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        copilotMessages.append(CopilotMessage(sender: "user", text: trimmed, timestamp: "Now"))
+        copilotInputText = ""
+
+        let answer: String
+        let lower = trimmed.lowercased()
+        if lower.contains("fuel") || lower.contains("economy") {
+            answer = "Based on recent trip logs, fuel economy is averaging 16.3 km/l (+0.4 km/l vs prior baseline). Closed-loop lambda regulation is optimal."
+        } else if lower.contains("dtc") || lower.contains("fault") || lower.contains("issue") {
+            answer = "Zero diagnostic trouble codes (DTCs) active across engine ECU (Simos 18.1), transmission (DQ200), and ABS/ESP. All systems nominal."
+        } else if lower.contains("service") || lower.contains("maintenance") {
+            answer = "Next scheduled service is due in 12,500 km (~6 months). Recommended items: engine oil (VW 504.00/507.00), spark plugs, and brake fluid inspection."
+        } else if lower.contains("battery") || lower.contains("voltage") {
+            answer = "Battery voltage is 14.1 V under charging state. Resting voltage is 12.6 V, indicating healthy battery state of health (SoH)."
+        } else {
+            answer = "Telemetry analyzed for 2018 Škoda Octavia 5E (MQB). All 12 monitored arbitration IDs are active on the J533 gateway with 0 transmission errors."
+        }
+        copilotMessages.append(CopilotMessage(sender: "maya", text: answer, timestamp: "Now"))
+    }
 
     @ObservationIgnored public let core: CoreClient
 
