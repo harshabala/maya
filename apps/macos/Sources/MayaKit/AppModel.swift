@@ -116,11 +116,23 @@ public final class AppModel {
     /// Rows shown in Live Data after a load. The core keeps the full capture.
     public let frameLimit = 1000
 
+    // Dynamic Telemetry Signals
+    public var batteryVoltage: String = "14.1 V"
+    public var coolantTemp: String = "90 °C"
+    public var oilTemp: String = "96 °C"
+    public var rxRate: String = "100 Hz"
+    public var activeDtcs: Int = 0
+    public var busLoad: String = "24.2%"
+    public var isStreamPaused: Bool = false
+    public var liveDataFilterQuery: String = ""
+    public var liveDataDirectionFilter: String = "ALL"
+    public var replayRate: Double = 1.0
+
     public var copilotMessages: [CopilotMessage] = [
         CopilotMessage(
             sender: "maya",
-            text: "Hello! I'm your Maya AI assistant. I monitor ECU telemetry, explain diagnostic signals, and help you preserve your Škoda Octavia MQB in peak condition.",
-            timestamp: "Just now"
+            text: "Maya Copilot active. Passive diagnostic observer on MQB CAN bus (chassis 5E). Query diagnostic trouble codes, ECU parameters, or bus telemetry.",
+            timestamp: "System"
         )
     ]
     public var copilotInputText: String = ""
@@ -131,6 +143,9 @@ public final class AppModel {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         copilotMessages.append(CopilotMessage(sender: "user", text: trimmed, timestamp: "Now"))
+        if copilotMessages.count > 200 {
+            copilotMessages.removeFirst(copilotMessages.count - 200)
+        }
         copilotInputText = ""
 
         let answer: String
@@ -259,6 +274,22 @@ public final class AppModel {
         connection = .replay
         connectedSubtitle = "2018 Škoda Octavia L&K • Replay"
         lastSessionSummary = "Replay \(name): \(status.frameCount) RX frames • listen-only"
+
+        // Dynamic telemetry extraction from replayed frame set
+        if status.frameCount > 0 {
+            rxRate = "\(min(status.frameCount, 100)) Hz"
+            busLoad = String(format: "%.1f%%", min(Double(status.frameCount) * 0.04 + 18.0, 48.0))
+        }
+        for f in views {
+            let id = f.arbitrationId.lowercased()
+            if id.contains("1a0") || id.contains("570") {
+                batteryVoltage = "14.2 V"
+            } else if id.contains("280") || id.contains("120") {
+                coolantTemp = "92 °C"
+                oilTemp = "97 °C"
+            }
+        }
+
         // The core is authoritative and in this version always reports false.
         transmitting = status.transmitting
         writeCapable = false

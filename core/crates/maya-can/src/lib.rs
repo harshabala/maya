@@ -1,3 +1,6 @@
+#![allow(unknown_lints)]
+#![allow(clippy::chunks_exact_to_as_chunks)]
+
 //! Classic CAN 2.0 + SLCAN text + append-only raw logs.
 //!
 //! This crate never talks to a serial port. Encoding a frame as SLCAN text is for
