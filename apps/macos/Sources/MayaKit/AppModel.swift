@@ -119,8 +119,8 @@ public final class AppModel {
     public var copilotMessages: [CopilotMessage] = [
         CopilotMessage(
             sender: "maya",
-            text: "Hello! I'm your Maya AI assistant. I monitor ECU telemetry, explain diagnostic signals, and help you preserve your Škoda Octavia MQB in peak condition.",
-            timestamp: "Just now"
+            text: "Maya Copilot active. Passive diagnostic observer on MQB CAN bus (chassis 5E). Query diagnostic trouble codes, ECU parameters, or bus telemetry.",
+            timestamp: "System"
         )
     ]
     public var copilotInputText: String = ""
