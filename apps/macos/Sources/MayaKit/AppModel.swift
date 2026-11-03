@@ -131,6 +131,9 @@ public final class AppModel {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         copilotMessages.append(CopilotMessage(sender: "user", text: trimmed, timestamp: "Now"))
+        if copilotMessages.count > 200 {
+            copilotMessages.removeFirst(copilotMessages.count - 200)
+        }
         copilotInputText = ""
 
         let answer: String

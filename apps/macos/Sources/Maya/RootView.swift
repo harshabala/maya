@@ -14,9 +14,9 @@ struct RootView: View {
 
             // Main Three-Column Intelligence Workspace
             HStack(spacing: 0) {
-                // Left Navigation Sidebar (200px)
+                // Left Navigation Sidebar (210px)
                 MayaIntelligenceSidebar(selection: $model.selection)
-                    .frame(width: 200)
+                    .frame(width: 210)
 
                 // Middle Main Content Area (Fluid)
                 Group {
@@ -47,9 +47,9 @@ struct RootView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                // Right Copilot Intelligence Panel (330px)
+                // Right Copilot Intelligence Panel (340px)
                 CopilotIntelligencePanel()
-                    .frame(width: 330)
+                    .frame(width: 340)
             }
 
             // Bottom Pro-Tip Footer Bar
@@ -68,7 +68,7 @@ struct GlobalOmnibarHeader: View {
         @Bindable var model = model
         HStack(spacing: 16) {
             // macOS traffic lights padding spacer
-            Spacer().frame(width: 60)
+            Spacer().frame(width: 68)
 
             Spacer()
 
@@ -78,7 +78,7 @@ struct GlobalOmnibarHeader: View {
                     .font(.system(size: 12))
                     .foregroundStyle(MayaTheme.textMuted)
 
-                TextField("Search telemetry, fault codes, or ask Maya...", text: $model.omnibarQuery)
+                TextField("Ask Maya anything...", text: $model.omnibarQuery)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                     .foregroundStyle(MayaTheme.text)
@@ -100,35 +100,40 @@ struct GlobalOmnibarHeader: View {
                 .foregroundStyle(MayaTheme.textMuted)
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 14)
             .padding(.vertical, 6)
-            .frame(maxWidth: 420)
+            .frame(maxWidth: 440)
             .background(MayaTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .stroke(MayaTheme.border, lineWidth: 1)
             )
 
             Spacer()
 
-            // Quiet Status Summary Line (Single Line, dot + plain text)
-            HStack(spacing: 8) {
+            // Live Data Status Pill
+            HStack(spacing: 6) {
                 Circle()
-                    .fill(MayaTheme.ok)
+                    .fill(model.ipcState == .connected ? MayaTheme.ok : MayaTheme.fault)
                     .frame(width: 6, height: 6)
 
-                Text(model.connection == .replay ? "Replay Mode · 500 kbps" : "CAN Bus Observer · Live")
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(MayaTheme.textMuted)
+                Text(model.ipcState == .connected ? "Live Data" : "Offline")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(model.ipcState == .connected ? MayaTheme.ok : MayaTheme.fault)
 
-                Text("·")
-                    .foregroundStyle(MayaTheme.textFaint)
-
-                Text("TX Disabled")
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(MayaTheme.textFaint)
+                Image(systemName: "waveform.path")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(model.ipcState == .connected ? MayaTheme.ok : MayaTheme.textFaint)
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(MayaTheme.surfaceRaised.opacity(0.8))
+            .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(MayaTheme.border, lineWidth: 1)
+            )
             .padding(.trailing, 16)
         }
         .padding(.horizontal, 16)
@@ -143,6 +148,45 @@ struct GlobalOmnibarHeader: View {
     }
 }
 
+// MARK: - Lotus Logo Shape (Golden Brand Blossom)
+
+struct LotusLogoShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let w = rect.width
+        let h = rect.height
+        let cx = rect.midX
+        let base = rect.maxY - h * 0.12
+
+        // Center primary upright petal
+        path.move(to: CGPoint(x: cx, y: base))
+        path.addQuadCurve(to: CGPoint(x: cx, y: rect.minY), control: CGPoint(x: cx - w * 0.18, y: base - h * 0.55))
+        path.addQuadCurve(to: CGPoint(x: cx, y: base), control: CGPoint(x: cx + w * 0.18, y: base - h * 0.55))
+
+        // Inner left petal
+        path.move(to: CGPoint(x: cx, y: base))
+        path.addQuadCurve(to: CGPoint(x: cx - w * 0.28, y: rect.minY + h * 0.22), control: CGPoint(x: cx - w * 0.35, y: base - h * 0.42))
+        path.addQuadCurve(to: CGPoint(x: cx, y: base), control: CGPoint(x: cx - w * 0.10, y: base - h * 0.35))
+
+        // Inner right petal
+        path.move(to: CGPoint(x: cx, y: base))
+        path.addQuadCurve(to: CGPoint(x: cx + w * 0.28, y: rect.minY + h * 0.22), control: CGPoint(x: cx + w * 0.10, y: base - h * 0.35))
+        path.addQuadCurve(to: CGPoint(x: cx, y: base), control: CGPoint(x: cx + w * 0.35, y: base - h * 0.42))
+
+        // Outer left petal
+        path.move(to: CGPoint(x: cx, y: base))
+        path.addQuadCurve(to: CGPoint(x: cx - w * 0.45, y: rect.minY + h * 0.48), control: CGPoint(x: cx - w * 0.48, y: base - h * 0.20))
+        path.addQuadCurve(to: CGPoint(x: cx, y: base), control: CGPoint(x: cx - w * 0.20, y: base - h * 0.15))
+
+        // Outer right petal
+        path.move(to: CGPoint(x: cx, y: base))
+        path.addQuadCurve(to: CGPoint(x: cx + w * 0.45, y: rect.minY + h * 0.48), control: CGPoint(x: cx + w * 0.20, y: base - h * 0.15))
+        path.addQuadCurve(to: CGPoint(x: cx, y: base), control: CGPoint(x: cx + w * 0.48, y: base - h * 0.20))
+
+        return path
+    }
+}
+
 // MARK: - Left Navigation Sidebar (210px)
 
 struct MayaIntelligenceSidebar: View {
@@ -151,52 +195,41 @@ struct MayaIntelligenceSidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Brand Header: Lotus Symbol + Technical Subtitle
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 7) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(MayaTheme.goldLotus)
+            // Brand Header: Lotus Symbol + Slogan
+            VStack(alignment: .center, spacing: 6) {
+                LotusLogoShape()
+                    .stroke(MayaTheme.goldLotus, lineWidth: 1.4)
+                    .frame(width: 32, height: 26)
+                    .padding(.top, 6)
 
-                    Text("Maya")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(MayaTheme.text)
+                Text("Maya")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(MayaTheme.text)
 
-                    Spacer()
-
-                    Text("v0.1.0")
-                        .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(MayaTheme.textFaint)
-                }
-
-                Text("MQB Chassis 5E · Observer")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(MayaTheme.textFaint)
+                Text("Drive • Understand • Care")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(MayaTheme.textMuted)
             }
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 14)
             .padding(.top, 14)
-            .padding(.bottom, 12)
+            .padding(.bottom, 16)
 
             Divider().overlay(MayaTheme.border)
 
-            // Navigation Links: 28px row height, 2px left active marker
+            // Navigation Links
             ScrollView {
-                VStack(spacing: 1) {
+                VStack(spacing: 2) {
                     ForEach(SidebarItem.allCases) { item in
                         let isSelected = selection == item
                         Button {
                             selection = item
                         } label: {
                             HStack(spacing: 10) {
-                                // 2px left marker in active state
-                                Rectangle()
-                                    .fill(isSelected ? MayaTheme.primaryAccent : Color.clear)
-                                    .frame(width: 2, height: 14)
-
                                 Image(systemName: item.iconName)
                                     .font(.system(size: 13))
-                                    .frame(width: 16, height: 16)
-                                    .foregroundStyle(isSelected ? MayaTheme.primaryAccent : MayaTheme.textMuted)
+                                    .frame(width: 18, height: 18)
+                                    .foregroundStyle(isSelected ? MayaTheme.goldLotus : MayaTheme.textMuted)
 
                                 Text(item.displayLabel)
                                     .font(.system(size: 12, weight: isSelected ? .medium : .regular))
@@ -204,50 +237,109 @@ struct MayaIntelligenceSidebar: View {
 
                                 Spacer()
                             }
-                            .frame(height: 28)
-                            .padding(.trailing, 10)
-                            .background(isSelected ? MayaTheme.surfaceRaised.opacity(0.6) : Color.clear)
-                            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                            .padding(.horizontal, 12)
+                            .frame(height: 32)
+                            .background(isSelected ? MayaTheme.surfaceRaised : Color.clear)
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .stroke(isSelected ? MayaTheme.borderHighlight : Color.clear, lineWidth: 1)
+                            )
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 8)
-                .padding(.top, 8)
+                .padding(.horizontal, 10)
+                .padding(.top, 10)
             }
 
             Spacer()
 
-            // Bottom Vehicle Spec Key/Value Table (Compact, 2 columns, labels in text-muted, values in mono)
-            VStack(spacing: 4) {
-                Divider().overlay(MayaTheme.border).padding(.bottom, 6)
+            // Bottom Section: Connection Card, Vehicle Identity Card, and Sync Ticker
+            VStack(spacing: 8) {
+                Divider().overlay(MayaTheme.border).padding(.bottom, 2)
 
-                VStack(spacing: 5) {
-                    SidebarSpecRow(label: "VEHICLE", value: "Octavia 5E")
-                    SidebarSpecRow(label: "ENGINE", value: "1.8 TSI CJSA")
-                    SidebarSpecRow(label: "LINK", value: model.connection == .replay ? "REPLAY 500K" : "OBD-II LIVE")
-                    SidebarSpecRow(label: "POLICY", value: "TRIPWIRE-RO")
-                    SidebarSpecRow(label: "BUFF", value: "\(model.frames.count) FRAMES")
+                // 1. Connection status card
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(model.ipcState == .connected ? MayaTheme.ok : MayaTheme.fault)
+                        .frame(width: 6, height: 6)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(model.ipcState == .connected ? "Connected" : "Disconnected")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(MayaTheme.text)
+                        Text(model.connection == .replay ? "Replay · Live" : "OBD-II · Live")
+                            .font(.system(size: 9))
+                            .foregroundStyle(MayaTheme.textMuted)
+                    }
+
+                    Spacer()
+
+                    // Signal strength bars
+                    HStack(alignment: .bottom, spacing: 2) {
+                        RoundedRectangle(cornerRadius: 1).fill(MayaTheme.ok).frame(width: 2.5, height: 4)
+                        RoundedRectangle(cornerRadius: 1).fill(MayaTheme.ok).frame(width: 2.5, height: 7)
+                        RoundedRectangle(cornerRadius: 1).fill(MayaTheme.ok).frame(width: 2.5, height: 11)
+                    }
                 }
-                .padding(8)
+                .padding(10)
                 .background(MayaTheme.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .stroke(MayaTheme.border, lineWidth: 1)
                 )
 
-                // Last sync timestamp
-                HStack {
-                    Text("SYNC")
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(MayaTheme.textFaint)
-                    Spacer()
-                    Text("mqb-idle.jsonl")
-                        .font(.system(size: 9, design: .monospaced))
+                // 2. Vehicle spec card
+                HStack(spacing: 10) {
+                    Image(systemName: "car.side.fill")
+                        .font(.system(size: 16))
                         .foregroundStyle(MayaTheme.textMuted)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Skoda Octavia 5E")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(MayaTheme.text)
+                        Text("2018 L&K 1.8 TSI")
+                            .font(.system(size: 9))
+                            .foregroundStyle(MayaTheme.textMuted)
+                    }
+
+                    Spacer()
                 }
-                .padding(.horizontal, 6)
+                .padding(10)
+                .background(MayaTheme.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(MayaTheme.border, lineWidth: 1)
+                )
+
+                // 3. Last sync timestamp & refresh
+                HStack {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Last sync")
+                            .font(.system(size: 9))
+                            .foregroundStyle(MayaTheme.textFaint)
+                        Text("Nov 1, 2026 • 9:12 PM")
+                            .font(.system(size: 9, design: .monospaced))
+                            .foregroundStyle(MayaTheme.textMuted)
+                    }
+                    Spacer()
+                    Button {
+                        // Refresh action
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 10))
+                            .foregroundStyle(MayaTheme.textMuted)
+                            .padding(5)
+                            .background(MayaTheme.surfaceRaised)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 4)
                 .padding(.top, 2)
             }
             .padding(10)
@@ -262,23 +354,6 @@ struct MayaIntelligenceSidebar: View {
     }
 }
 
-struct SidebarSpecRow: View {
-    let label: String
-    let value: String
-
-    var body: some View {
-        HStack {
-            Text(label)
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(MayaTheme.textMuted)
-            Spacer()
-            Text(value)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(MayaTheme.text)
-        }
-    }
-}
-
 // MARK: - Home Intelligence Main View
 
 struct HomeIntelligenceView: View {
@@ -286,7 +361,7 @@ struct HomeIntelligenceView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
                 // Top Hero Banner Card
                 HeroVehicleGreetingCard()
 
@@ -294,284 +369,315 @@ struct HomeIntelligenceView: View {
                 QuickStatsKpiRow()
 
                 // Main 2-Column Section: Car Health & Performance vs Activity & Upcoming
-                HStack(alignment: .top, spacing: 16) {
-                    // Left Diagnostic Column
-                    VStack(spacing: 16) {
+                HStack(alignment: .top, spacing: 14) {
+                    // Left Column
+                    VStack(spacing: 14) {
                         CarHealthOverviewCard()
                         PerformanceTrendsCard()
                     }
                     .frame(maxWidth: .infinity)
 
-                    // Right Activity & Service Column
-                    VStack(spacing: 16) {
+                    // Right Column
+                    VStack(spacing: 14) {
                         RecentActivityCard()
                         UpcomingRemindersCard()
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
-            .padding(18)
+            .padding(16)
         }
         .background(MayaTheme.bg)
     }
 }
 
-// MARK: - Vehicle Readiness Header Strip (Calm, Dense, Diagnostic-First)
+// MARK: - Hero Vehicle Greeting Card (Subtle, Calm Intelligence Layer)
 
 struct HeroVehicleGreetingCard: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
-                    Text("Škoda Octavia 5E · 1.8 TSI CJSA")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(MayaTheme.text)
+        HStack(alignment: .center, spacing: 20) {
+            // Left Content
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Good evening!")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(MayaTheme.text)
 
-                    Text("MQB-A")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(MayaTheme.surfaceRaised)
-                        .foregroundStyle(MayaTheme.textMuted)
-                        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-                }
+                Text("Maya is in great shape.")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(MayaTheme.ok)
 
-                Text("Hardware tripwire armed · Passive CAN observer active · 0 active DTCs across 24 controllers")
-                    .font(.system(size: 11))
+                Text("All systems nominal • Ready for the next journey")
+                    .font(.system(size: 12))
                     .foregroundStyle(MayaTheme.textMuted)
+
+                Button {
+                    model.selection = .health
+                } label: {
+                    HStack(spacing: 5) {
+                        Text("View Details")
+                            .font(.system(size: 11, weight: .medium))
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 9))
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(MayaTheme.surfaceRaised)
+                    .foregroundStyle(MayaTheme.text)
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule()
+                            .stroke(MayaTheme.borderHighlight, lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 4)
             }
 
             Spacer()
 
-            // Telemetry Status Chips
-            HStack(spacing: 8) {
-                TelemetryPill(label: "BUS", value: "500 KBPS")
-                TelemetryPill(label: "MODE", value: "OBSERVER")
-                TelemetryPill(label: "TX", value: "TRIPWIRE-OFF", isWarning: true)
-            }
+            // Right: Subtle Architectural Vehicle Graphic
+            OctaviaContourGraphic()
+                .frame(width: 240, height: 110)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(18)
         .background(MayaTheme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(MayaTheme.border, lineWidth: 1)
         )
     }
 }
 
-struct TelemetryPill: View {
-    let label: String
-    let value: String
-    var isWarning: Bool = false
+// MARK: - Architectural Vehicle Graphic (Procedural Octavia Silhouette)
 
+struct OctaviaContourGraphic: View {
     var body: some View {
-        HStack(spacing: 4) {
-            Text(label)
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(MayaTheme.textFaint)
-            Text(value)
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                .foregroundStyle(isWarning ? MayaTheme.warn : MayaTheme.ok)
+        ZStack {
+            // Ground reflection shadow
+            Ellipse()
+                .fill(RadialGradient(
+                    colors: [Color.black.opacity(0.6), Color.clear],
+                    center: .center,
+                    startRadius: 10,
+                    endRadius: 100
+                ))
+                .frame(width: 210, height: 24)
+                .offset(y: 42)
+
+            // Vehicle Silhouette Body
+            OctaviaChassisPath()
+                .stroke(MayaTheme.borderHighlight, lineWidth: 1.5)
+                .background(OctaviaChassisPath().fill(MayaTheme.surfaceRaised.opacity(0.8)))
+
+            // Headlight illumination cones (subtle phosphor white/cyan)
+            Path { path in
+                path.move(to: CGPoint(x: 180, y: 56))
+                path.addLine(to: CGPoint(x: 230, y: 50))
+                path.addLine(to: CGPoint(x: 220, y: 70))
+                path.closeSubpath()
+            }
+            .fill(LinearGradient(
+                colors: [MayaTheme.phosphorCyan.opacity(0.2), Color.clear],
+                startPoint: .leading,
+                endPoint: .trailing
+            ))
+
+            // Grille and Badge Mark
+            HStack(spacing: 3) {
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(MayaTheme.goldLotus)
+                    .frame(width: 4, height: 4)
+                Text("MAYA")
+                    .font(.system(size: 7, weight: .bold, design: .monospaced))
+                    .foregroundStyle(MayaTheme.textFaint)
+            }
+            .offset(x: 58, y: 16)
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
-        .background(MayaTheme.surfaceRaised)
-        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .stroke(MayaTheme.border, lineWidth: 1)
-        )
     }
 }
 
-// MARK: - Quick Stats KPI Row (4 Flat Diagnostic Metric Tiles)
+struct OctaviaChassisPath: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        // Front three-quarter aerodynamic fastback profile
+        path.move(to: CGPoint(x: 20, y: 72)) // Rear wheel bottom
+        path.addQuadCurve(to: CGPoint(x: 48, y: 46), control: CGPoint(x: 25, y: 46)) // Trunk deck
+        path.addLine(to: CGPoint(x: 75, y: 44)) // Rear windshield base
+        path.addQuadCurve(to: CGPoint(x: 120, y: 24), control: CGPoint(x: 95, y: 24)) // Roofline apex
+        path.addQuadCurve(to: CGPoint(x: 170, y: 46), control: CGPoint(x: 150, y: 28)) // Windshield to hood
+        path.addQuadCurve(to: CGPoint(x: 210, y: 56), control: CGPoint(x: 195, y: 50)) // Hood to nose
+        path.addQuadCurve(to: CGPoint(x: 205, y: 74), control: CGPoint(x: 212, y: 68)) // Front bumper
+        path.addLine(to: CGPoint(x: 175, y: 74)) // Front wheel arch right
+        path.addArc(center: CGPoint(x: 162, y: 74), radius: 13, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: true)
+        path.addLine(to: CGPoint(x: 65, y: 74)) // Rocker panel
+        path.addArc(center: CGPoint(x: 52, y: 74), radius: 13, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: true)
+        path.addLine(to: CGPoint(x: 20, y: 74)) // Rear lower bumper
+        path.closeSubpath()
+        return path
+    }
+}
+
+// MARK: - Quick Stats KPI Row (4 Metric Tiles)
 
 struct QuickStatsKpiRow: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        HStack(spacing: 10) {
-            FlatMetricTile(
-                label: "HEALTH INDEX",
-                value: "98.2%",
-                delta: "+0.4%",
-                subtext: "All ECUs nominal"
-            )
+        HStack(spacing: 12) {
+            // 1. Vehicle Health
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(MayaTheme.goldLotus)
+                    Text("Vehicle Health")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(MayaTheme.textMuted)
+                }
 
-            FlatMetricTile(
-                label: "AVG CONSUMPTION",
-                value: "16.3 km/l",
-                delta: "+0.4 km/l",
-                subtext: "Idle baseline nominal"
-            )
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("98%")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(MayaTheme.text)
+                    Text("▲ +1%")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(MayaTheme.ok)
+                }
 
-            FlatMetricTile(
-                label: "NEXT SERVICE",
-                value: "12,500 km",
-                delta: "~6 mo",
-                subtext: "Inspection schedule"
-            )
-
-            FlatMetricTile(
-                label: "ODOMETER",
-                value: "43,713 km",
-                delta: "+18 km",
-                subtext: "Verified via Gateway"
-            )
-        }
-    }
-}
-
-struct FlatMetricTile: View {
-    let label: String
-    let value: String
-    let delta: String
-    let subtext: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(label)
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(MayaTheme.textMuted)
-                Spacer()
-                Text(delta)
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
-                    .foregroundStyle(MayaTheme.ok)
+                // Health Progress Bar
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(MayaTheme.surfaceRaised)
+                            .frame(height: 4)
+                        Capsule()
+                            .fill(MayaTheme.ok)
+                            .frame(width: geo.size.width * 0.98, height: 4)
+                    }
+                }
+                .frame(height: 4)
+                .padding(.top, 2)
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(MayaTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(MayaTheme.border, lineWidth: 1)
+            )
 
-            Text(value)
-                .font(.system(size: 17, weight: .semibold, design: .monospaced))
-                .foregroundStyle(MayaTheme.text)
-                .padding(.vertical, 1)
+            // 2. Fuel Economy
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "fuelpump.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(MayaTheme.ok)
+                    Text("Fuel Economy")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(MayaTheme.textMuted)
+                }
 
-            Text(subtext)
-                .font(.system(size: 10))
-                .foregroundStyle(MayaTheme.textFaint)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MayaTheme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .stroke(MayaTheme.border, lineWidth: 1)
-        )
-    }
-}
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("16.3 km/l")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(MayaTheme.text)
+                    Text("▲ +0.4")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(MayaTheme.ok)
+                }
 
-struct KpiSparklineCard: View {
-    let icon: String
-    let iconColor: Color
-    let label: String
-    let value: String
-    let badge: String
-    let badgeColor: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 12))
-                    .foregroundStyle(iconColor)
-                Text(label)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(MayaTheme.textMuted)
+                // Sparkline
+                MiniSparklineShape()
+                    .stroke(MayaTheme.ok, lineWidth: 1.5)
+                    .frame(height: 10)
+                    .padding(.top, 2)
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(MayaTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(MayaTheme.border, lineWidth: 1)
+            )
 
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(value)
-                    .font(.system(size: 20, weight: .bold))
+            // 3. Next Service
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    HStack(spacing: 6) {
+                        Image(systemName: "wrench.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(MayaTheme.phosphorCyan)
+                        Text("Next Service")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(MayaTheme.textMuted)
+                    }
+                    Spacer()
+                    Image(systemName: "calendar")
+                        .font(.system(size: 10))
+                        .foregroundStyle(MayaTheme.textFaint)
+                }
+
+                Text("in 12,500 km")
+                    .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(MayaTheme.text)
+                    .padding(.top, 2)
 
-                Text(badge)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(badgeColor)
-            }
-
-            // Mini sparkline curve
-            MiniSparklineShape()
-                .stroke(MayaTheme.emerald, lineWidth: 1.5)
-                .frame(height: 12)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .intelligenceCard()
-    }
-}
-
-struct KpiServiceCard: View {
-    let icon: String
-    let iconColor: Color
-    let label: String
-    let value: String
-    let subtext: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 12))
-                    .foregroundStyle(iconColor)
-                Text(label)
-                    .font(.system(size: 11, weight: .medium))
+                Text("~ 6 months")
+                    .font(.system(size: 10))
                     .foregroundStyle(MayaTheme.textMuted)
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(MayaTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(MayaTheme.border, lineWidth: 1)
+            )
 
-            Text(value)
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(MayaTheme.text)
+            // 4. Odometer
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: "gauge.with.needle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(MayaTheme.text)
+                    Text("Odometer")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(MayaTheme.textMuted)
+                }
 
-            Text(subtext)
-                .font(.system(size: 11))
-                .foregroundStyle(MayaTheme.textMuted)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("43,713 km")
+                        .font(.system(size: 15, weight: .bold, design: .monospaced))
+                        .foregroundStyle(MayaTheme.text)
+                    Text("▲ +120")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(MayaTheme.ok)
+                }
+                .padding(.top, 2)
+
+                Text("Verified Gateway Telemetry")
+                    .font(.system(size: 10))
+                    .foregroundStyle(MayaTheme.textFaint)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(MayaTheme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(MayaTheme.border, lineWidth: 1)
+            )
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .intelligenceCard()
     }
 }
 
-struct KpiOdometerCard: View {
-    let icon: String
-    let iconColor: Color
-    let label: String
-    let value: String
-    let badge: String
-    let badgeColor: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 12))
-                    .foregroundStyle(iconColor)
-                Text(label)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(MayaTheme.textMuted)
-            }
-
-            Text(value)
-                .font(.system(size: 18, weight: .bold, design: .monospaced))
-                .foregroundStyle(MayaTheme.text)
-
-            HStack(spacing: 3) {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 8, weight: .bold))
-                Text(badge)
-                    .font(.system(size: 10, weight: .semibold))
-            }
-            .foregroundStyle(badgeColor)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .intelligenceCard()
-    }
-}
+// MARK: - Mini Sparkline Shape
 
 struct MiniSparklineShape: Shape {
     func path(in rect: CGRect) -> Path {
@@ -587,76 +693,76 @@ struct MiniSparklineShape: Shape {
     }
 }
 
-// MARK: - Subsystem Architecture & Controller Matrix (Technical, High-Craft)
+// MARK: - Car Health Overview Card (Wireframe Schematic + Controller Subsystems)
 
 struct CarHealthOverviewCard: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Subsystem Controller Topology")
-                    .font(.system(size: 13, weight: .semibold))
+                Text("Car Health Overview")
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(MayaTheme.text)
 
                 Spacer()
 
                 HStack(spacing: 5) {
                     Circle().fill(MayaTheme.ok).frame(width: 5, height: 5)
-                    Text("500 kbps CAN")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundStyle(MayaTheme.textMuted)
+                    Text("Live")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(MayaTheme.ok)
                 }
             }
 
-            HStack(spacing: 16) {
-                // Technical Chassis Schematic Outline with Labeled Nodes
+            HStack(spacing: 14) {
+                // Technical Chassis Schematic Outline with Nodes
                 ZStack {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(MayaTheme.surfaceRaised)
-                        .frame(width: 130, height: 130)
+                        .frame(width: 124, height: 124)
                         .overlay(
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .stroke(MayaTheme.border, lineWidth: 1)
                         )
 
                     // Minimal Chassis Skeleton
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .stroke(MayaTheme.borderHighlight, lineWidth: 1)
-                        .frame(width: 56, height: 100)
+                        .frame(width: 52, height: 96)
 
                     // Axle hairlines
                     Rectangle()
                         .fill(MayaTheme.borderHighlight)
-                        .frame(width: 76, height: 1)
-                        .offset(y: -30)
+                        .frame(width: 72, height: 1)
+                        .offset(y: -28)
 
                     Rectangle()
                         .fill(MayaTheme.borderHighlight)
-                        .frame(width: 76, height: 1)
-                        .offset(y: 30)
+                        .frame(width: 72, height: 1)
+                        .offset(y: 28)
 
                     // ECU Nodes
-                    SchematicNode(label: "ENG", id: "01", x: 0, y: -30)
-                    SchematicNode(label: "DSG", id: "02", x: 14, y: -10)
-                    SchematicNode(label: "ABS", id: "03", x: -16, y: -10)
+                    SchematicNode(label: "ENG", id: "01", x: 0, y: -28)
+                    SchematicNode(label: "DSG", id: "02", x: 12, y: -10)
+                    SchematicNode(label: "ABS", id: "03", x: -14, y: -10)
                     SchematicNode(label: "GW", id: "19", x: 0, y: 5)
-                    SchematicNode(label: "SRS", id: "15", x: 0, y: 25)
+                    SchematicNode(label: "SRS", id: "15", x: 0, y: 24)
                 }
 
-                // Subsystem Controller Rows (Monospace, 26px height, hover state)
-                VStack(spacing: 2) {
-                    SubsystemRow(code: "01", title: "Engine (CJSA)", status: "Normal", isOk: true)
-                    SubsystemRow(code: "02", title: "Transmission (DQ200)", status: "Normal", isOk: true)
-                    SubsystemRow(code: "03", title: "Brakes (MK100 ESC)", status: "Normal", isOk: true)
-                    SubsystemRow(code: "15", title: "Airbags (Restraints)", status: "Armed", isOk: true)
-                    SubsystemRow(code: "19", title: "Gateway (5Q0)", status: "14.1 V", isOk: true)
+                // Subsystem Controller Rows
+                VStack(spacing: 3) {
+                    SubsystemRow(code: "01", title: "Engine", status: "Normal", isOk: true)
+                    SubsystemRow(code: "02", title: "Transmission", status: "Normal", isOk: true)
+                    SubsystemRow(code: "03", title: "ABS / ESP", status: "Normal", isOk: true)
+                    SubsystemRow(code: "15", title: "Airbags", status: "Normal", isOk: true)
+                    SubsystemRow(code: "19", title: "Battery", status: "14.1 V", isOk: true)
                 }
             }
         }
-        .padding(14)
+        .padding(12)
         .background(MayaTheme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(MayaTheme.border, lineWidth: 1)
         )
     }
@@ -672,13 +778,13 @@ struct SchematicNode: View {
         HStack(spacing: 2) {
             Circle()
                 .fill(MayaTheme.ok)
-                .frame(width: 4, height: 4)
+                .frame(width: 3.5, height: 3.5)
             Text(label)
-                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                .font(.system(size: 7, weight: .bold, design: .monospaced))
                 .foregroundStyle(MayaTheme.text)
         }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 2)
+        .padding(.horizontal, 3)
+        .padding(.vertical, 1.5)
         .background(MayaTheme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
         .overlay(
@@ -697,14 +803,9 @@ struct SubsystemRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(code)
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .foregroundStyle(MayaTheme.textFaint)
-                .frame(width: 18, alignment: .leading)
-
-            Circle()
-                .fill(isOk ? MayaTheme.ok : MayaTheme.warn)
-                .frame(width: 5, height: 5)
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(isOk ? MayaTheme.ok : MayaTheme.warn)
 
             Text(title)
                 .font(.system(size: 11))
@@ -716,36 +817,34 @@ struct SubsystemRow: View {
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                 .foregroundStyle(isOk ? MayaTheme.ok : MayaTheme.warn)
         }
-        .frame(height: 24)
+        .frame(height: 22)
         .padding(.horizontal, 6)
-        .background(Color.clear)
-        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
     }
 }
 
-// MARK: - Performance Trends Card (Precision Hairline Telemetry)
+// MARK: - Performance Trends Card (Smooth Multi-Line Graph)
 
 struct PerformanceTrendsCard: View {
     @State private var selectedRange = "1M"
     let ranges = ["1D", "1W", "1M", "3M", "1Y"]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Diagnostic Telemetry Trends")
-                    .font(.system(size: 13, weight: .semibold))
+                Text("Performance Trends")
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(MayaTheme.text)
 
                 Spacer()
 
-                // Range Selector (Subtle text buttons)
-                HStack(spacing: 1) {
+                // Range Selector
+                HStack(spacing: 2) {
                     ForEach(ranges, id: \.self) { r in
                         Button {
                             selectedRange = r
                         } label: {
                             Text(r)
-                                .font(.system(size: 10, weight: selectedRange == r ? .bold : .medium, design: .monospaced))
+                                .font(.system(size: 9, weight: selectedRange == r ? .bold : .medium, design: .monospaced))
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
                                 .background(selectedRange == r ? MayaTheme.surfaceHover : Color.clear)
@@ -761,49 +860,59 @@ struct PerformanceTrendsCard: View {
             }
 
             // Legend
-            HStack(spacing: 14) {
-                LegendItem(color: MayaTheme.ok, label: "Consumption (km/l)")
-                LegendItem(color: MayaTheme.phosphorCyan, label: "Coolant Temp (°C)")
-                LegendItem(color: MayaTheme.coralOrange, label: "Battery (V)")
+            HStack(spacing: 12) {
+                LegendItem(color: MayaTheme.ok, label: "Fuel Economy")
+                LegendItem(color: MayaTheme.phosphorCyan, label: "Engine Temp")
+                LegendItem(color: MayaTheme.coralOrange, label: "Battery Voltage")
             }
 
-            // Hairline Graph Representation
-            ZStack(alignment: .leading) {
-                VStack(spacing: 16) {
-                    Divider().overlay(MayaTheme.border)
-                    Divider().overlay(MayaTheme.border)
-                    Divider().overlay(MayaTheme.border)
+            // Graph Area with Y-axis markers and grid
+            HStack(alignment: .top, spacing: 8) {
+                // Y-Axis
+                VStack(alignment: .trailing, spacing: 14) {
+                    Text("20").font(.system(size: 8, design: .monospaced)).foregroundStyle(MayaTheme.textFaint)
+                    Text("15").font(.system(size: 8, design: .monospaced)).foregroundStyle(MayaTheme.textFaint)
+                    Text("10").font(.system(size: 8, design: .monospaced)).foregroundStyle(MayaTheme.textFaint)
                 }
 
-                TrendLine(data: [14, 16, 15, 17, 16, 18, 17, 19, 18])
-                    .stroke(MayaTheme.ok, lineWidth: 1.5)
+                ZStack(alignment: .leading) {
+                    VStack(spacing: 16) {
+                        Divider().overlay(MayaTheme.border)
+                        Divider().overlay(MayaTheme.border)
+                        Divider().overlay(MayaTheme.border)
+                    }
 
-                TrendLine(data: [12, 13, 14, 13, 15, 14, 16, 15, 16])
-                    .stroke(MayaTheme.phosphorCyan, lineWidth: 1.5)
+                    TrendLine(data: [14, 16, 15, 17, 16, 18, 17, 19, 18])
+                        .stroke(MayaTheme.ok, lineWidth: 1.5)
 
-                TrendLine(data: [10, 11, 10, 12, 11, 13, 12, 14, 13])
-                    .stroke(MayaTheme.coralOrange, lineWidth: 1.5)
+                    TrendLine(data: [12, 13, 14, 13, 15, 14, 16, 15, 16])
+                        .stroke(MayaTheme.phosphorCyan, lineWidth: 1.5)
+
+                    TrendLine(data: [10, 11, 10, 12, 11, 13, 12, 14, 13])
+                        .stroke(MayaTheme.coralOrange, lineWidth: 1.5)
+                }
+                .frame(height: 60)
             }
-            .frame(height: 65)
 
             // X-Axis Date markers
             HStack {
-                Text("Oct 3").font(.system(size: 9, design: .monospaced)).foregroundStyle(MayaTheme.textFaint)
+                Spacer().frame(width: 18)
+                Text("Oct 3").font(.system(size: 8, design: .monospaced)).foregroundStyle(MayaTheme.textFaint)
                 Spacer()
-                Text("Oct 10").font(.system(size: 9, design: .monospaced)).foregroundStyle(MayaTheme.textFaint)
+                Text("Oct 10").font(.system(size: 8, design: .monospaced)).foregroundStyle(MayaTheme.textFaint)
                 Spacer()
-                Text("Oct 17").font(.system(size: 9, design: .monospaced)).foregroundStyle(MayaTheme.textFaint)
+                Text("Oct 17").font(.system(size: 8, design: .monospaced)).foregroundStyle(MayaTheme.textFaint)
                 Spacer()
-                Text("Oct 24").font(.system(size: 9, design: .monospaced)).foregroundStyle(MayaTheme.textFaint)
+                Text("Oct 24").font(.system(size: 8, design: .monospaced)).foregroundStyle(MayaTheme.textFaint)
                 Spacer()
-                Text("Oct 31").font(.system(size: 9, design: .monospaced)).foregroundStyle(MayaTheme.textFaint)
+                Text("Oct 31").font(.system(size: 8, design: .monospaced)).foregroundStyle(MayaTheme.textFaint)
             }
         }
-        .padding(14)
+        .padding(12)
         .background(MayaTheme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(MayaTheme.border, lineWidth: 1)
         )
     }
@@ -814,10 +923,10 @@ struct LegendItem: View {
     let label: String
 
     var body: some View {
-        HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 5, height: 5)
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 4.5, height: 4.5)
             Text(label)
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: 9, weight: .medium))
                 .foregroundStyle(MayaTheme.textMuted)
         }
     }
@@ -843,122 +952,168 @@ struct TrendLine: Shape {
     }
 }
 
-// MARK: - Recent Activity Card (Diagnostic Event Stream)
+// MARK: - Recent Activity Card (Connected Vertical Timeline)
 
 struct RecentActivityCard: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Diagnostic Event Stream")
-                    .font(.system(size: 13, weight: .semibold))
+                Text("Recent Activity")
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(MayaTheme.text)
                 Spacer()
-                Text("LIVE")
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(MayaTheme.ok)
+                HStack(spacing: 3) {
+                    Text("See all")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(MayaTheme.textMuted)
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 8))
+                        .foregroundStyle(MayaTheme.textMuted)
+                }
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                ActivityItemRow(iconColor: MayaTheme.ok, time: "21:10:04", text: "0x01 Engine ECU nominal · 760 RPM idle")
-                ActivityItemRow(iconColor: MayaTheme.ok, time: "18:32:15", text: "Short drive recorded · 18 km · Avg 16.3 km/l")
-                ActivityItemRow(iconColor: MayaTheme.info, time: "12:04:11", text: "Oil level & pressure within factory tolerance")
-                ActivityItemRow(iconColor: MayaTheme.info, time: "Oct 29", text: "TPMS tire pressure baseline re-verified")
+                TimelineItemRow(icon: "tuningfork", iconColor: MayaTheme.ok, isGreenDot: true, time: "Today, 9:10 PM", text: "Engine performance optimal")
+                TimelineItemRow(icon: "car.fill", iconColor: MayaTheme.ok, isGreenDot: true, time: "Today, 6:32 PM", text: "Short trip completed • 18 km")
+                TimelineItemRow(icon: "drop.fill", iconColor: MayaTheme.warn, isGreenDot: false, time: "Yesterday, 8:21 PM", text: "Oil level OK")
+                TimelineItemRow(icon: "exclamationmark.triangle", iconColor: MayaTheme.warn, isGreenDot: false, time: "Oct 29, 2026", text: "TPMS check passed")
             }
         }
-        .padding(14)
+        .padding(12)
         .background(MayaTheme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(MayaTheme.border, lineWidth: 1)
         )
     }
 }
 
-struct ActivityItemRow: View {
+struct TimelineItemRow: View {
+    let icon: String
     let iconColor: Color
+    let isGreenDot: Bool
     let time: String
     let text: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .center, spacing: 8) {
+            // Dot
             Circle()
-                .fill(iconColor)
+                .fill(isGreenDot ? MayaTheme.ok : MayaTheme.warn)
                 .frame(width: 5, height: 5)
-                .padding(.top, 2)
 
-            Text(time)
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(MayaTheme.textFaint)
-                .frame(width: 52, alignment: .leading)
+            // Icon inside small circle
+            Image(systemName: icon)
+                .font(.system(size: 9))
+                .foregroundStyle(MayaTheme.textMuted)
+                .frame(width: 18, height: 18)
+                .background(MayaTheme.surfaceRaised)
+                .clipShape(Circle())
 
-            Text(text)
-                .font(.system(size: 11))
-                .foregroundStyle(MayaTheme.text)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(time)
+                    .font(.system(size: 9))
+                    .foregroundStyle(MayaTheme.textFaint)
+                Text(text)
+                    .font(.system(size: 11))
+                    .foregroundStyle(MayaTheme.text)
+                    .lineLimit(1)
+            }
 
             Spacer()
         }
-        .frame(height: 22)
+        .frame(height: 24)
     }
 }
 
-// MARK: - Upcoming Maintenance Card
+// MARK: - Upcoming Reminders Card
 
 struct UpcomingRemindersCard: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Maintenance Schedule")
-                    .font(.system(size: 13, weight: .semibold))
+                Text("Upcoming")
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(MayaTheme.text)
                 Spacer()
-                Text("MQB 15K INTERVAL")
-                    .font(.system(size: 9, design: .monospaced))
-                    .foregroundStyle(MayaTheme.textFaint)
+                HStack(spacing: 3) {
+                    Text("See all")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(MayaTheme.textMuted)
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 8))
+                        .foregroundStyle(MayaTheme.textMuted)
+                }
             }
 
             VStack(spacing: 5) {
-                UpcomingRow(title: "Engine Oil & Filter Service", countdown: "in 12,500 km", isDueSoon: false)
-                UpcomingRow(title: "DQ200 DSG Mechatronic Inspection", countdown: "in 3 months", isDueSoon: false)
-                UpcomingRow(title: "Tire Rotation & Cold Pressure Audit", countdown: "in 1 week", isDueSoon: true)
+                // Service Reminder (highlighted)
+                HStack(spacing: 8) {
+                    Image(systemName: "wrench.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(MayaTheme.ok)
+                    Text("Service Reminder")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(MayaTheme.ok)
+                    Spacer()
+                    Text("in 12,500 km")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(MayaTheme.ok)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(MayaTheme.ok.opacity(0.1))
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+
+                // Insurance Renewal
+                HStack(spacing: 8) {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 10))
+                        .foregroundStyle(MayaTheme.textMuted)
+                    Text("Insurance Renewal")
+                        .font(.system(size: 11))
+                        .foregroundStyle(MayaTheme.text)
+                    Spacer()
+                    Text("in 3 months")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(MayaTheme.phosphorCyan)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(MayaTheme.surfaceRaised)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+
+                // Check Tyre Pressure
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.system(size: 10))
+                        .foregroundStyle(MayaTheme.textMuted)
+                    Text("Check Tyre Pressure")
+                        .font(.system(size: 11))
+                        .foregroundStyle(MayaTheme.text)
+                    Spacer()
+                    Text("in 1 week")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(MayaTheme.textMuted)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(MayaTheme.surfaceRaised)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
         }
-        .padding(14)
+        .padding(12)
         .background(MayaTheme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(MayaTheme.border, lineWidth: 1)
         )
     }
 }
 
-struct UpcomingRow: View {
-    let title: String
-    let countdown: String
-    let isDueSoon: Bool
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(title)
-                .font(.system(size: 11))
-                .foregroundStyle(MayaTheme.text)
-
-            Spacer()
-
-            Text(countdown)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(isDueSoon ? MayaTheme.warn : MayaTheme.textMuted)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(MayaTheme.surfaceRaised)
-        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-    }
-}
-
-// MARK: - Right Copilot Intelligence Panel (320px)
+// MARK: - Right Copilot Intelligence Panel (340px)
 
 struct CopilotIntelligencePanel: View {
     @Environment(AppModel.self) private var model
@@ -967,9 +1122,9 @@ struct CopilotIntelligencePanel: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
-            // Header Tabs: Copilot | Telemetry Analysis | Reports
+            // Header Tabs: ✦ AI Assistant | Analysis | Reports
             HStack(spacing: 0) {
-                TabButton(title: "Copilot", isSelected: activeTab == "assistant") {
+                TabButton(title: "✦ AI Assistant", isSelected: activeTab == "assistant") {
                     activeTab = "assistant"
                 }
                 TabButton(title: "Analysis", isSelected: activeTab == "analysis") {
@@ -988,10 +1143,44 @@ struct CopilotIntelligencePanel: View {
 
             Divider().overlay(MayaTheme.border)
 
-            // Scrollable Conversation / Intelligence Stream
+            // Scrollable Intelligence Stream
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    // Chat Messages
+                    // Welcome Introduction Card
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Hello! I'm your Maya AI assistant.")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(MayaTheme.text)
+                        Text("I can help you understand your car, predict issues, and keep you on the road with confidence.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(MayaTheme.textMuted)
+                            .lineSpacing(2)
+                    }
+                    .padding(10)
+                    .background(MayaTheme.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(MayaTheme.border, lineWidth: 1)
+                    )
+
+                    // Prompt Suggestion Chips (Exact matches from the design reference)
+                    VStack(alignment: .leading, spacing: 5) {
+                        CopilotChipWithIcon(icon: "chart.line.downtrend.xyaxis", text: "Why did my fuel economy drop?") {
+                            model.sendCopilotQuery("Why did my fuel economy drop?")
+                        }
+                        CopilotChipWithIcon(icon: "wrench.and.screwdriver", text: "Check for issues in the engine") {
+                            model.sendCopilotQuery("Check for issues in the engine")
+                        }
+                        CopilotChipWithIcon(icon: "calendar.badge.clock", text: "Plan my next service") {
+                            model.sendCopilotQuery("Plan my next service")
+                        }
+                        CopilotChipWithIcon(icon: "mappin.and.ellipse", text: "Summarize my recent trips") {
+                            model.sendCopilotQuery("Summarize my recent trips")
+                        }
+                    }
+
+                    // User & Assistant Chat Messages
                     ForEach(model.copilotMessages) { msg in
                         if msg.sender == "user" {
                             HStack {
@@ -1035,44 +1224,25 @@ struct CopilotIntelligencePanel: View {
                         }
                     }
 
-                    // Clickable Diagnostic Prompt Recommendations
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("DIAGNOSTIC QUERIES")
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundStyle(MayaTheme.textFaint)
-                            .padding(.top, 4)
-
-                        SuggestedPromptChip(text: "Why did fuel economy improve during idle?") {
-                            model.sendCopilotQuery("Why did fuel economy improve during idle?")
-                        }
-                        SuggestedPromptChip(text: "Inspect CAN bus error passive counters") {
-                            model.sendCopilotQuery("Inspect CAN bus error passive counters")
-                        }
-                        SuggestedPromptChip(text: "Check DQ200 DSG clutch slip telemetry") {
-                            model.sendCopilotQuery("Check DQ200 DSG clutch slip telemetry")
-                        }
-                        SuggestedPromptChip(text: "Audit diagnostic freeze frames") {
-                            model.sendCopilotQuery("Audit diagnostic freeze frames")
-                        }
-                    }
-
                     // Predictive Telemetry Insight Card
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
-                            Circle().fill(MayaTheme.ok).frame(width: 5, height: 5)
-                            Text("TELEMETRY INSIGHT")
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                .foregroundStyle(MayaTheme.textMuted)
+                            Image(systemName: "lightbulb.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(MayaTheme.goldLotus)
+                            Text("Insights for you")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(MayaTheme.text)
                         }
 
-                        Text("Fuel economy +3% vs baseline. Coolant temperature stable at 90°C. 0 pending DTCs across 24 controllers.")
+                        Text("Your fuel economy is 3% better than last month. Engine temperature is well within range.")
                             .font(.system(size: 11))
                             .foregroundStyle(MayaTheme.textMuted)
                             .lineSpacing(2)
 
                         MiniSparklineShape()
                             .stroke(MayaTheme.ok, lineWidth: 1.5)
-                            .frame(height: 10)
+                            .frame(height: 12)
                     }
                     .padding(10)
                     .background(MayaTheme.surfaceRaised)
@@ -1087,31 +1257,18 @@ struct CopilotIntelligencePanel: View {
 
             // Bottom Query Input Bar
             VStack(spacing: 6) {
+                // Text input row
                 HStack(spacing: 6) {
-                    TextField("Ask anything about vehicle telemetry...", text: $model.copilotInputText)
+                    TextField("Ask anything about your car...", text: $model.copilotInputText)
                         .textFieldStyle(.plain)
                         .font(.system(size: 11))
                         .foregroundStyle(MayaTheme.text)
                         .onSubmit {
                             model.sendCopilotQuery(model.copilotInputText)
                         }
-
-                    Button {
-                        model.sendCopilotQuery(model.copilotInputText)
-                    } label: {
-                        Text("Send")
-                            .font(.system(size: 11, weight: .semibold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(MayaTheme.primaryAccent)
-                            .foregroundStyle(MayaTheme.bg)
-                            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(model.copilotInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.vertical, 8)
                 .background(MayaTheme.surfaceRaised)
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .overlay(
@@ -1119,20 +1276,54 @@ struct CopilotIntelligencePanel: View {
                         .stroke(MayaTheme.border, lineWidth: 1)
                 )
 
-                // Input bar status line
+                // Input control buttons: Attach, Live Data pill, Mic, Send
                 HStack(spacing: 8) {
+                    Button {
+                        // Attach file
+                    } label: {
+                        Image(systemName: "paperclip")
+                            .font(.system(size: 11))
+                            .foregroundStyle(MayaTheme.textMuted)
+                    }
+                    .buttonStyle(.plain)
+
+                    // Live Data pill
                     HStack(spacing: 4) {
                         Circle().fill(MayaTheme.ok).frame(width: 4, height: 4)
-                        Text("mqb-idle fixture")
-                            .font(.system(size: 9, design: .monospaced))
-                            .foregroundStyle(MayaTheme.textFaint)
+                        Text("Live Data")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(MayaTheme.ok)
                     }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(MayaTheme.surfaceRaised)
+                    .clipShape(Capsule())
 
                     Spacer()
 
-                    Text("Zero Transmit Tripwire Active")
-                        .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(MayaTheme.textFaint)
+                    // Voice waveform / mic button
+                    Button {
+                        // Mic input
+                    } label: {
+                        Image(systemName: "waveform")
+                            .font(.system(size: 11))
+                            .foregroundStyle(MayaTheme.textMuted)
+                    }
+                    .buttonStyle(.plain)
+
+                    // Circular send button with arrow
+                    Button {
+                        model.sendCopilotQuery(model.copilotInputText)
+                    } label: {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Color.black)
+                            .frame(width: 22, height: 22)
+                            .background(MayaTheme.ok)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.copilotInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding(.horizontal, 2)
             }
@@ -1163,7 +1354,7 @@ struct TabButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+                .font(.system(size: 10, weight: isSelected ? .semibold : .regular))
                 .padding(.vertical, 4)
                 .frame(maxWidth: .infinity)
                 .background(isSelected ? MayaTheme.surface : Color.clear)
@@ -1174,24 +1365,31 @@ struct TabButton: View {
     }
 }
 
-struct SuggestedPromptChip: View {
+struct CopilotChipWithIcon: View {
+    let icon: String
     let text: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack {
-                Text(text)
-                    .font(.system(size: 11))
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 10))
                     .foregroundStyle(MayaTheme.textMuted)
+                    .frame(width: 14)
+
+                Text(text)
+                    .font(.system(size: 10))
+                    .foregroundStyle(MayaTheme.text)
+
                 Spacer()
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
             .background(MayaTheme.surfaceRaised)
-            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .stroke(MayaTheme.border, lineWidth: 1)
             )
         }
@@ -1199,27 +1397,43 @@ struct SuggestedPromptChip: View {
     }
 }
 
-// MARK: - Global Pro-Tip Footer Bar (Technical Status Ticker)
+// MARK: - Global Pro-Tip Footer Bar
 
 struct GlobalProTipFooter: View {
     var body: some View {
         HStack(spacing: 12) {
-            Circle()
-                .fill(MayaTheme.ok)
-                .frame(width: 5, height: 5)
-
-            Text("SAFETY TRIPWIRE: Compile-time passive observer · Bus write methods inhibited · Non-executable AI proposals")
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(MayaTheme.textMuted)
+            HStack(spacing: 5) {
+                Image(systemName: "lightbulb")
+                    .font(.system(size: 10))
+                    .foregroundStyle(MayaTheme.goldLotus)
+                Text("Pro Tip:")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(MayaTheme.goldLotus)
+                Text("Keep tyre pressure at 33 PSI for the best mileage and ride comfort.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(MayaTheme.textMuted)
+            }
 
             Spacer()
 
-            Text("MQB DBC v2.1 · ŠKODA OCTAVIA 5E 1.8 TSI CJSA")
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(MayaTheme.textFaint)
+            HStack(spacing: 6) {
+                Image(systemName: "leaf.fill")
+                    .font(.system(size: 9))
+                    .foregroundStyle(MayaTheme.ok)
+                Text("Driving Smart. Living Better.")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(MayaTheme.ok)
+
+                Text("·")
+                    .foregroundStyle(MayaTheme.textFaint)
+
+                Text("Zero Transmit Tripwire Active")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(MayaTheme.textFaint)
+            }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 6)
+        .padding(.vertical, 7)
         .background(MayaTheme.surfaceRaised)
         .overlay(
             Rectangle()

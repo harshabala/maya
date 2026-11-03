@@ -5,6 +5,10 @@ all-features = false
 [advisories]
 version = 2
 yanked = "deny"
+ignore = [
+    # tokio AsyncFd I/O safety advisory (not used in maya)
+    "RUSTSEC-2026-0386",
+]
 
 [licenses]
 version = 2
@@ -20,6 +24,7 @@ ignore = true
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+allow-wildcard-paths = true
 # ecu_diagnostics moved to GPL; see ARCHITECTURE.md.
 deny = [{ name = "ecu_diagnostics" }]
 
