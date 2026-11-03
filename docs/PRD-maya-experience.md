@@ -24,7 +24,7 @@ This PRD sets a new direction:
 5. **Personal baselines:** Maya learns what normal looks like for *this* car in each operating regime, so it can catch drift long before the OEM's deliberately wide tolerance bands would raise a fault.
 6. **An offline Library** of owner's manuals, technical specifications, wiring and service knowledge for the connected vehicle, searchable and citable by the assistant.
 7. **Universal by design, Octavia first.** Vehicle support lives in community-contributed *vehicle packs*; the 2018 Octavia 5E 1.8 TSI DSG is the reference pack.
-8. **The assistant gets a name worthy of Maya** (proposal: **Viveka**, see §9).
+8. **The car is the assistant.** You ask *Maya*, and the car answers about itself, in its own voice, from its own data (§9).
 
 ---
 
@@ -179,10 +179,10 @@ On connect: VIN (mode 09 PID 02), engine code and gateway identity are matched a
 ┌──────────┬──────────────────────────────────────────────────────────┬──────────────┐
 │ Sidebar  │  Toolbar: breadcrumb · ⌘K search · connection · avatar     │              │
 │ 220 px   ├──────────────────────────────────────────────────────────┤  Inspector / │
-│          │                                                          │  Viveka      │
+│          │                                                          │  Ask Maya    │
 │          │                   Main canvas                            │  340 px      │
 │ vehicle  │                                                          │  (toggle ⌘⌥I)│
-│ card     │           ┌────────── Ask Viveka… ──────────┐            │              │
+│ card     │           ┌────────── Ask Maya… ────────────┐            │              │
 └──────────┴───────────┴──────────────────────────────────┴───────────┴──────────────┘
 ```
 
@@ -208,19 +208,19 @@ Badges are allowed only for real counts (active faults, new insights).
 ### 5.2 Toolbar
 
 - Breadcrumb on the left ("Health › Cooling › Coolant temperature").
-- **⌘K palette** in the centre, Raycast/Cursor style, with sections for Go to, Signals, Faults, Modules, Library, Actions ("Start recording", "Load fixture…", "Export health report") and "Ask Viveka: …" as the final row.
+- **⌘K palette** in the centre, Raycast/Cursor style, with sections for Go to, Signals, Faults, Modules, Library, Actions ("Start recording", "Load fixture…", "Export health report") and "Ask Maya: …" as the final row.
 - On the right: connection dot, light/dark toggle, avatar.
 
 ### 5.3 Ask bar
 
-Floating, centred, 560 px wide, at the bottom of the main canvas (as in the mockup), with rotating example prompts drawn from *current* data ("Why was coolant slow to warm up this morning?"). Submitting opens the Viveka panel in the right column with the answer streaming in.
+Floating, centred, 560 px wide, at the bottom of the main canvas (as in the mockup), with rotating example prompts drawn from *current* data ("Why was coolant slow to warm up this morning?"). Submitting opens the Maya panel in the right column with the answer streaming in.
 
-### 5.4 Right column: Inspector ⇄ Viveka
+### 5.4 Right column: Inspector ⇄ Maya
 
 There is one column with two modes, switching automatically:
 
-- **Inspector:** opens when any value, row or hotspot is selected. It shows the Reading, a 60 s/1 h/24 h/30 d chart with the OEM band and personal band, the source chain, related signals, related faults, Library citations, and an "Ask Viveka about this" button.
-- **Viveka:** the conversation (§9). Its context chips show what is selected.
+- **Inspector:** opens when any value, row or hotspot is selected. It shows the Reading, a 60 s/1 h/24 h/30 d chart with the OEM band and personal band, the source chain, related signals, related faults, Library citations, and an "Ask Maya about this" button.
+- **Maya:** the conversation (§9). Its context chips show what is selected.
 
 The column collapses to give the canvas full width.
 
@@ -263,7 +263,7 @@ Each screen lists: **purpose**, **sections**, **data and source**, **interaction
    - **Battery:** voltage now, plus SoH when available (J367 BMS; Requires D).
    - **Next service:** from Maintenance plus the cluster service interval DID (Requires D), else from the user's own log.
    - **Last trip:** distance, duration, average fuel consumption *if* fuel rate is decodable for the pack, otherwise average speed.
-4. **Insights for you (right column on Home):** top three Viveka findings (§7.4), each with a one-line title, one-line evidence and a sparkline. "View all ›" goes to Insights.
+4. **Insights for you (right column on Home):** top three findings Maya has noticed (§7.4), each with a one-line title, one-line evidence and a sparkline. "View all ›" goes to Insights.
 5. **Recent activity:** timeline of real events (connections, scans, faults appearing or clearing, services logged, baselines learned).
 6. **Quick actions:** Run scan (Requires D), Start recording, Log service, Open manual, Load replay. Each is a ⌘K action too.
 
@@ -319,7 +319,7 @@ Each screen lists: **purpose**, **sections**, **data and source**, **interaction
   - freeze-frame values with their personal-band context ("coolant 104 °C at capture, your 95th percentile is 98 °C")
   - chronology: a timeline of every scan where this code was seen
   - related live signals with a button to open them in Live
-  - "Ask Viveka"
+  - "Ask Maya"
 - Clearing DTCs is a **write (0x14)** and is out of scope. Show "Clearing codes is not available in read-only Maya" in plain text.
 - Empty: "No fault codes in 14 modules · scanned 2 min ago". This is the only place a green "all clear" may appear, and only after a real scan.
 
@@ -332,13 +332,13 @@ Each screen lists: **purpose**, **sections**, **data and source**, **interaction
 - **Module page tabs:** Overview, Identity, Faults, Measurements, Coding (read-only, decoded bit-by-bit when the pack has labels), History (identity changes across scans), Raw (UDS transcript).
 - Until a live read exists, the core's `authoritative: false` module map is shown with an "Expected from profile, not yet confirmed" banner and dashed node outlines. This replaces today's hard-coded rows.
 
-### 6.7 Insights (Viveka findings)
+### 6.7 Insights (what Maya has noticed)
 
 **Purpose:** what Maya has *noticed*.
 
 - **Feed of findings (§7.4):** title, severity (info, watch, act), affected system, confidence, an evidence chart, "first noticed", and a status (new, watching, resolved, dismissed with reason).
 - **Filters:** by system, by severity, by time.
-- **Finding detail:** narrative from Viveka, deterministic evidence (statistics), contributing signals, similar past findings, and suggested next steps (always advisory: "check coolant level when cold", "mention to the workshop").
+- **Finding detail:** narrative in Maya's voice, deterministic evidence (statistics), contributing signals, similar past findings, and suggested next steps (always advisory: "check coolant level when cold", "mention to the workshop").
 - **Weekly digest:** a generated summary card pinned at the top on Mondays.
 
 ### 6.8 Maintenance
@@ -357,14 +357,14 @@ Each screen lists: **purpose**, **sections**, **data and source**, **interaction
 - **Shelves:** Owner's manual, Technical specifications, Service intervals, Fluids & capacities, Torque specs, Fuses & relays, Wiring/system descriptions, Technical bulletins, Community knowledge (forums, videos with transcripts).
 - **Acquisition:** the pack lists source URLs (`library/sources.json`). The user chooses "Download for offline" per source, and the core fetches it into local storage with a content hash. Users can also drop their own PDFs.
   - **Copyright:** the repo and packs store *links and metadata only*, never the copyrighted manuals themselves. Downloaded copies stay on the user's machine for personal offline use.
-- **Reader:** PDF/HTML viewer with outline, full-text search (SQLite FTS5 in the core), highlights, and "Cite in Viveka".
+- **Reader:** PDF/HTML viewer with outline, full-text search (SQLite FTS5 in the core), highlights, and "Ask Maya about this page".
 - **Spec sheet view:** a structured table extracted from the sources (engine code CJSA, 132 kW, oil capacity, tyre pressures…), every row citing its page. Mismatches between sources are flagged (Master Spec §18.5).
 - **Evidence tiers:** Master Spec §18.4 tiers A–E are shown as a small badge on every community source.
-- Viveka answers about specs must cite Library pages and say "not found in your library" otherwise.
+- Maya's answers about specs must cite Library pages and say "not found in your library" otherwise.
 
 ### 6.10 Settings
 
-Sections: Vehicle (profile, VIN, odometer offset, nickname), Vehicle packs (§4.3), Connection (adapter, bitrate, auto-connect, mode: Observer or Diagnostics), Viveka (model provider, local vs cloud, what data may leave the device; default is nothing), Units (metric/imperial, km/l vs l/100 km), Appearance (dark, light, auto; reduce motion; twin quality), Storage (sessions size, retention, export all), Privacy, Developer mode, About (versions, safety posture statement).
+Sections: Vehicle (profile, VIN, odometer offset, nickname), Vehicle packs (§4.3), Connection (adapter, bitrate, auto-connect, mode: Observer or Diagnostics), Assistant (voice: first person on or off, model provider, local vs cloud, what data may leave the device; default is nothing), Units (metric/imperial, km/l vs l/100 km), Appearance (dark, light, auto; reduce motion; twin quality), Storage (sessions size, retention, export all), Privacy, Developer mode, About (versions, safety posture statement).
 
 ### 6.11 Developer (hidden by default)
 
@@ -394,7 +394,7 @@ Statistics run in the Rust core (`maya-knowledge` or a new `maya-insight` crate)
 4. **Drift detection:** CUSUM/EWMA on daily per-regime medians and on residuals. This catches slow trends such as rising LTFT, creeping DSG clutch engagement point, or longer warm-up times.
 5. **Event grouping:** anomalies across related signals within a window are clustered into one *finding*. For example, IAT high plus knock retard on all cylinders plus a boost shortfall become "Heat soak on a hot day", not three alarms.
 
-**The LLM's role (Viveka):** naming, explaining and prioritising findings; relating them to Library knowledge and history; answering questions. Viveka **never** computes thresholds and never decides state on its own. Every claim it makes must reference finding IDs or Readings.
+**The LLM's role (Ask Maya):** naming, explaining and prioritising findings; relating them to Library knowledge and history; answering questions. The assistant **never** computes thresholds and never decides state on its own. Every claim it makes must reference finding IDs or Readings.
 
 ### 7.3 Guardrails
 
@@ -405,7 +405,7 @@ Statistics run in the Rust core (`maya-knowledge` or a new `maya-insight` crate)
 
 ### 7.4 Finding object
 
-`{ id, system, title, severity, confidence, first_seen, last_seen, status, evidence: [Reading windows], rule, narrative (Viveka), citations }`
+`{ id, system, title, severity, confidence, first_seen, last_seen, status, evidence: [Reading windows], rule, narrative (assistant), citations }`
 
 ---
 
@@ -434,22 +434,24 @@ Performance targets: live charts at 30 fps with 8 lanes × 60 s at 50 Hz (24k po
 
 ---
 
-## 9. The assistant: naming and behaviour
+## 9. The assistant: Ask Maya
 
-### 9.1 Name
+### 9.1 Identity: the car speaks for itself
 
-The car is **Maya**: *illusion*, the beautiful surface that seduces. The fitting companion is the faculty that sees through illusion.
+There is no separate "copilot" character. **The assistant is Maya, the car.** You don't consult a tool about your car; you ask the car how it is. The name already carries the story: Maya, the beautiful thing that seduced its owner, now explains itself honestly. That honesty is the point. The car that won you over on build quality never flatters you about its own health.
 
-- **Viveka** (recommended). Sanskrit for *discernment*, the capacity to tell the real from the apparent. Its job is exactly that: separating real problems from noise inside the wide OEM bands, and refusing to invent data. It reads naturally in UI copy: "Ask Viveka", "Viveka noticed…".
-- **Sakshi** (alternative). *The witness*: one who observes without acting. A beautiful match for the read-only observer, but more passive in tone.
-
-Its visual identity is a single small golden spark-in-lotus glyph (a derivative of the Maya lotus), never a gradient blob.
+- **Entry points:** "Ask Maya" (Ask bar, ⌘K last row, Inspector button), "Maya noticed…" (Insights), and the Home greeting subline, which is Maya's own one-line status.
+- **Voice:** first person in conversation only ("I ran about 4 °C warmer than usual on this morning's drive. Here's the coolant trace."). Everywhere else (tables, charts, chips, states) stays neutral and third person, so data never reads as a personality.
+- **Personality bounds:** calm, precise, quietly proud of its engineering, dryly self-aware at most. It never jokes about a fault, never minimises a safety issue, and never claims a feeling or a sensation it can't measure ("I can't measure tyre pressure directly; TPMS is indirect on this car").
+- **Universal:** the assistant takes the *vehicle's nickname* from Settings. Your car answers as Maya; someone else's might answer as "Bluebird". The app and brand stay Maya, and the lotus stays the mark. If no nickname is set, it is "your Octavia" (make/model from the pack).
+- **Visual identity:** a small golden lotus glyph that *breathes* (opacity 0.7↔1, 2.4 s) while Maya is thinking and settles when the answer is complete. Never a gradient blob or a chat bubble avatar.
 
 ### 9.2 Behaviour
 
 - Runs on structured context only: Readings, findings, DTCs, Library chunks, and Maintenance entries. It has **no raw bus access** (ADR-006) and no tools that can transmit.
 - Every answer streams, and ends with **evidence chips** (`Coolant temp · 30 d`, `P0299 · 3 scans`, `Owner's manual p. 214`). Clicking a chip opens the Inspector or Library.
 - Context chips at the top of the composer show the current selection (system, signal, fault, trip). Removing a chip removes it from the context.
+- Speaking as the car raises the bar for grounding: a first-person sentence is a claim *by the vehicle*. Every "I" statement must map to a Reading or finding, or it is not said.
 - If data is missing it says so and names what would enable it ("Connect in Diagnostics mode to read battery SoH").
 - Suggested prompts are generated from current state.
 - Providers: local first (Settings choice). Cloud is opt-in, with a preview of exactly what would be sent.
@@ -467,7 +469,7 @@ The goal: **the warmth of the reference mockup, with the precision of Linear and
 | Mood | "Raw tool", hairlines only | Layered, atmospheric, warm; photographic hero, soft depth |
 | Labels | ALL-CAPS mono everywhere | Sentence case in Inter/SF. Mono is reserved for values, IDs and codes |
 | Icons | Forbidden in tiles | Allowed: SF Symbols, 1.5 pt, one per card title, muted |
-| Accent | Off-white only; cyan for IDs | **Lotus gold** `#D4AF37` as the single brand accent (selection pill edge, focus ring, Viveka glyph, key CTAs). Cyan removed. Status colours stay semantic only |
+| Accent | Off-white only; cyan for IDs | **Lotus gold** `#D4AF37` as the single brand accent (selection pill edge, focus ring, Ask Maya glyph, key CTAs). Cyan removed. Status colours stay semantic only |
 | Radius | 6/8 | Controls 8, cards 14, hero/sheets 20 (continuous) |
 | Depth | No shadows | Cards: surface plus a 1 px top inner highlight (`white 6 %`) plus a soft ambient shadow (`black 35 %, r 24, y 8`). Hero: vignette and IBL reflections |
 | Background | Flat `#0E0E0F` | `#0C0C0D` with a very subtle radial warm glow behind the hero (gold at 4 %) and 2 % film grain |
@@ -513,7 +515,7 @@ All timings are springs unless noted. Everything respects **Reduce Motion** (cro
 | 3D camera to subsystem | 700 ms ease-in-out orbit and dolly to the hotspot's preset camera |
 | Skeleton loading | Shimmer 1.2 s linear, low contrast (4 %) |
 | State change ok→watch | Chip colour cross-fades with one gentle 1.0→1.06→1.0 scale. Faults pulse twice, then hold |
-| Viveka streaming | Token fade-in; evidence chips pop in after completion, staggered 40 ms |
+| Assistant streaming | Token fade-in; evidence chips pop in after completion, staggered 40 ms |
 
 There is no motion on the safety or write-adjacent surfaces beyond fades (Master Spec §27).
 
@@ -545,7 +547,7 @@ There is no motion on the safety or write-adjacent surfaces beyond fades (Master
 | `trip.list`, `trip.get`, `trip.compare` | Sessions segmented into trips | P2 |
 | `maintenance.*` | CRUD and attachments | P2 |
 | `library.sources`, `library.fetch`, `library.search`, `library.get` | Offline documentation with FTS5 | P2 |
-| `assistant.ask` (streamed) | Viveka with structured context | P3 |
+| `assistant.ask` (streamed) | Ask Maya: assistant with structured context | P3 |
 | `events.subscribe` | Push stream (state changes, findings, scan progress) instead of polling | P1 |
 
 ### 13.2 App architecture
@@ -570,7 +572,7 @@ There is no motion on the safety or write-adjacent surfaces beyond fades (Master
 | **P0 Honesty and shell** | Remove all fabricated values; `Reading` + provenance; new shell (sidebar, toolbar, ⌘K, Inspector, Ask bar, status bar); design system v2 and motion; Home with a static twin (pack model, hotspots, neutral state); Developer CAN Monitor per-ID view; Diagnostics mode in the core | Zero literals; policy test on the request builder |
 | **P1 Read the car** | `vehicle.identify`, DTC scan, module scan, broadcast decode for the Octavia pack, Live lanes, Faults, Modules topology, live twin states | Real car capture plus fixtures in CI |
 | **P2 Understand the car** | Health systems and schematics, regimes and personal bands, Insights, Trips, Maintenance, Library | Band stability tests on recorded drives |
-| **P3 Viveka and joy** | Assistant with evidence chips, weekly digest, twin live cues, first-run polish, light mode | Answer-grounding eval set (every claim cites) |
+| **P3 Ask Maya and joy** | Assistant with evidence chips, weekly digest, twin live cues, first-run polish, light mode | Answer-grounding eval set (every claim cites) |
 | **P4 Universal** | Pack schema 1.0, contribution kit, Generic OBD-II pack, second community pack | An external contributor merges a pack |
 
 ---
@@ -583,9 +585,9 @@ Writes of any kind (coding, adaptations, clearing DTCs); feature recipes; cloud 
 
 ## 16. Open questions
 
-1. **Assistant name:** Viveka (recommended) or Sakshi?
+1. **Assistant voice:** should Maya answer in first person ("I ran warm today") or third person ("Maya ran warm today")? Recommendation: first person in conversation only (§9.1).
 2. **3D model source for the Octavia:** commission a stylised model, license one (e.g. a Sketchfab commercial licence), or start with a stylised low-poly "x-ray" model that avoids photoreal licensing entirely? The recommendation is stylised: it ages better and sidesteps brand-likeness issues.
 3. **Diagnostics mode UX:** is it a per-session toggle or a default after first-run consent? (Recommendation: consent once, with an always-visible mode chip.)
-4. **Viveka provider:** a local model (MLX) by default, or Claude via API with explicit opt-in per question?
+4. **Assistant provider:** a local model (MLX) by default, or Claude via API with explicit opt-in per question?
 5. **Brand naming in the UI:** can "Škoda"/"Octavia" appear as text? (Yes, as factual identification. No logos.)
 6. Should `PRODUCT.md` and `DESIGN.md` be rewritten now from §2.3 and §10 so agents stop enforcing the v1 rules?
