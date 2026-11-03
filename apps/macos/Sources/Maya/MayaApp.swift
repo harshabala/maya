@@ -16,7 +16,12 @@ struct MayaApp: App {
             RootView()
                 .preferredColorScheme(.dark)
                 .environment(model)
-                .task { await model.connectAutomatically() }
+                .task {
+                    await model.connectAutomatically()
+                    if model.frames.isEmpty, let idle = model.fixtures.first(where: { $0.hasSuffix("mqb-idle.jsonl") }) ?? model.fixtures.first {
+                        await model.loadFixture(idle)
+                    }
+                }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     model.disconnect()
                 }

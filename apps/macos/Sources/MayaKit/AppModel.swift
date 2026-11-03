@@ -50,6 +50,9 @@ public enum CoreLocator {
         if let root = environment["MAYA_ROOT"], !root.isEmpty {
             return URL(fileURLWithPath: root)
         }
+        if let res = Bundle.main.resourceURL, FileManager.default.fileExists(atPath: res.appendingPathComponent("fixtures").path) {
+            return res
+        }
         // Sources/MayaKit/AppModel.swift -> apps/macos -> repo root
         return URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent() // MayaKit
