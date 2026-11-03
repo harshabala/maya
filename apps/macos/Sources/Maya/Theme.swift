@@ -4,34 +4,34 @@ import SwiftUI
 // MARK: - Maya Intelligence Layer Design Tokens
 
 public enum MayaTheme {
-    // Surfaces: Premium automotive dark cockpit
-    public static let bg = Color(hex: 0x0D0F12)
-    public static let surface = Color(hex: 0x14171E)
-    public static let surfaceRaised = Color(hex: 0x1A1E27)
-    public static let surfaceHover = Color(hex: 0x222733)
+    // Surfaces: Calm, dense, precise dark canvas
+    public static let bg = Color(hex: 0x0E0E0F)
+    public static let surface = Color(hex: 0x151517)
+    public static let surfaceRaised = Color(hex: 0x1B1B1E)
+    public static let surfaceHover = Color(hex: 0x222226)
 
-    // Borders: Subtle hairline structure
-    public static let border = Color.white.opacity(0.07)
-    public static let borderHighlight = Color.white.opacity(0.14)
+    // Borders: 1px hairline structure
+    public static let border = Color.white.opacity(0.06)
+    public static let borderHighlight = Color.white.opacity(0.12)
 
-    // Text hierarchy
-    public static let text = Color(hex: 0xF8FAFC)
-    public static let textMuted = Color(hex: 0x94A3B8)
-    public static let textFaint = Color(hex: 0x64748B)
+    // Typography & Text
+    public static let text = Color(hex: 0xECECEC)
+    public static let textMuted = Color(hex: 0x8A8A90)
+    public static let textFaint = Color(hex: 0x5C5C63)
 
-    // Accents
-    public static let emerald = Color(hex: 0x10B981)
-    public static let emeraldGlow = Color(hex: 0x059669)
-    public static let goldLotus = Color(hex: 0xEAB308)
-    public static let phosphorCyan = Color(hex: 0x38BDF8)
-    public static let coralOrange = Color(hex: 0xFB923C)
-    public static let alertRed = Color(hex: 0xEF4444)
+    // Accents & Brand
+    public static let primaryAccent = Color(hex: 0xF2F2F2)
+    public static let goldLotus = Color(hex: 0xD4AF37)
+    public static let phosphorCyan = Color(hex: 0x6BA8C4)
+    public static let coralOrange = Color(hex: 0xCB7A5C)
 
-    // Semantic status
-    public static let ok = Color(hex: 0x10B981)
-    public static let warn = Color(hex: 0xF59E0B)
-    public static let fault = Color(hex: 0xEF4444)
-    public static let info = Color(hex: 0x94A3B8)
+    // Semantic Status (State-only, never decorative)
+    public static let ok = Color(hex: 0x7FB58A)
+    public static let emerald = Color(hex: 0x7FB58A)
+    public static let warn = Color(hex: 0xD9A441)
+    public static let fault = Color(hex: 0xD9655A)
+    public static let alertRed = Color(hex: 0xD9655A)
+    public static let info = Color(hex: 0x8A8A90)
 
     // Backward compatibility aliases
     public static var canvasAsphalt: Color { bg }
