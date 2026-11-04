@@ -4,9 +4,10 @@ import Testing
 
 @Test @MainActor func assistantHasOneHonestReply() {
     let model = AppModel()
+    #expect(model.copilotMessages.map(\.text) == [AppModel.observingIntroduction])
     model.sendCopilotQuery("what is my fuel economy and battery voltage")
-    let replies = model.copilotMessages.filter { $0.sender == "maya" }.map(\.text)
-    #expect(replies.allSatisfy { $0 == AppModel.honestAssistantReply })
+    let maya = model.copilotMessages.filter { $0.sender == "maya" }.map(\.text)
+    #expect(maya == [AppModel.observingIntroduction, AppModel.honestAssistantReply])
     #expect(model.copilotMessages.contains { $0.sender == "user" })
 }
 
@@ -34,10 +35,12 @@ import Testing
     model.applyReplay(status: status, views: views, name: "mqb-idle.jsonl", bitrateBps: 500_000)
 
     #expect(model.sourceLabel == "mqb-idle.jsonl")
-    #expect(abs((model.rxRate.value ?? 0) - (12.0 / 0.011)) < 1e-6)
+    let spacingSeconds = 0.001
+    #expect(abs((model.rxRate.value ?? 0) - (1.0 / spacingSeconds)) < 1e-9)
     #expect(model.rxRate.unit == "Hz")
     #expect(model.rxRate.provenance == .recorded)
-    let expectedPercent = (12.0 * 111.0) / 0.011 / 500_000 * 100
+    let expectedPercent = (111.0 / spacingSeconds / 500_000) * 100
+    #expect(abs(expectedPercent - 22.2) < 1e-9)
     #expect(abs((model.busLoad.value ?? 0) - expectedPercent) < 1e-6)
     #expect(model.busLoad.provenance == .recorded)
     #expect(model.sessionBitrate.value == 500)

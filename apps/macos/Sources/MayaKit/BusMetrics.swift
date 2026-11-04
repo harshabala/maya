@@ -29,13 +29,14 @@ public enum BusMetrics {
         return Double(latest - earliest) / 1_000_000_000
     }
 
-    /// Frame count divided by the timestamp span, in hertz.
+    /// Intervals divided by the timestamp span, in hertz.
+    /// N timestamps make N−1 intervals, so the rate is (count − 1) / span.
     /// Nil when the span is missing.
     public static func rxRateHz(timestampNs: [UInt64]) -> Double? {
         guard timestampNs.count >= 2, let span = timestampSpanSeconds(timestampNs), span > 0 else {
             return nil
         }
-        return Double(timestampNs.count) / span
+        return Double(timestampNs.count - 1) / span
     }
 
     /// Nominal unstuffed classical CAN length. Nil when DLC is outside 0...8.
@@ -45,14 +46,18 @@ public enum BusMetrics {
         return overhead + Int(dlc) * 8
     }
 
-    /// Sum of nominal frame bits, divided by the timestamp span and the bitrate.
-    /// Returns a fraction of the bitrate (0.25 is 25%). Nil when the span, the
-    /// bitrate, or any frame length is unknown. A zero bitrate is unknown.
+    /// Bits of every frame except the one that closes the span, divided by the
+    /// span and the bitrate. The last frame ends the window, so it is not inside
+    /// it. Returns a fraction of the bitrate (0.25 is 25%). Nil when the span,
+    /// the bitrate, or any counted frame length is unknown. A zero bitrate is
+    /// unknown. Samples are ordered by timestamp; array order does not matter.
     public static func busLoad(samples: [CanTrafficSample], bitrateBps: UInt64?) -> Double? {
         guard let bitrateBps, bitrateBps > 0 else { return nil }
-        guard let span = timestampSpanSeconds(samples.map(\.timestampNs)), span > 0 else { return nil }
+        guard samples.count >= 2 else { return nil }
+        let ordered = samples.sorted { $0.timestampNs < $1.timestampNs }
+        guard let span = timestampSpanSeconds(ordered.map(\.timestampNs)), span > 0 else { return nil }
         var bits = 0
-        for sample in samples {
+        for sample in ordered.dropLast() {
             guard let frameBits = nominalBits(dlc: sample.dlc, extended: sample.extended) else {
                 return nil
             }

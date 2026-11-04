@@ -508,7 +508,7 @@ struct VehicleSpecificationCard: View {
                 Divider().overlay(MayaTheme.border)
                 SpecRow(label: "Transmission", value: "7-Speed DSG (DQ200 0CW)")
                 Divider().overlay(MayaTheme.border)
-                SpecRow(label: "Diagnostic Protocol", value: "ISO 14229 UDS / ISO-TP")
+                SpecRow(label: "Diagnostic Protocol", value: "Passive CAN observation")
                 Divider().overlay(MayaTheme.border)
                 ReadingRow(label: "Bus Bitrate", reading: model.sessionBitrate)
                 Divider().overlay(MayaTheme.border)

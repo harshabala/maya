@@ -118,6 +118,8 @@ public final class AppModel {
 
     /// Shown for every signal that is not decoded from the loaded frames.
     public static let signalPackReason = "Not decoded yet: needs a vehicle signal pack"
+    /// Shown before the user has asked anything.
+    public static let observingIntroduction = "I'm observing. Questions arrive in a later phase."
     /// The only assistant reply until a real assistant exists.
     public static let honestAssistantReply = "I can't answer questions yet. Assistant support arrives in a later phase."
 
@@ -141,7 +143,7 @@ public final class AppModel {
     public var copilotMessages: [CopilotMessage] = [
         CopilotMessage(
             sender: "maya",
-            text: AppModel.honestAssistantReply,
+            text: AppModel.observingIntroduction,
             timestamp: "Now"
         )
     ]
@@ -320,7 +322,7 @@ public final class AppModel {
                 value: hz,
                 unit: "Hz",
                 provenance: .recorded,
-                source: ReadingSource(definition: "frames/span"),
+                source: ReadingSource(definition: "intervals/span"),
                 state: .unknown
             )
         } else if frames.isEmpty {

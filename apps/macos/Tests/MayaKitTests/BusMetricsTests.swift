@@ -10,11 +10,14 @@ import Testing
     #expect(BusMetrics.timestampSpanSeconds([0, 1_000_000_000]) == 1)
 }
 
-@Test func rxRateIsFrameCountOverSpan() {
-    let stamps = (0..<12).map { UInt64($0) * 1_000_000 }
+@Test func rxRateFollowsOneMillisecondSpacing() {
+    let spacingNs: UInt64 = 1_000_000
+    let stamps = (0..<12).map { UInt64($0) * spacingNs }
     let rate = BusMetrics.rxRateHz(timestampNs: stamps)
+    let spacingSeconds = Double(spacingNs) / 1_000_000_000
     #expect(rate != nil)
-    #expect(abs((rate ?? 0) - (12.0 / 0.011)) < 1e-6)
+    // One frame per gap. Twelve stamps at 1 ms are 1,000 Hz, not 12/0.011.
+    #expect(abs((rate ?? 0) - (1.0 / spacingSeconds)) < 1e-9)
 }
 
 @Test func nominalBitsMatchClassicalCan() {
@@ -30,9 +33,9 @@ import Testing
         CanTrafficSample(timestampNs: 1_000_000_000, dlc: 8, extended: false),
     ]
     let load = BusMetrics.busLoad(samples: samples, bitrateBps: 500_000)
-    // 2 × 111 bits / 1 s / 500_000 bps
+    // The second frame ends the 1 s span, so only the opening frame counts.
     #expect(load != nil)
-    #expect(abs((load ?? 0) - (222.0 / 500_000)) < 1e-12)
+    #expect(abs((load ?? 0) - (111.0 / 500_000)) < 1e-12)
 }
 
 @Test func busLoadUnavailableWithoutBitrateSpanOrClassicalDlc() {
@@ -70,8 +73,9 @@ import Testing
         ],
         bitrateBps: 1_000
     )
-    #expect(standard == 94.0 / 1_000)
-    #expect(extended == 134.0 / 1_000)
+    // Only the opening frame is inside the span: 47 bits, or 67 when extended.
+    #expect(standard == 47.0 / 1_000)
+    #expect(extended == 67.0 / 1_000)
 }
 
 @Test func identifierWidthFollowsElevenBitCeiling() {
@@ -83,11 +87,15 @@ import Testing
 }
 
 @Test func mqbIdleShapeMatchesHandCalculation() {
+    let spacingNs: UInt64 = 1_000_000
     let samples = (0..<12).map { index in
-        CanTrafficSample(timestampNs: UInt64(index) * 1_000_000, dlc: 8, extended: false)
+        CanTrafficSample(timestampNs: UInt64(index) * spacingNs, dlc: 8, extended: false)
     }
     let load = BusMetrics.busLoad(samples: samples, bitrateBps: 500_000)
-    let expected = (12.0 * 111.0) / 0.011 / 500_000
+    let spacingSeconds = Double(spacingNs) / 1_000_000_000
+    // Each 1 ms gap carries one classical 8-byte frame (111 bits). 22.2% of 500 kbps.
+    let expected = 111.0 / spacingSeconds / 500_000
     #expect(load != nil)
+    #expect(abs(expected - 0.222) < 1e-12)
     #expect(abs((load ?? 0) - expected) < 1e-9)
 }
