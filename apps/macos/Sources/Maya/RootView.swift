@@ -96,7 +96,7 @@ struct GlobalAppHeader: View {
             Spacer()
             HStack(spacing: MayaSpace.s8) {
                 Circle()
-                    .fill(model.ipcState == .connected ? palette.lotus : palette.faint)
+                    .fill(model.ipcState == .connected ? MayaPalette.ok : palette.faint)
                     .frame(width: 6, height: 6)
                 Text(model.ipcState == .connected ? "Observer · TX disabled · Tripwire active" : "Disconnected · Core offline")
                     .font(MayaType.caption)
@@ -235,13 +235,17 @@ struct DiagnosticMetricTilesGrid: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: MayaSpace.s12) {
-            metric("Battery voltage", model.batteryVoltage)
-            metric("Coolant", model.coolantTemp)
-            metric("Oil temperature", model.oilTemp)
-            metric("CAN RX rate", model.rxRate)
-            metric("Active DTCs", model.activeDtcs)
-            metric("Bus load", model.busLoad)
+        Grid(alignment: .topLeading, horizontalSpacing: MayaSpace.s12, verticalSpacing: MayaSpace.s12) {
+            GridRow {
+                metric("Battery voltage", model.batteryVoltage)
+                metric("Coolant", model.coolantTemp)
+                metric("Oil temperature", model.oilTemp)
+            }
+            GridRow {
+                metric("CAN RX rate", model.rxRate)
+                metric("Active DTCs", model.activeDtcs)
+                metric("Bus load", model.busLoad)
+            }
         }
     }
 
@@ -249,8 +253,9 @@ struct DiagnosticMetricTilesGrid: View {
         Card {
             ValueView(reading: reading, label: label)
                 .padding(MayaSpace.s16)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 

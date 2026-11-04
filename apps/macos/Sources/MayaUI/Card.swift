@@ -23,18 +23,16 @@ public struct Card<Content: View>: View {
 
     public var body: some View {
         let palette = MayaPalette(colorScheme)
+        let shape = RoundedRectangle(cornerRadius: role.radius, style: .continuous)
         content
             .background(palette.surface)
-            .clipShape(RoundedRectangle(cornerRadius: role.radius, style: .continuous))
             .overlay(alignment: .top) {
                 Rectangle()
                     .fill(palette.lip)
                     .frame(height: 1)
             }
-            .overlay(
-                RoundedRectangle(cornerRadius: role.radius, style: .continuous)
-                    .stroke(palette.hairline, lineWidth: 1)
-            )
-            .shadow(color: Color.black.opacity(0.35), radius: 24, y: 8)
+            .clipShape(shape)
+            .overlay(shape.stroke(palette.hairline, lineWidth: 1))
+            .shadow(color: palette.shadow.color, radius: palette.shadow.radius, y: palette.shadow.y)
     }
 }

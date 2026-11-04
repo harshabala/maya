@@ -30,6 +30,13 @@ public enum MayaType {
     }
 }
 
+/// Card shadow. Dark stays heavy; light is a short, faint lift.
+public struct MayaShadow: Equatable {
+    public var color: Color
+    public var radius: CGFloat
+    public var y: CGFloat
+}
+
 /// Dark and light pairs. Lotus gold is the only accent. Status colours are for `ReadingState` only.
 public struct MayaPalette: Equatable {
     public var scheme: ColorScheme
@@ -50,6 +57,11 @@ public struct MayaPalette: Equatable {
     /// 1 px lip on a card. White in the dark theme, ink in the light theme, both at 6%.
     public var lip: Color { scheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.06) }
     public var lotus: Color { Color(hex: 0xD4AF37) }
+    public var shadow: MayaShadow {
+        scheme == .dark
+            ? MayaShadow(color: Color.black.opacity(0.35), radius: 24, y: 8)
+            : MayaShadow(color: Color.black.opacity(0.08), radius: 16, y: 6)
+    }
 
     public static let ok = Color(hex: 0x7FB58A)
     public static let watch = Color(hex: 0xD9A441)
