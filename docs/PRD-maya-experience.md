@@ -80,6 +80,8 @@ Today `TRANSMIT_ENABLED = false` and `CanSource` is RX-only. That is correct for
 
 It must stay structurally incapable of `0x2E`, `0x2F`, `0x31`, `0x27`, `0x34`–`0x37`, `0x14` and `0x11`. Keep the existing zero-transmit tripwire as the Observer-mode build and add a policy test that enumerates every byte the request builder can emit.
 
+> **Gate:** `SAFETY.md` currently forbids any transmit path, including read requests (`0x10`, `0x3E` are classified "never read-only"). This section is a *proposal*. Nothing here may be implemented until an ADR is written and the owner explicitly accepts it. Agents must not write that ADR or change the safety policy themselves.
+
 Without this, every screen below falls back to its "Observer only" state. **This is P0 core work and gates P1 UI.**
 
 ---
