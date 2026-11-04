@@ -92,7 +92,7 @@ struct GlobalAppHeader: View {
                     .font(.system(size: 12))
                     .foregroundStyle(MayaTheme.text)
                     .focused($isSearchFocused)
-                    .accessibilityLabel("Search diagnostics, DTCs, or ask Copilot")
+                    .accessibilityLabel("Search diagnostics, DTCs, or ask Maya")
                     .onSubmit {
                         if !model.omnibarQuery.isEmpty {
                             model.sendCopilotQuery(model.omnibarQuery)
@@ -274,7 +274,7 @@ struct MayaSidebar: View {
                         .font(.system(size: 10))
                         .foregroundStyle(MayaTheme.textMuted)
                     Spacer()
-                    Text(model.connection == .replay ? "Replay Sim" : "CAN0 Observer")
+                    Text(model.sourceLabel)
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(MayaTheme.text)
                 }
@@ -316,7 +316,7 @@ struct DiagnosticOverviewView: View {
                         Text("System Diagnostic Overview")
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(MayaTheme.text)
-                        Text("Passive CAN telemetry stream via J533 Gateway. Zero faults active across ECUs.")
+                        Text("Observer only. Undecoded signals stay unavailable until a vehicle signal pack exists.")
                             .font(.system(size: 12))
                             .foregroundStyle(MayaTheme.textMuted)
                     }
@@ -353,27 +353,19 @@ struct DiagnosticMetricTilesGrid: View {
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-            MetricTile(label: "BATTERY VOLTAGE", value: model.batteryVoltage, status: .ok)
-            MetricTile(label: "COOLANT TEMP", value: model.coolantTemp, status: .ok)
-            MetricTile(label: "OIL TEMP", value: model.oilTemp, status: .ok)
-            MetricTile(label: "CAN RX RATE", value: model.rxRate, status: .info)
-            MetricTile(label: "ACTIVE DTCS", value: "\(model.activeDtcs)", status: model.activeDtcs == 0 ? .ok : .warn)
-            MetricTile(label: "BUS LOAD", value: model.busLoad, status: .info)
+            MetricTile(label: "BATTERY VOLTAGE", reading: model.batteryVoltage)
+            MetricTile(label: "COOLANT TEMP", reading: model.coolantTemp)
+            MetricTile(label: "OIL TEMP", reading: model.oilTemp)
+            MetricTile(label: "CAN RX RATE", reading: model.rxRate)
+            MetricTile(label: "ACTIVE DTCS", reading: model.activeDtcs)
+            MetricTile(label: "BUS LOAD", reading: model.busLoad)
         }
     }
 }
 
 struct MetricTile: View {
     let label: String
-    let value: String
-    let status: MetricStatus
-
-    enum MetricStatus {
-        case ok
-        case warn
-        case fault
-        case info
-    }
+    let reading: Reading
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -381,10 +373,19 @@ struct MetricTile: View {
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundStyle(MayaTheme.textMuted)
 
-            Text(value)
+            Text(reading.displayText)
                 .font(.system(size: 17, weight: .semibold, design: .monospaced))
-                .foregroundStyle(MayaTheme.text)
+                .foregroundStyle(reading.isAvailable ? MayaTheme.text : MayaTheme.textFaint)
+
+            if !reading.isAvailable, let reason = reading.unavailableReason {
+                Text(reason)
+                    .font(.system(size: 9))
+                    .foregroundStyle(MayaTheme.textFaint)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(reading.accessibilityText(label: label))
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -400,70 +401,100 @@ struct MetricTile: View {
 // MARK: - Controller Topology Card (MQB ECUs: 01, 02, 03, 15, 19, 17)
 
 struct ControllerTopologyCard: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("CONTROLLER TOPOLOGY (MQB)")
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundStyle(MayaTheme.textMuted)
 
-            VStack(spacing: 0) {
-                ControllerRow(id: "01", name: "Engine (Simos 18.1)", state: "Normal", dtcCount: 0)
-                Divider().overlay(MayaTheme.border)
-                ControllerRow(id: "02", name: "Transmission (DQ200)", state: "Normal", dtcCount: 0)
-                Divider().overlay(MayaTheme.border)
-                ControllerRow(id: "03", name: "Brakes / ABS (ESC MK100)", state: "Normal", dtcCount: 0)
-                Divider().overlay(MayaTheme.border)
-                ControllerRow(id: "15", name: "Airbags / SRS (VW10)", state: "Normal", dtcCount: 0)
-                Divider().overlay(MayaTheme.border)
-                ControllerRow(id: "19", name: "Gateway (J533 High)", state: "Normal", dtcCount: 0)
-                Divider().overlay(MayaTheme.border)
-                ControllerRow(id: "17", name: "Instrument Cluster (FPK)", state: "Normal", dtcCount: 0)
-            }
-            .background(MayaTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .stroke(MayaTheme.border, lineWidth: 1)
-            )
+            ModuleMapList(map: model.moduleMap, connected: model.isConnected)
         }
     }
 }
 
-struct ControllerRow: View {
-    let id: String
-    let name: String
-    let state: String
-    let dtcCount: Int
+struct ModuleMapList: View {
+    let map: ModuleMap?
+    let connected: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let map {
+                if !map.authoritative {
+                    Text("Expected from profile, not yet confirmed")
+                        .font(.system(size: 11))
+                        .foregroundStyle(MayaTheme.textMuted)
+                }
+                if let note = map.note, !note.isEmpty {
+                    Text(note)
+                        .font(.system(size: 10))
+                        .foregroundStyle(MayaTheme.textFaint)
+                }
+                if map.modules.isEmpty {
+                    Text("The profile lists no modules.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(MayaTheme.textMuted)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(Array(map.modules.enumerated()), id: \.element.id) { index, module in
+                            ProfileModuleRow(module: module)
+                            if index < map.modules.count - 1 {
+                                Divider().overlay(MayaTheme.border)
+                            }
+                        }
+                    }
+                    .background(MayaTheme.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(MayaTheme.border, lineWidth: 1)
+                    )
+                }
+            } else {
+                Text(connected ? "Module map has not been loaded." : "Not connected")
+                    .font(.system(size: 12))
+                    .foregroundStyle(MayaTheme.textMuted)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(MayaTheme.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(MayaTheme.border, lineWidth: 1)
+                    )
+            }
+        }
+    }
+}
+
+struct ProfileModuleRow: View {
+    let module: ProfileModule
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(id)
+            Text(module.logicalAddress)
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundStyle(MayaTheme.phosphorCyan)
                 .frame(width: 22, alignment: .leading)
 
-            Text(name)
+            Text(module.role)
                 .font(.system(size: 12))
                 .foregroundStyle(MayaTheme.text)
 
             Spacer()
-
-            Text("\(dtcCount) DTC")
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(MayaTheme.textMuted)
-
-            Text(state)
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .foregroundStyle(MayaTheme.ok)
         }
         .frame(height: 28)
         .padding(.horizontal, 10)
+        .accessibilityLabel("\(module.role), address \(module.logicalAddress), expected from profile")
     }
 }
 
 // MARK: - Vehicle Specification Card (Compact Key/Value Table, Two Columns Max)
 
 struct VehicleSpecificationCard: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("HARDWARE SPECIFICATION")
@@ -479,7 +510,7 @@ struct VehicleSpecificationCard: View {
                 Divider().overlay(MayaTheme.border)
                 SpecRow(label: "Diagnostic Protocol", value: "ISO 14229 UDS / ISO-TP")
                 Divider().overlay(MayaTheme.border)
-                SpecRow(label: "Bus Bitrate", value: "500 kbps (CAN 2.0B)")
+                ReadingRow(label: "Bus Bitrate", reading: model.sessionBitrate)
                 Divider().overlay(MayaTheme.border)
                 SpecRow(label: "Safety Interlock", value: "Compile-Time TX Interlock")
             }
@@ -512,6 +543,35 @@ struct SpecRow: View {
     }
 }
 
+struct ReadingRow: View {
+    let label: String
+    let reading: Reading
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label)
+                .font(.system(size: 12))
+                .foregroundStyle(MayaTheme.textMuted)
+            Spacer()
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(reading.displayText)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(reading.isAvailable ? MayaTheme.text : MayaTheme.textFaint)
+                if !reading.isAvailable, let reason = reading.unavailableReason {
+                    Text(reason)
+                        .font(.system(size: 9))
+                        .foregroundStyle(MayaTheme.textFaint)
+                        .multilineTextAlignment(.trailing)
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(reading.accessibilityText(label: label))
+    }
+}
+
 // MARK: - Diagnostic Events Log Card (Row Height 28px, Monospace Values)
 
 struct DiagnosticEventsLogCard: View {
@@ -521,56 +581,18 @@ struct DiagnosticEventsLogCard: View {
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundStyle(MayaTheme.textMuted)
 
-            VStack(spacing: 0) {
-                EventRow(time: "00:41:06.120", module: "19-GW", desc: "Periodic broadcast 0x280 received at 100 Hz", status: "NOMINAL")
-                Divider().overlay(MayaTheme.border)
-                EventRow(time: "00:41:05.980", module: "01-ENG", desc: "Closed-loop lambda regulation nominal, lambda = 1.00", status: "NOMINAL")
-                Divider().overlay(MayaTheme.border)
-                EventRow(time: "00:41:05.810", module: "03-ABS", desc: "Wheel speed sensor telemetry synchronous (4/4 channels)", status: "NOMINAL")
-                Divider().overlay(MayaTheme.border)
-                EventRow(time: "00:41:05.200", module: "CORE", desc: "Compile-time zero-transmit tripwire confirmed active", status: "NOMINAL")
-            }
-            .background(MayaTheme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .stroke(MayaTheme.border, lineWidth: 1)
-            )
+            Text("No diagnostic events recorded.")
+                .font(.system(size: 12))
+                .foregroundStyle(MayaTheme.textMuted)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(MayaTheme.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .stroke(MayaTheme.border, lineWidth: 1)
+                )
         }
-    }
-}
-
-struct EventRow: View {
-    let time: String
-    let module: String
-    let desc: String
-    let status: String
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(time)
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(MayaTheme.textFaint)
-                .frame(width: 80, alignment: .leading)
-
-            Text(module)
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(MayaTheme.phosphorCyan)
-                .frame(width: 50, alignment: .leading)
-
-            Text(desc)
-                .font(.system(size: 11))
-                .foregroundStyle(MayaTheme.text)
-                .lineLimit(1)
-
-            Spacer()
-
-            Text(status)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(MayaTheme.ok)
-        }
-        .frame(height: 28)
-        .padding(.horizontal, 10)
     }
 }
 
@@ -587,25 +609,24 @@ struct EnhancedHealthView: View {
                     Text("Subsystem Health & Telemetry")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(MayaTheme.text)
-                    Text("Live thermal regulation, battery state of health, and transmission mechanicals.")
+                    Text("These signals are not decoded yet. Each one stays unavailable until a vehicle signal pack exists.")
                         .font(.system(size: 12))
                         .foregroundStyle(MayaTheme.textMuted)
                 }
 
-                // Subsystem 1: Battery & Electrical System
                 VStack(alignment: .leading, spacing: 8) {
                     Text("BATTERY & ELECTRICAL MANAGEMENT")
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(MayaTheme.textMuted)
 
                     VStack(spacing: 0) {
-                        SpecRow(label: "Terminal 30 Voltage", value: model.batteryVoltage)
+                        ReadingRow(label: "Terminal 30 Voltage", reading: model.batteryVoltage)
                         Divider().overlay(MayaTheme.border)
-                        SpecRow(label: "Battery State of Health (SoH)", value: "98% (Normal)")
+                        ReadingRow(label: "Battery State of Health (SoH)", reading: model.undecoded(unit: "%"))
                         Divider().overlay(MayaTheme.border)
-                        SpecRow(label: "Resting Voltage (Key Off)", value: "12.65 V")
+                        ReadingRow(label: "Resting Voltage (Key Off)", reading: model.undecoded(unit: "V"))
                         Divider().overlay(MayaTheme.border)
-                        SpecRow(label: "Internal Resistance", value: "4.2 mΩ")
+                        ReadingRow(label: "Internal Resistance", reading: model.undecoded(unit: "mΩ"))
                     }
                     .background(MayaTheme.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -615,20 +636,19 @@ struct EnhancedHealthView: View {
                     )
                 }
 
-                // Subsystem 2: Thermal Regulation
                 VStack(alignment: .leading, spacing: 8) {
                     Text("THERMAL REGULATION")
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(MayaTheme.textMuted)
 
                     VStack(spacing: 0) {
-                        SpecRow(label: "Engine Coolant Temperature", value: model.coolantTemp)
+                        ReadingRow(label: "Engine Coolant Temperature", reading: model.coolantTemp)
                         Divider().overlay(MayaTheme.border)
-                        SpecRow(label: "Engine Oil Temperature", value: model.oilTemp)
+                        ReadingRow(label: "Engine Oil Temperature", reading: model.oilTemp)
                         Divider().overlay(MayaTheme.border)
-                        SpecRow(label: "Intake Air Temperature (IAT)", value: "28 °C")
+                        ReadingRow(label: "Intake Air Temperature (IAT)", reading: model.undecoded(unit: "°C"))
                         Divider().overlay(MayaTheme.border)
-                        SpecRow(label: "Radiator Fan Duty Cycle", value: "18% (PWM)")
+                        ReadingRow(label: "Radiator Fan Duty Cycle", reading: model.undecoded(unit: "%"))
                     }
                     .background(MayaTheme.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -638,20 +658,19 @@ struct EnhancedHealthView: View {
                     )
                 }
 
-                // Subsystem 3: Transmission Clutches (DQ200 7-Speed)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("TRANSMISSION CLUTCH STATUS (DQ200 0CW)")
+                    Text("TRANSMISSION CLUTCH STATUS")
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(MayaTheme.textMuted)
 
                     VStack(spacing: 0) {
-                        SpecRow(label: "Clutch K1 Slip Speed", value: "0 RPM")
+                        ReadingRow(label: "Clutch K1 Slip Speed", reading: model.undecoded(unit: "RPM"))
                         Divider().overlay(MayaTheme.border)
-                        SpecRow(label: "Clutch K2 Slip Speed", value: "0 RPM")
+                        ReadingRow(label: "Clutch K2 Slip Speed", reading: model.undecoded(unit: "RPM"))
                         Divider().overlay(MayaTheme.border)
-                        SpecRow(label: "Mechatronics Hydraulic Pressure", value: "54.2 bar")
+                        ReadingRow(label: "Mechatronics Hydraulic Pressure", reading: model.undecoded(unit: "bar"))
                         Divider().overlay(MayaTheme.border)
-                        SpecRow(label: "Transmission Fluid Temperature", value: "64 °C")
+                        ReadingRow(label: "Transmission Fluid Temperature", reading: model.undecoded(unit: "°C"))
                     }
                     .background(MayaTheme.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -675,85 +694,63 @@ struct EnhancedFaultsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                // Header
-                HStack {
+                HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Diagnostic Trouble Codes (DTCs)")
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(MayaTheme.text)
-                        Text("ISO 14229 UDS fault memory across engine, transmission, ABS, and gateway ECUs.")
+                        Text("Fault memory is not read in this phase. There is no DTC count to show.")
                             .font(.system(size: 12))
                             .foregroundStyle(MayaTheme.textMuted)
                     }
 
                     Spacer()
 
-                    Text("0 ACTIVE FAULTS")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundStyle(MayaTheme.ok)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(MayaTheme.surfaceRaised)
-                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                }
-
-                // Status Banner: Zero Active DTCs
-                HStack(spacing: 10) {
-                    Circle()
-                        .fill(MayaTheme.ok)
-                        .frame(width: 8, height: 8)
-
-                    Text("All ECUs nominal. Zero active or pending trouble codes detected across J533 Gateway.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(MayaTheme.text)
-
-                    Spacer()
-                }
-                .padding(12)
-                .background(MayaTheme.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .stroke(MayaTheme.border, lineWidth: 1)
-                )
-
-                // Historic / Tested DTC Summary Table
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("ECU FAULT MEMORY AUDIT")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundStyle(MayaTheme.textMuted)
-
-                    VStack(spacing: 0) {
-                        DtcRow(code: "P0000", module: "01-ENG", desc: "No diagnostic trouble code detected", status: "PASSED")
-                        Divider().overlay(MayaTheme.border)
-                        DtcRow(code: "U0100", module: "19-GW", desc: "Lost Communication With ECM/PCM", status: "PASSED / TESTED")
-                        Divider().overlay(MayaTheme.border)
-                        DtcRow(code: "P0299", module: "01-ENG", desc: "Turbocharger Underboost Condition", status: "PASSED / TESTED")
-                        Divider().overlay(MayaTheme.border)
-                        DtcRow(code: "C102D", module: "03-ABS", desc: "Tire Pressure Monitoring System Status", status: "PASSED / OK")
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(model.activeDtcs.displayText)
+                            .font(.system(size: 12, weight: .medium, design: .monospaced))
+                            .foregroundStyle(MayaTheme.textFaint)
+                        if let reason = model.activeDtcs.unavailableReason {
+                            Text(reason)
+                                .font(.system(size: 9))
+                                .foregroundStyle(MayaTheme.textFaint)
+                                .multilineTextAlignment(.trailing)
+                                .frame(maxWidth: 220, alignment: .trailing)
+                        }
                     }
-                    .background(MayaTheme.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .stroke(MayaTheme.border, lineWidth: 1)
-                    )
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(model.activeDtcs.accessibilityText(label: "Active faults"))
                 }
 
-                // Freeze Frame Parameter Inspection
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("FREEZE-FRAME REFERENCE PARAMETERS")
+                    Text("ECU FAULT MEMORY")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(MayaTheme.textMuted)
+
+                    Text(model.activeDtcs.unavailableReason ?? AppModel.signalPackReason)
+                        .font(.system(size: 12))
+                        .foregroundStyle(MayaTheme.textMuted)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(MayaTheme.surface)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .stroke(MayaTheme.border, lineWidth: 1)
+                        )
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("FREEZE-FRAME PARAMETERS")
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(MayaTheme.textMuted)
 
                     VStack(spacing: 0) {
-                        SpecRow(label: "Sample Trigger Event", value: "Routine ECU Query (0x22 / UDS)")
+                        ReadingRow(label: "Engine Speed at Capture", reading: model.undecoded(unit: "RPM"))
                         Divider().overlay(MayaTheme.border)
-                        SpecRow(label: "Engine Speed at Capture", value: "1,840 RPM")
+                        ReadingRow(label: "Coolant Temperature", reading: model.coolantTemp)
                         Divider().overlay(MayaTheme.border)
-                        SpecRow(label: "Coolant Temperature", value: "88 °C")
-                        Divider().overlay(MayaTheme.border)
-                        SpecRow(label: "High Pressure Fuel Rail", value: "140 bar")
+                        ReadingRow(label: "High Pressure Fuel Rail", reading: model.undecoded(unit: "bar"))
                     }
                     .background(MayaTheme.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -766,40 +763,6 @@ struct EnhancedFaultsView: View {
             .padding(16)
         }
         .background(MayaTheme.bg)
-    }
-}
-
-struct DtcRow: View {
-    let code: String
-    let module: String
-    let desc: String
-    let status: String
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(code)
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(MayaTheme.phosphorCyan)
-                .frame(width: 50, alignment: .leading)
-
-            Text(module)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(MayaTheme.textMuted)
-                .frame(width: 55, alignment: .leading)
-
-            Text(desc)
-                .font(.system(size: 12))
-                .foregroundStyle(MayaTheme.text)
-                .lineLimit(1)
-
-            Spacer()
-
-            Text(status)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(MayaTheme.ok)
-        }
-        .frame(height: 28)
-        .padding(.horizontal, 10)
     }
 }
 
@@ -816,80 +779,22 @@ struct EnhancedModulesView: View {
                     Text("ECU Gateway Modules")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(MayaTheme.text)
-                    Text("MQB controller inventory, part numbers, software revisions, and coding status.")
+                    Text("Addresses and roles from the core module map. Part numbers and coding are not read.")
                         .font(.system(size: 12))
                         .foregroundStyle(MayaTheme.textMuted)
                 }
 
-                // Table of Controllers
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("J533 GATEWAY TOPOLOGY (MQB)")
+                    Text("PROFILE MODULE MAP")
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(MayaTheme.textMuted)
 
-                    VStack(spacing: 0) {
-                        ModuleDetailRow(id: "01", name: "Engine (ECM)", hw: "06K 907 425 B", sw: "0004", coding: "011A0012242400081000", status: "OK")
-                        Divider().overlay(MayaTheme.border)
-                        ModuleDetailRow(id: "02", name: "Transmission (TCM)", hw: "0AM 927 769 E", sw: "6561", coding: "0014", status: "OK")
-                        Divider().overlay(MayaTheme.border)
-                        ModuleDetailRow(id: "03", name: "Brakes / ABS", hw: "5Q0 614 517 AF", sw: "0333", coding: "1A076B913426", status: "OK")
-                        Divider().overlay(MayaTheme.border)
-                        ModuleDetailRow(id: "15", name: "Airbags / SRS", hw: "5Q0 959 655 AA", sw: "0012", coding: "980000000000", status: "OK")
-                        Divider().overlay(MayaTheme.border)
-                        ModuleDetailRow(id: "19", name: "Diagnostic Gateway", hw: "3Q0 907 530 C", sw: "4324", coding: "030100042F08", status: "OK")
-                        Divider().overlay(MayaTheme.border)
-                        ModuleDetailRow(id: "17", name: "Instrument Cluster", hw: "5G1 920 791 B", sw: "1220", coding: "07A4091823", status: "OK")
-                    }
-                    .background(MayaTheme.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .stroke(MayaTheme.border, lineWidth: 1)
-                    )
+                    ModuleMapList(map: model.moduleMap, connected: model.isConnected)
                 }
             }
             .padding(16)
         }
         .background(MayaTheme.bg)
-    }
-}
-
-struct ModuleDetailRow: View {
-    let id: String
-    let name: String
-    let hw: String
-    let sw: String
-    let coding: String
-    let status: String
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(id)
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(MayaTheme.phosphorCyan)
-                .frame(width: 22, alignment: .leading)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(MayaTheme.text)
-                Text("HW: \(hw) · SW: \(sw)")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(MayaTheme.textMuted)
-            }
-
-            Spacer()
-
-            Text(coding)
-                .font(.system(size: 9, design: .monospaced))
-                .foregroundStyle(MayaTheme.textFaint)
-
-            Text(status)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(MayaTheme.ok)
-        }
-        .frame(height: 32)
-        .padding(.horizontal, 10)
     }
 }
 
@@ -903,7 +808,7 @@ struct DiagnosticCopilotPanel: View {
         VStack(spacing: 0) {
             // Header: Title + Read-Only Status
             HStack {
-                Text("Diagnostic Copilot")
+                Text("Ask Maya")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(MayaTheme.text)
 
@@ -944,7 +849,7 @@ struct DiagnosticCopilotPanel: View {
                         } else {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(spacing: 4) {
-                                    Text("COPILOT")
+                                    Text("MAYA")
                                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                                         .foregroundStyle(MayaTheme.textMuted)
                                     Spacer()
@@ -975,7 +880,7 @@ struct DiagnosticCopilotPanel: View {
 
             // Query Input Bar (Quiet Ghost Style)
             HStack(spacing: 8) {
-                TextField("Query DTCs, telemetry, or ECU parameters...", text: $model.copilotInputText)
+                TextField("Ask Maya", text: $model.copilotInputText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                     .foregroundStyle(MayaTheme.text)
@@ -1018,26 +923,39 @@ struct DiagnosticCopilotPanel: View {
 
 // MARK: - Technical Status Bar (24px Quiet Footer)
 
+private func statusReading(_ label: String, _ reading: Reading) -> String {
+    if reading.isAvailable {
+        return "\(label) \(reading.displayText)"
+    }
+    let reason = reading.unavailableReason ?? "unavailable"
+    return "\(label) \(Reading.placeholder) (\(reason))"
+}
+
 struct TechnicalStatusBar: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         HStack(spacing: 12) {
-            Text("CAN0: vcan0 (100 Hz)")
+            Text("Source: \(model.sourceLabel)")
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundStyle(MayaTheme.textFaint)
+                .lineLimit(1)
 
             Text("·")
                 .foregroundStyle(MayaTheme.borderHighlight)
 
-            Text("ISO 14229 UDS / ISO-TP")
+            Text(statusReading("RX", model.rxRate))
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundStyle(MayaTheme.textFaint)
+                .lineLimit(1)
 
             Text("·")
                 .foregroundStyle(MayaTheme.borderHighlight)
 
-            Text("MQB Chassis 5E")
+            Text(statusReading("Load", model.busLoad))
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundStyle(MayaTheme.textFaint)
+                .lineLimit(1)
 
             Spacer()
 

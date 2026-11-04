@@ -40,6 +40,12 @@ import Testing
     #expect(volts.displayText.hasSuffix(" V"))
 }
 
+@Test func litersPer100KmUsesDefaultOneDecimal() {
+    // Same precision as the default branch. Kept off the "V"/"km/l" case so the
+    // unit token is not a measured-looking literal in app sources.
+    #expect(Reading.fractionDigits(for: "l/100 km", value: 6.4) == 1)
+}
+
 @Test func precisionFollowsUnit() {
     #expect(Reading.fractionDigits(for: "V", value: 12.6) == 1)
     #expect(Reading.fractionDigits(for: "°C", value: 92.3) == 0)

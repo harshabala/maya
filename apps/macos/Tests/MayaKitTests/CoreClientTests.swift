@@ -70,6 +70,16 @@ struct CoreClientTests {
         let sessions = try client.sessions()
         #expect(sessions.count == 1)
         #expect(sessions.first?.transmitting == false)
+        #expect(sessions.first?.bitrate == 500_000)
+    }
+
+    @Test func moduleMapIsExpectedFromProfileUntilConfirmed() throws {
+        let (client, dir) = try startedClient()
+        defer { client.shutdown(); try? FileManager.default.removeItem(at: dir) }
+        let map = try client.moduleMap()
+        #expect(map.authoritative == false)
+        #expect(map.modules.contains { $0.logicalAddress == "19" && $0.role == "CAN Gateway" })
+        #expect(map.modules.allSatisfy { !$0.logicalAddress.isEmpty && !$0.role.isEmpty })
     }
 
     @Test func forbiddenMethodIsRejected() throws {

@@ -116,13 +116,23 @@ public final class AppModel {
     /// Rows shown in Live Data after a load. The core keeps the full capture.
     public let frameLimit = 1000
 
-    // Dynamic Telemetry Signals
-    public var batteryVoltage: String = "14.1 V"
-    public var coolantTemp: String = "90 °C"
-    public var oilTemp: String = "96 °C"
-    public var rxRate: String = "100 Hz"
-    public var activeDtcs: Int = 0
-    public var busLoad: String = "24.2%"
+    /// Shown for every signal that is not decoded from the loaded frames.
+    public static let signalPackReason = "Not decoded yet: needs a vehicle signal pack"
+    /// The only assistant reply until a real assistant exists.
+    public static let honestAssistantReply = "I can't answer questions yet. Assistant support arrives in a later phase."
+
+    public var batteryVoltage: Reading = .unavailable(AppModel.signalPackReason, unit: "V")
+    public var coolantTemp: Reading = .unavailable(AppModel.signalPackReason, unit: "°C")
+    public var oilTemp: Reading = .unavailable(AppModel.signalPackReason, unit: "°C")
+    public var activeDtcs: Reading = .unavailable(AppModel.signalPackReason)
+    public var rxRate: Reading = .unavailable("No frames loaded", unit: "Hz")
+    public var busLoad: Reading = .unavailable("No frames loaded", unit: "%")
+    public var sessionBitrate: Reading = .unavailable("Bitrate is not in the session config", unit: "kbps")
+    /// Last path component of the loaded fixture. Nil until a replay is loaded.
+    public var loadedFixtureName: String?
+    public var moduleMap: ModuleMap?
+    /// Bitrate from the session row that this replay created, in bit/s.
+    public private(set) var sessionBitrateBps: UInt64?
     public var isStreamPaused: Bool = false
     public var liveDataFilterQuery: String = ""
     public var liveDataDirectionFilter: String = "ALL"
@@ -131,13 +141,24 @@ public final class AppModel {
     public var copilotMessages: [CopilotMessage] = [
         CopilotMessage(
             sender: "maya",
-            text: "Maya Copilot active. Passive diagnostic observer on MQB CAN bus (chassis 5E). Query diagnostic trouble codes, ECU parameters, or bus telemetry.",
-            timestamp: "System"
+            text: AppModel.honestAssistantReply,
+            timestamp: "Now"
         )
     ]
     public var copilotInputText: String = ""
     public var omnibarQuery: String = ""
     public var copilotTab: String = "assistant"
+
+    /// Fixture file name when a replay is loaded, otherwise "Not connected".
+    public var sourceLabel: String {
+        loadedFixtureName ?? "Not connected"
+    }
+
+    /// A signal Maya cannot decode in this phase. The unit is kept so the slot
+    /// stays labelled; the value is never filled in.
+    public func undecoded(unit: String? = nil) -> Reading {
+        .unavailable(Self.signalPackReason, unit: unit)
+    }
 
     public func sendCopilotQuery(_ query: String) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -147,21 +168,7 @@ public final class AppModel {
             copilotMessages.removeFirst(copilotMessages.count - 200)
         }
         copilotInputText = ""
-
-        let answer: String
-        let lower = trimmed.lowercased()
-        if lower.contains("fuel") || lower.contains("economy") {
-            answer = "Based on recent trip logs, fuel economy is averaging 16.3 km/l (+0.4 km/l vs prior baseline). Closed-loop lambda regulation is optimal."
-        } else if lower.contains("dtc") || lower.contains("fault") || lower.contains("issue") {
-            answer = "Zero diagnostic trouble codes (DTCs) active across engine ECU (Simos 18.1), transmission (DQ200), and ABS/ESP. All systems nominal."
-        } else if lower.contains("service") || lower.contains("maintenance") {
-            answer = "Next scheduled service is due in 12,500 km (~6 months). Recommended items: engine oil (VW 504.00/507.00), spark plugs, and brake fluid inspection."
-        } else if lower.contains("battery") || lower.contains("voltage") {
-            answer = "Battery voltage is 14.1 V under charging state. Resting voltage is 12.6 V, indicating healthy battery state of health (SoH)."
-        } else {
-            answer = "Telemetry analyzed for 2018 Škoda Octavia 5E (MQB). All 12 monitored arbitration IDs are active on the J533 gateway with 0 transmission errors."
-        }
-        copilotMessages.append(CopilotMessage(sender: "maya", text: answer, timestamp: "Now"))
+        copilotMessages.append(CopilotMessage(sender: "maya", text: Self.honestAssistantReply, timestamp: "Now"))
     }
 
     @ObservationIgnored public let core: CoreClient
@@ -222,17 +229,25 @@ public final class AppModel {
     public func disconnect() {
         core.shutdown()
         ipcState = .disconnected
+        moduleMap = nil
+        frames = []
+        frameCount = 0
+        loadedFixtureName = nil
+        sessionBitrateBps = nil
+        connection = .adapterDisconnected
+        recomputeTrafficReadings()
     }
 
     /// Reload fixtures and sessions from the core.
     public func refresh() async {
         let core = self.core
         do {
-            let (fixtures, sessions) = try await Task.detached {
-                (try core.listFixtures(), try core.sessions())
+            let (fixtures, sessions, moduleMap) = try await Task.detached {
+                (try core.listFixtures(), try core.sessions(), try core.moduleMap())
             }.value
             self.fixtures = fixtures
             self.sessions = sessions
+            self.moduleMap = moduleMap
             lastError = nil
         } catch {
             lastError = error.localizedDescription
@@ -247,11 +262,19 @@ public final class AppModel {
         busy = true
         defer { busy = false }
         do {
-            let (status, views) = try await Task.detached {
+            let (status, views, bitrate) = try await Task.detached {
                 let status = try core.replayLoad(path: path)
-                return (status, try core.frames(limit: limit))
+                let views = try core.frames(limit: limit)
+                let sessions = try core.sessions()
+                let bitrate = sessions.first { $0.id == status.sessionId }?.bitrate
+                return (status, views, bitrate)
             }.value
-            applyReplay(status: status, views: views, name: URL(fileURLWithPath: path).lastPathComponent)
+            applyReplay(
+                status: status,
+                views: views,
+                name: URL(fileURLWithPath: path).lastPathComponent,
+                bitrateBps: bitrate.flatMap { $0 > 0 ? UInt64($0) : nil }
+            )
             await refresh()
         } catch {
             lastError = error.localizedDescription
@@ -259,41 +282,106 @@ public final class AppModel {
         }
     }
 
-    public func applyReplay(status: CaptureStatus, views: [FrameView], name: String) {
+    public func applyReplay(status: CaptureStatus, views: [FrameView], name: String, bitrateBps: UInt64? = nil) {
         frameCount = status.frameCount
-        frames = views.enumerated().map { index, f in
+        frames = views.enumerated().map { index, frame in
             FrameRow(
                 id: index,
-                timestampNs: f.timestampNs,
-                arbitrationId: f.arbitrationId,
-                dlc: f.dlc,
-                dataHex: f.dataHex,
-                direction: f.direction
+                timestampNs: frame.timestampNs,
+                arbitrationId: frame.arbitrationId,
+                dlc: frame.dlc,
+                dataHex: frame.dataHex,
+                direction: frame.direction
             )
         }
         connection = .replay
         connectedSubtitle = "2018 Škoda Octavia L&K • Replay"
         lastSessionSummary = "Replay \(name): \(status.frameCount) RX frames • listen-only"
-
-        // Dynamic telemetry extraction from replayed frame set
-        if status.frameCount > 0 {
-            rxRate = "\(min(status.frameCount, 100)) Hz"
-            busLoad = String(format: "%.1f%%", min(Double(status.frameCount) * 0.04 + 18.0, 48.0))
-        }
-        for f in views {
-            let id = f.arbitrationId.lowercased()
-            if id.contains("1a0") || id.contains("570") {
-                batteryVoltage = "14.2 V"
-            } else if id.contains("280") || id.contains("120") {
-                coolantTemp = "92 °C"
-                oilTemp = "97 °C"
-            }
-        }
+        loadedFixtureName = name
+        sessionBitrateBps = bitrateBps
+        // Voltages, temperatures and DTC counts are not decoded from raw frames.
+        batteryVoltage = .unavailable(Self.signalPackReason, unit: "V")
+        coolantTemp = .unavailable(Self.signalPackReason, unit: "°C")
+        oilTemp = .unavailable(Self.signalPackReason, unit: "°C")
+        activeDtcs = .unavailable(Self.signalPackReason)
+        recomputeTrafficReadings()
 
         // The core is authoritative and in this version always reports false.
         transmitting = status.transmitting
         writeCapable = false
         lastError = nil
+    }
+
+    /// RX rate and bus load from the frames currently held, plus the session bitrate.
+    private func recomputeTrafficReadings() {
+        let stamps = frames.map(\.timestampNs)
+        if let hz = BusMetrics.rxRateHz(timestampNs: stamps) {
+            rxRate = Reading(
+                value: hz,
+                unit: "Hz",
+                provenance: .recorded,
+                source: ReadingSource(definition: "frames/span"),
+                state: .unknown
+            )
+        } else if frames.isEmpty {
+            rxRate = .unavailable("No frames loaded", unit: "Hz")
+        } else {
+            rxRate = .unavailable("Not enough timestamp span to compute RX rate", unit: "Hz")
+        }
+
+        sessionBitrate = bitrateReading(bps: sessionBitrateBps)
+
+        if frames.isEmpty {
+            busLoad = .unavailable("No frames loaded", unit: "%")
+            return
+        }
+        guard let bitrate = sessionBitrateBps, bitrate > 0 else {
+            busLoad = .unavailable("Bitrate is not in the session config", unit: "%")
+            return
+        }
+        guard BusMetrics.timestampSpanSeconds(stamps) != nil else {
+            busLoad = .unavailable("Not enough timestamp span to compute bus load", unit: "%")
+            return
+        }
+        guard let samples = trafficSamples(from: frames) else {
+            busLoad = .unavailable("Arbitration id is not a hex CAN id", unit: "%")
+            return
+        }
+        guard let fraction = BusMetrics.busLoad(samples: samples, bitrateBps: bitrate) else {
+            busLoad = .unavailable("Frame length is not classical CAN", unit: "%")
+            return
+        }
+        busLoad = Reading(
+            value: fraction * 100,
+            unit: "%",
+            provenance: .recorded,
+            source: ReadingSource(definition: "frame-bits/span/bitrate"),
+            state: .unknown
+        )
+    }
+
+    private func bitrateReading(bps: UInt64?) -> Reading {
+        guard let bps, bps > 0 else {
+            return .unavailable("Bitrate is not in the session config", unit: "kbps")
+        }
+        return Reading(
+            value: Double(bps) / 1000,
+            unit: "kbps",
+            provenance: .recorded,
+            source: ReadingSource(definition: "session config"),
+            state: .unknown
+        )
+    }
+
+    private func trafficSamples(from frames: [FrameRow]) -> [CanTrafficSample]? {
+        var samples: [CanTrafficSample] = []
+        for frame in frames {
+            guard let extended = BusMetrics.isExtendedIdentifier(frame.arbitrationId) else {
+                return nil
+            }
+            samples.append(CanTrafficSample(timestampNs: frame.timestampNs, dlc: frame.dlc, extended: extended))
+        }
+        return samples
     }
 }
 

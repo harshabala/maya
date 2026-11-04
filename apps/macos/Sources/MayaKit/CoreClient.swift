@@ -57,6 +57,28 @@ public struct SessionSummary: Decodable, Equatable, Identifiable, Sendable {
     public var listenOnly: Bool
     public var transmitting: Bool
     public var rawLogSha256: String?
+    /// Bitrate stored with the session, in bit/s. Absent when the core did not record one.
+    public var bitrate: Int64?
+}
+
+/// One controller from `vehicle.get_module_map`. Identity only: no part number,
+/// coding string, or fault state is included because this phase does not read them.
+public struct ProfileModule: Decodable, Equatable, Identifiable, Sendable {
+    public var logicalAddress: String
+    public var role: String
+    public var source: String
+
+    public var id: String { logicalAddress }
+}
+
+/// Offline profile module list. `authoritative` is false until a live gateway list is read.
+public struct ModuleMap: Decodable, Equatable, Sendable {
+    public var authoritative: Bool
+    public var vehicleId: String
+    public var profileKind: String
+    public var source: String
+    public var modules: [ProfileModule]
+    public var note: String?
 }
 
 /// Local stdio JSON-RPC to `maya-daemon --stdio`. No TCP, no Network.framework.
@@ -176,6 +198,11 @@ public final class CoreClient: @unchecked Sendable {
     public func sessions() throws -> [SessionSummary] {
         struct R: Decodable { var sessions: [SessionSummary] }
         return try call("session.list", as: R.self).sessions
+    }
+
+    /// Profile module list from `vehicle.get_module_map`.
+    public func moduleMap() throws -> ModuleMap {
+        try call("vehicle.get_module_map")
     }
 
     /// Ask the core to exit, then drop the pipes. Closing stdin also ends the daemon.

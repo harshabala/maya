@@ -1,0 +1,97 @@
+import Foundation
+@testable import MayaKit
+import Testing
+
+@Test @MainActor func assistantHasOneHonestReply() {
+    let model = AppModel()
+    model.sendCopilotQuery("what is my fuel economy and battery voltage")
+    let replies = model.copilotMessages.filter { $0.sender == "maya" }.map(\.text)
+    #expect(replies.allSatisfy { $0 == AppModel.honestAssistantReply })
+    #expect(model.copilotMessages.contains { $0.sender == "user" })
+}
+
+@Test @MainActor func replayComputesRateAndLoadAndLeavesSignalsUnavailable() {
+    let model = AppModel()
+    let views = (0..<12).map { index in
+        FrameView(
+            timestampNs: UInt64(index) * 1_000_000,
+            arbitrationId: "0x1A0",
+            dlc: 8,
+            dataHex: "0000000000000000",
+            direction: "rx"
+        )
+    }
+    let status = CaptureStatus(
+        active: false,
+        mode: "idle",
+        sourceKind: "replay",
+        sessionId: "session",
+        frameCount: 12,
+        transmitting: false,
+        listenOnly: true,
+        logSha256: nil
+    )
+    model.applyReplay(status: status, views: views, name: "mqb-idle.jsonl", bitrateBps: 500_000)
+
+    #expect(model.sourceLabel == "mqb-idle.jsonl")
+    #expect(abs((model.rxRate.value ?? 0) - (12.0 / 0.011)) < 1e-6)
+    #expect(model.rxRate.unit == "Hz")
+    #expect(model.rxRate.provenance == .recorded)
+    let expectedPercent = (12.0 * 111.0) / 0.011 / 500_000 * 100
+    #expect(abs((model.busLoad.value ?? 0) - expectedPercent) < 1e-6)
+    #expect(model.busLoad.provenance == .recorded)
+    #expect(model.sessionBitrate.value == 500)
+    #expect(!model.batteryVoltage.isAvailable)
+    #expect(!model.coolantTemp.isAvailable)
+    #expect(!model.oilTemp.isAvailable)
+    #expect(!model.activeDtcs.isAvailable)
+    #expect(model.batteryVoltage.unavailableReason == AppModel.signalPackReason)
+}
+
+@Test @MainActor func unknownBitrateLeavesBusLoadUnavailable() {
+    let model = AppModel()
+    let views = [
+        FrameView(timestampNs: 0, arbitrationId: "0x100", dlc: 8, dataHex: "00", direction: "rx"),
+        FrameView(timestampNs: 1_000_000, arbitrationId: "0x100", dlc: 8, dataHex: "00", direction: "rx"),
+    ]
+    let status = CaptureStatus(
+        active: false,
+        mode: "idle",
+        sourceKind: "replay",
+        sessionId: nil,
+        frameCount: 2,
+        transmitting: false,
+        listenOnly: true,
+        logSha256: nil
+    )
+    model.applyReplay(status: status, views: views, name: "fixture.jsonl", bitrateBps: nil)
+    #expect(model.rxRate.isAvailable)
+    #expect(!model.busLoad.isAvailable)
+    #expect(model.busLoad.unavailableReason == "Bitrate is not in the session config")
+    #expect(!model.sessionBitrate.isAvailable)
+}
+
+@Test @MainActor func disconnectClearsSourceAndTraffic() {
+    let model = AppModel()
+    let views = [
+        FrameView(timestampNs: 0, arbitrationId: "0x100", dlc: 8, dataHex: "00", direction: "rx"),
+        FrameView(timestampNs: 2_000_000, arbitrationId: "0x100", dlc: 8, dataHex: "00", direction: "rx"),
+    ]
+    let status = CaptureStatus(
+        active: false,
+        mode: "idle",
+        sourceKind: "replay",
+        sessionId: nil,
+        frameCount: 2,
+        transmitting: false,
+        listenOnly: true,
+        logSha256: nil
+    )
+    model.applyReplay(status: status, views: views, name: "mqb-idle.jsonl", bitrateBps: 500_000)
+    model.disconnect()
+    #expect(model.sourceLabel == "Not connected")
+    #expect(model.frames.isEmpty)
+    #expect(!model.rxRate.isAvailable)
+    #expect(!model.busLoad.isAvailable)
+    #expect(model.moduleMap == nil)
+}
