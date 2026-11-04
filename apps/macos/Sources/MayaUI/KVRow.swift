@@ -7,6 +7,7 @@ public struct KVRow: View {
     private let reading: Reading?
     private let compact: Bool
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(AppModel.self) private var model
 
     public init(label: String, value: String, compact: Bool = false) {
         self.label = label
@@ -30,19 +31,25 @@ public struct KVRow: View {
                 .foregroundStyle(palette.muted)
             Spacer(minLength: MayaSpace.s8)
             if let reading {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(reading.displayText)
-                        .font(MayaType.code.monospacedDigit())
-                        .foregroundStyle(reading.isAvailable ? palette.text : palette.faint)
-                    if !reading.isAvailable, let reason = reading.unavailableReason {
-                        Text(reason)
-                            .font(MayaType.caption)
-                            .foregroundStyle(palette.faint)
-                            .multilineTextAlignment(.trailing)
+                Button {
+                    model.inspect(label: label, reading: reading)
+                } label: {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(reading.displayText)
+                            .font(MayaType.code.monospacedDigit())
+                            .foregroundStyle(reading.isAvailable ? palette.text : palette.faint)
+                        if !reading.isAvailable, let reason = reading.unavailableReason {
+                            Text(reason)
+                                .font(MayaType.caption)
+                                .foregroundStyle(palette.faint)
+                                .multilineTextAlignment(.trailing)
+                        }
                     }
                 }
+                .buttonStyle(.plain)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(reading.accessibilityText(label: label))
+                .accessibilityHint("Opens the inspector")
             } else if let text {
                 Text(text)
                     .font(compact ? MayaType.caption : MayaType.code)

@@ -41,6 +41,7 @@ private struct PreviewFrame<Content: View>: View {
             .frame(maxWidth: 360, alignment: .leading)
             .background(MayaPalette(scheme).background)
             .environment(\.colorScheme, scheme)
+            .environment(AppModel())
     }
 }
 
@@ -199,6 +200,7 @@ public struct ComponentGallery: View {
         .frame(width: 420, alignment: .leading)
         .background(MayaPalette(scheme).background)
         .environment(\.colorScheme, scheme)
+        .environment(AppModel())
     }
 }
 #endif

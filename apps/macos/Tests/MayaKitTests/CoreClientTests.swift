@@ -73,6 +73,19 @@ struct CoreClientTests {
         #expect(sessions.first?.bitrate == 500_000)
     }
 
+    @Test func vehicleProfileDecodesTheSeededRecord() throws {
+        let (client, dir) = try startedClient()
+        defer { client.shutdown(); try? FileManager.default.removeItem(at: dir) }
+        let profile = try client.vehicleProfile()
+        #expect(profile.nickname == "Maya")
+        #expect(profile.make == "Skoda")
+        #expect(profile.model == "Octavia")
+        #expect(profile.platform == "MQB")
+        #expect(profile.profileKind == "maya")
+        #expect(profile.engine?.isEmpty == false)
+        #expect(profile.transmission?.isEmpty == false)
+    }
+
     @Test func moduleMapIsExpectedFromProfileUntilConfirmed() throws {
         let (client, dir) = try startedClient()
         defer { client.shutdown(); try? FileManager.default.removeItem(at: dir) }

@@ -71,6 +71,41 @@ public struct ProfileModule: Decodable, Equatable, Identifiable, Sendable {
     public var id: String { logicalAddress }
 }
 
+/// `vehicle.get_profile`. `nickname` is the only required field.
+public struct VehicleRecord: Decodable, Equatable, Sendable {
+    public var nickname: String
+    public var make: String?
+    public var model: String?
+    public var generation: String?
+    public var modelYear: Int?
+    public var engine: String?
+    public var transmission: String?
+    public var platform: String?
+    public var profileKind: String?
+
+    public init(
+        nickname: String,
+        make: String? = nil,
+        model: String? = nil,
+        generation: String? = nil,
+        modelYear: Int? = nil,
+        engine: String? = nil,
+        transmission: String? = nil,
+        platform: String? = nil,
+        profileKind: String? = nil
+    ) {
+        self.nickname = nickname
+        self.make = make
+        self.model = model
+        self.generation = generation
+        self.modelYear = modelYear
+        self.engine = engine
+        self.transmission = transmission
+        self.platform = platform
+        self.profileKind = profileKind
+    }
+}
+
 /// Offline profile module list. `authoritative` is false until a live gateway list is read.
 public struct ModuleMap: Decodable, Equatable, Sendable {
     public var authoritative: Bool
@@ -203,6 +238,11 @@ public final class CoreClient: @unchecked Sendable {
     /// Profile module list from `vehicle.get_module_map`.
     public func moduleMap() throws -> ModuleMap {
         try call("vehicle.get_module_map")
+    }
+
+    /// Selected vehicle from `vehicle.get_profile`. Fields other than `nickname` may be null.
+    public func vehicleProfile() throws -> VehicleRecord {
+        try call("vehicle.get_profile")
     }
 
     /// Ask the core to exit, then drop the pipes. Closing stdin also ends the daemon.

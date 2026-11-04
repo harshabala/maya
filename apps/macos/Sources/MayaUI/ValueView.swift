@@ -13,6 +13,7 @@ public struct ValueView: View {
     private let label: String
     private let scale: Scale
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(AppModel.self) private var model
 
     public init(reading: Reading, label: String, scale: Scale = .tile) {
         self.reading = reading
@@ -22,20 +23,27 @@ public struct ValueView: View {
 
     public var body: some View {
         let palette = MayaPalette(colorScheme)
-        VStack(alignment: .leading, spacing: MayaSpace.s4) {
-            Text(label)
-                .font(MayaType.caption)
-                .foregroundStyle(palette.muted)
-            valueLine(palette)
-            if reading.provenance == .unavailable {
-                Text(reading.unavailableReason ?? "No data source")
+        Button {
+            model.inspect(label: label, reading: reading)
+        } label: {
+            VStack(alignment: .leading, spacing: MayaSpace.s4) {
+                Text(label)
                     .font(MayaType.caption)
-                    .foregroundStyle(palette.faint)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(palette.muted)
+                valueLine(palette)
+                if reading.provenance == .unavailable {
+                    Text(reading.unavailableReason ?? "No data source")
+                        .font(MayaType.caption)
+                        .foregroundStyle(palette.faint)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(reading.accessibilityText(label: label))
+        .accessibilityHint("Opens the inspector")
+        .accessibilityAddTraits(.isButton)
     }
 
     @ViewBuilder
