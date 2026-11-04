@@ -9,10 +9,13 @@ let package = Package(
     products: [
         .executable(name: "Maya", targets: ["Maya"]),
         .library(name: "MayaKit", targets: ["MayaKit"]),
+        .library(name: "MayaUI", targets: ["MayaUI"]),
     ],
     targets: [
         .target(name: "MayaKit"),
-        .executableTarget(name: "Maya", dependencies: ["MayaKit"]),
+        .target(name: "MayaUI", dependencies: ["MayaKit"]),
+        .executableTarget(name: "Maya", dependencies: ["MayaKit", "MayaUI"]),
         .testTarget(name: "MayaKitTests", dependencies: ["MayaKit"]),
+        .testTarget(name: "MayaUITests", dependencies: ["MayaUI"]),
     ]
 )
