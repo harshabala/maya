@@ -58,3 +58,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/validate_schemas.py
+      - run: ./scripts/check_no_literals.sh

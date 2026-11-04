@@ -118,7 +118,7 @@ public struct Reading: Equatable, Sendable {
     static func fractionDigits(for unit: String?, value: Double) -> Int {
         // Precision follows what is meaningful to the eye and stays calm at 10 Hz.
         switch unit {
-        case "V", "km/l", "l/100 km":
+        case "V", "km/l":
             return 1 // 12.4 vs 12.6 V is the healthy/weak line
         case "%":
             return abs(value) < 10 ? 1 : 0

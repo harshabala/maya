@@ -50,4 +50,8 @@ if [ "${MAYA_SKIP_SWIFT:-0}" != "1" ] && command -v swift >/dev/null 2>&1; then
 else
   echo "== swift: SKIPPED (no swift toolchain, or MAYA_SKIP_SWIFT=1)"
 fi
+
+echo "== no-literals"
+./scripts/check_no_literals.sh
+
 echo "verify: OK"
