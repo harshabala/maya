@@ -1,6 +1,18 @@
 import Foundation
+import MayaKit
+import SwiftUI
 @testable import MayaUI
 import Testing
+
+@Test @MainActor func valueViewRendersWithoutAnAppModel() {
+    let view = ValueView(
+        reading: Reading.unavailable("No frames loaded", unit: "Hz"),
+        label: "CAN RX rate"
+    )
+    .frame(width: 220, height: 80)
+    let renderer = ImageRenderer(content: view)
+    #expect(renderer.nsImage != nil)
+}
 
 @Test func recordedAgeUsesHoursMinutesAndDays() {
     let now = Date(timeIntervalSince1970: 1_700_000_000)

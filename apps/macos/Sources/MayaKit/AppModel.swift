@@ -5,12 +5,18 @@ public enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
     case overview = "Overview"
     case health = "Health"
     case liveData = "Live Data"
+    case trips = "Trips"
     case faults = "Faults"
     case modules = "Modules"
-    case features = "Features"
-    case changes = "Changes"
-    case research = "Research"
     case maintenance = "Maintenance"
+    case library = "Library"
+    case insights = "Insights"
+    /// Hidden until write recipes exist. Not shown in the sidebar.
+    case features = "Features"
+    /// Hidden until write recipes exist. Not shown in the sidebar.
+    case changes = "Changes"
+    /// Hidden. This is not Insights.
+    case research = "Research"
     case replay = "Replay Lab"
     case settings = "Settings"
 
@@ -103,7 +109,7 @@ public final class AppModel {
     public var writeCapable: Bool = false
     public var transmitting: Bool = false
     public var connection: ConnectionKind = .adapterDisconnected
-    public var connectedSubtitle: String = "2018 Škoda Octavia L&K • Offline"
+    public var connectedSubtitle: String = "Not connected"
     public var lastSessionSummary: String = "No capture yet"
     public var frameCount: UInt64 = 0
     public var frames: [FrameRow] = []
@@ -118,6 +124,8 @@ public final class AppModel {
 
     /// Shown for every signal that is not decoded from the loaded frames.
     public static let signalPackReason = "Not decoded yet: needs a vehicle signal pack"
+    /// A profile field the core returned as null.
+    public static let profileMissing = "Not in vehicle profile"
     /// Shown before the user has asked anything.
     public static let observingIntroduction = "I'm observing. Questions arrive in a later phase."
     /// The only assistant reply until a real assistant exists.
@@ -133,6 +141,16 @@ public final class AppModel {
     /// Last path component of the loaded fixture. Nil until a replay is loaded.
     public var loadedFixtureName: String?
     public var moduleMap: ModuleMap?
+    /// Selected vehicle from `vehicle.get_profile`. Nil until the core answers.
+    public private(set) var vehicle: VehicleRecord?
+    public var inspected: InspectedReading?
+    public var rightColumnMode: RightColumnMode = .ask
+    public var rightColumnVisible: Bool = true
+    public var palettePresented: Bool = false
+    /// Text the command palette opens with. Empty shows every command.
+    public var paletteQuery: String = ""
+    /// Replay Lab is a Developer destination. Off until Settings turns it on.
+    public var developerMode: Bool = false
     /// Bitrate from the session row that this replay created, in bit/s.
     public private(set) var sessionBitrateBps: UInt64?
     public var isStreamPaused: Bool = false
@@ -192,8 +210,154 @@ public final class AppModel {
 
     public var isConnected: Bool { ipcState == .connected }
 
+    /// Distinct arbitration IDs in the held frames. Counted, not decoded.
+    public var idsSeen: Reading {
+        guard !frames.isEmpty else { return .unavailable("No frames loaded") }
+        return Reading(
+            value: Double(BusActivity.distinctIds(frames)),
+            provenance: .recorded,
+            source: ReadingSource(definition: "distinct arbitration IDs"),
+            state: .unknown
+        )
+    }
+
+    /// Frames per arbitration ID on one time axis, for the bus trace.
+    public var busLanes: [BusLane] { BusActivity.lanes(frames) }
+
+    /// Maya's one-line status under the Home greeting. First person, and every
+    /// claim in it is a fact the model holds (PRD §9.1). It never describes a signal.
+    public var statusLine: String {
+        switch ipcState {
+        case .connecting:
+            return "I'm starting my core."
+        case .disconnected, .error:
+            return "I can't reach my core, so I'm not reading anything right now."
+        case .connected:
+            guard let name = loadedFixtureName else {
+                return "I'm not connected to a car or a recording. Load a replay and I'll listen."
+            }
+            let ids = BusActivity.distinctIds(frames)
+            let frameWord = frames.count == 1 ? "frame" : "frames"
+            let idWord = ids == 1 ? "ID" : "IDs"
+            return "I'm listening to a replay of \(name): \(frames.count) \(frameWord) from \(ids) \(idWord). I can't decode signals until I have a signal pack."
+        }
+    }
+
+    /// Daemon not running, or it exited. Connecting is not offline.
+    public var coreOffline: Bool {
+        switch ipcState {
+        case .disconnected, .error: return true
+        case .connecting, .connected: return false
+        }
+    }
+
+    /// The floating ask bar hides while the right column is already the Ask composer.
+    public var showsFloatingAskBar: Bool {
+        !(rightColumnVisible && rightColumnMode == .ask)
+    }
+
+    /// Core is up, and neither a fixture nor an adapter session is loaded.
+    public var showsNotConnected: Bool {
+        isConnected && loadedFixtureName == nil
+    }
+
+    public var connectionPillLabel: String {
+        switch ipcState {
+        case .connecting: return "Connecting"
+        case .disconnected, .error: return "Core offline"
+        case .connected:
+            if let loadedFixtureName { return "Replay · \(loadedFixtureName)" }
+            return "Not connected"
+        }
+    }
+
+    public var nicknameReading: Reading { profileText(vehicle?.nickname) }
+    public var makeReading: Reading { profileText(vehicle?.make) }
+    public var modelReading: Reading { profileText(vehicle?.model) }
+    public var generationReading: Reading { profileText(vehicle?.generation) }
+    public var modelYearReading: Reading { profileText(vehicle?.modelYear.map(String.init)) }
+    public var engineReading: Reading { profileText(vehicle?.engine) }
+    public var transmissionReading: Reading { profileText(vehicle?.transmission) }
+    public var platformReading: Reading { profileText(vehicle?.platform) }
+    public var profileKindReading: Reading { profileText(vehicle?.profileKind) }
+
+    /// Opens the Inspector on a live key. The panel reads `inspectedReading`, which
+    /// resolves the key again, so a later fixture load updates the same panel.
+    public func inspect(_ key: ReadingKey, label: String) {
+        inspected = InspectedReading(key: key, label: label)
+        rightColumnMode = .inspector
+        rightColumnVisible = true
+    }
+
+    /// Fallback for a value that has no key. The stored reading does not track updates.
+    public func inspect(label: String, reading: Reading) {
+        inspect(.frozen(reading), label: label)
+    }
+
+    public func reading(for key: ReadingKey) -> Reading {
+        switch key {
+        case .batteryVoltage: return batteryVoltage
+        case .coolantTemp: return coolantTemp
+        case .oilTemp: return oilTemp
+        case .activeDtcs: return activeDtcs
+        case .rxRate: return rxRate
+        case .busLoad: return busLoad
+        case .sessionBitrate: return sessionBitrate
+        case .idsSeen: return idsSeen
+        case .profile(let field): return profileReading(field)
+        case .undecoded(let unit): return undecoded(unit: unit)
+        case .frozen(let reading): return reading
+        }
+    }
+
+    /// The Inspector's current value. Nil when nothing is selected.
+    public var inspectedReading: Reading? {
+        inspected.map { reading(for: $0.key) }
+    }
+
+    private func profileReading(_ field: ProfileField) -> Reading {
+        switch field {
+        case .nickname: return nicknameReading
+        case .make: return makeReading
+        case .model: return modelReading
+        case .generation: return generationReading
+        case .modelYear: return modelYearReading
+        case .engine: return engineReading
+        case .transmission: return transmissionReading
+        case .platform: return platformReading
+        case .profileKind: return profileKindReading
+        }
+    }
+
+    /// Opens Ask Maya. A non-empty query is sent through the honest reply path.
+    public func showAsk(query: String? = nil) {
+        if let query {
+            sendCopilotQuery(query)
+        }
+        rightColumnMode = .ask
+        rightColumnVisible = true
+        palettePresented = false
+    }
+
+    public func applyVehicle(_ record: VehicleRecord?) {
+        vehicle = record
+    }
+
+    private func profileText(_ value: String?) -> Reading {
+        guard vehicle != nil else { return .unavailable(connectionPillLabel) }
+        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !trimmed.isEmpty else { return .unavailable(Self.profileMissing) }
+        return Reading(
+            text: trimmed,
+            provenance: .reference,
+            source: ReadingSource(definition: "vehicle.get_profile"),
+            state: .inactive
+        )
+    }
+
     /// Find the daemon and connect with persistent storage. Used on app launch.
     public func connectAutomatically() async {
+        ipcState = .connecting
         let root = CoreLocator.repoRoot()
         guard let binary = CoreLocator.daemonBinary(repoRoot: root) else {
             ipcState = .error("maya-daemon not found; run `cargo build -p maya-daemon` in core/ or set MAYA_DAEMON")
@@ -220,7 +384,7 @@ public final class AppModel {
             ipcState = core.state
             coreVersion = hello.coreVersion
             writeCapable = hello.writeCapable
-            connectedSubtitle = "2018 Škoda Octavia L&K • Core online • simulator/replay only"
+            connectedSubtitle = "Core online"
             await refresh()
         } catch {
             core.stop()
@@ -232,6 +396,7 @@ public final class AppModel {
         core.shutdown()
         ipcState = .disconnected
         moduleMap = nil
+        applyVehicle(nil)
         frames = []
         frameCount = 0
         loadedFixtureName = nil
@@ -244,12 +409,18 @@ public final class AppModel {
     public func refresh() async {
         let core = self.core
         do {
-            let (fixtures, sessions, moduleMap) = try await Task.detached {
-                (try core.listFixtures(), try core.sessions(), try core.moduleMap())
+            let (fixtures, sessions, moduleMap, vehicle) = try await Task.detached {
+                (
+                    try core.listFixtures(),
+                    try core.sessions(),
+                    try core.moduleMap(),
+                    try core.vehicleProfile()
+                )
             }.value
             self.fixtures = fixtures
             self.sessions = sessions
             self.moduleMap = moduleMap
+            applyVehicle(vehicle)
             lastError = nil
         } catch {
             lastError = error.localizedDescription
@@ -297,7 +468,7 @@ public final class AppModel {
             )
         }
         connection = .replay
-        connectedSubtitle = "2018 Škoda Octavia L&K • Replay"
+        connectedSubtitle = "Replay"
         lastSessionSummary = "Replay \(name): \(status.frameCount) RX frames • listen-only"
         loadedFixtureName = name
         sessionBitrateBps = bitrateBps
