@@ -151,6 +151,13 @@ public final class AppModel {
     public var paletteQuery: String = ""
     /// Replay Lab is a Developer destination. Off until Settings turns it on.
     public var developerMode: Bool = false
+    /// What the owner wants to be called in the Home greeting. Stored on this Mac only.
+    public var ownerName: String = UserDefaults.standard.string(forKey: AppModel.ownerNameKey) ?? "" {
+        didSet { UserDefaults.standard.set(ownerName, forKey: Self.ownerNameKey) }
+    }
+    public static let ownerNameKey = "maya.ownerName"
+    /// Real events from this run, newest first. Nothing here is synthesised.
+    public private(set) var activity: [ActivityEvent] = []
     /// Bitrate from the session row that this replay created, in bit/s.
     public private(set) var sessionBitrateBps: UInt64?
     public var isStreamPaused: Bool = false
@@ -355,6 +362,12 @@ public final class AppModel {
         )
     }
 
+    /// Appends a real event. The list is capped so a long run stays light.
+    public func record(_ kind: ActivityEvent.Kind, detail: String?, at date: Date = Date()) {
+        activity.insert(ActivityEvent(kind: kind, detail: detail, date: date), at: 0)
+        if activity.count > 50 { activity.removeLast(activity.count - 50) }
+    }
+
     /// Find the daemon and connect with persistent storage. Used on app launch.
     public func connectAutomatically() async {
         ipcState = .connecting
@@ -385,16 +398,19 @@ public final class AppModel {
             coreVersion = hello.coreVersion
             writeCapable = hello.writeCapable
             connectedSubtitle = "Core online"
+            record(.coreConnected, detail: "maya-core \(hello.coreVersion)")
             await refresh()
         } catch {
             core.stop()
             ipcState = .error(error.localizedDescription)
+            record(.coreUnreachable, detail: error.localizedDescription)
         }
     }
 
     public func disconnect() {
         core.shutdown()
         ipcState = .disconnected
+        record(.coreDisconnected, detail: nil)
         moduleMap = nil
         applyVehicle(nil)
         frames = []
@@ -472,6 +488,11 @@ public final class AppModel {
         lastSessionSummary = "Replay \(name): \(status.frameCount) RX frames • listen-only"
         loadedFixtureName = name
         sessionBitrateBps = bitrateBps
+        let frameWord = status.frameCount == 1 ? "frame" : "frames"
+        record(.replayLoaded, detail: "\(name) · \(status.frameCount) \(frameWord)")
+        if let session = status.sessionId {
+            record(.sessionRecorded, detail: "Session \(session.prefix(8))")
+        }
         // Voltages, temperatures and DTC counts are not decoded from raw frames.
         batteryVoltage = .unavailable(Self.signalPackReason, unit: "V")
         coolantTemp = .unavailable(Self.signalPackReason, unit: "°C")

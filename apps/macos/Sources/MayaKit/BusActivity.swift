@@ -52,3 +52,44 @@ public enum Greeting {
         }
     }
 }
+
+extension Greeting {
+    /// "Good evening, Harsha" when a name is set, "Good evening" otherwise.
+    public static func text(hour: Int, name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? text(hour: hour) : "\(text(hour: hour)), \(trimmed)"
+    }
+}
+
+/// One thing that really happened in this run, for Home's Recent activity.
+public struct ActivityEvent: Identifiable, Equatable, Sendable {
+    public enum Kind: String, Sendable {
+        case coreConnected
+        case coreUnreachable
+        case coreDisconnected
+        case replayLoaded
+        case sessionRecorded
+
+        public var title: String {
+            switch self {
+            case .coreConnected: return "Core connected"
+            case .coreUnreachable: return "Core unreachable"
+            case .coreDisconnected: return "Core disconnected"
+            case .replayLoaded: return "Replay loaded"
+            case .sessionRecorded: return "Session recorded"
+            }
+        }
+    }
+
+    public let id: UUID
+    public let kind: Kind
+    public let detail: String?
+    public let date: Date
+
+    public init(id: UUID = UUID(), kind: Kind, detail: String?, date: Date) {
+        self.id = id
+        self.kind = kind
+        self.detail = detail
+        self.date = date
+    }
+}

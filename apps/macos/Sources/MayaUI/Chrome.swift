@@ -84,6 +84,7 @@ public extension View {
 
 public struct QuietButtonStyle: ButtonStyle {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
 
     public init() {}
 
@@ -92,10 +93,10 @@ public struct QuietButtonStyle: ButtonStyle {
         let shape = RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous)
         configuration.label
             .font(MayaType.bodyEmphasis)
-            .foregroundStyle(palette.text)
+            .foregroundStyle(isEnabled ? palette.text : palette.faint)
             .padding(.horizontal, MayaSpace.s12)
             .padding(.vertical, 5)
-            .background(configuration.isPressed ? palette.hover : palette.raised, in: shape)
+            .background(configuration.isPressed ? palette.hover : palette.raised.opacity(isEnabled ? 1 : 0.5), in: shape)
             .overlay(shape.strokeBorder(palette.hairline, lineWidth: 1))
     }
 }

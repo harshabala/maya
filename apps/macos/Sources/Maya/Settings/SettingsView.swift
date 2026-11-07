@@ -16,6 +16,21 @@ struct SettingsView: View {
                     .foregroundStyle(palette.text)
                 Card {
                     VStack(alignment: .leading, spacing: MayaSpace.s12) {
+                        SectionHeader("You", subtitle: "Used in the Home greeting. Stored on this Mac only.", systemImage: "person")
+                        TextField("Your name", text: $model.ownerName)
+                            .textFieldStyle(.plain)
+                            .font(MayaType.body)
+                            .foregroundStyle(palette.text)
+                            .padding(.horizontal, MayaSpace.s12)
+                            .padding(.vertical, 7)
+                            .mayaControlChrome()
+                            .frame(maxWidth: 320)
+                            .accessibilityLabel("Your name")
+                    }
+                    .padding(MayaSpace.s16)
+                }
+                Card {
+                    VStack(alignment: .leading, spacing: MayaSpace.s12) {
                         SectionHeader("Developer")
                             .padding(.horizontal, MayaSpace.s12)
                             .padding(.top, MayaSpace.s12)
@@ -32,7 +47,7 @@ struct SettingsView: View {
                     }
                 }
                 Card {
-                    EmptyState(reason: "Vehicle nickname, units, appearance and backup are not editable in this phase. The name you see comes from the vehicle profile.")
+                    EmptyState(reason: "Vehicle nickname, units, appearance and backup are not editable in this phase. The vehicle name comes from the vehicle profile.")
                 }
             }
             .padding(MayaSpace.s16)
