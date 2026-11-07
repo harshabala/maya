@@ -45,7 +45,8 @@ struct ShellCommands: Commands {
             Button("Command Palette") { model.palettePresented = true }
                 .keyboardShortcut("k", modifiers: .command)
             Button(model.rightColumnVisible ? "Hide Inspector" : "Show Inspector") {
-                model.rightColumnVisible.toggle()
+                // The canvas reflows as the column slides in, rather than being covered (PRD §11).
+                withAnimation(MayaMotion.screen) { model.rightColumnVisible.toggle() }
             }
             .keyboardShortcut("i", modifiers: [.command, .option])
         }

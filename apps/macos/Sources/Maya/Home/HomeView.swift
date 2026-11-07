@@ -13,24 +13,20 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: MayaSpace.s20) {
                 GreetingBand()
                     .mayaAppear(0)
-                BusActivityHero()
+                VehicleHero()
                     .mayaAppear(1)
+                BusActivityHero()
+                    .mayaAppear(2)
                 HStack(alignment: .top, spacing: MayaSpace.s16) {
                     PendingSignalsCard()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    VehicleCard()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .mayaAppear(2)
-                HStack(alignment: .top, spacing: MayaSpace.s16) {
-                    ControllerTopologyCard()
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     RecentActivityCard()
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .mayaAppear(3)
+                ControllerTopologyCard()
+                    .mayaAppear(4)
             }
             .padding(.horizontal, MayaSpace.s24)
             .padding(.top, MayaSpace.s24)
@@ -53,7 +49,7 @@ struct GreetingBand: View {
             LotusGlyph(size: 30, mood: model.coreOffline ? .absent : .present, drawsIn: true)
                 .padding(.top, 6)
             VStack(alignment: .leading, spacing: 6) {
-                Text(Greeting.text(hour: Calendar.current.component(.hour, from: Date())))
+                Text(Greeting.text(hour: Calendar.current.component(.hour, from: Date()), name: model.ownerName))
                     .font(MayaType.display)
                     .foregroundStyle(palette.text)
                 Text(model.statusLine)
@@ -198,49 +194,95 @@ struct PendingSignalsCard: View {
 
 // MARK: - Vehicle
 
-struct VehicleCard: View {
+/// Until the 3D twin exists: the car's name, what Maya knows about it, how it is
+/// connected, and the three things you can do from here. No stock photography.
+struct VehicleHero: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
-        Card {
-            VStack(alignment: .leading, spacing: MayaSpace.s8) {
-                SectionHeader("Vehicle", subtitle: "From the vehicle profile", systemImage: "car.side")
-                    .padding(.horizontal, MayaSpace.s16)
-                    .padding(.top, MayaSpace.s16)
-                    .padding(.bottom, MayaSpace.s4)
-                VStack(spacing: 0) {
-                    KVRow(label: "Name", reading: model.nicknameReading, key: .profile(.nickname))
-                    hairline(palette)
-                    KVRow(label: "Model", reading: modelLine, key: .profile(.model))
-                    hairline(palette)
-                    KVRow(label: "Engine", reading: model.engineReading, key: .profile(.engine))
-                    hairline(palette)
-                    KVRow(label: "Transmission", reading: model.transmissionReading, key: .profile(.transmission))
-                    hairline(palette)
-                    KVRow(label: "Platform", reading: model.platformReading, key: .profile(.platform))
+        Card(role: .hero) {
+            HStack(alignment: .center, spacing: MayaSpace.s24) {
+                ZStack {
+                    Circle()
+                        .fill(RadialGradient(colors: [palette.lotus.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: 60))
+                        .frame(width: 120, height: 120)
+                    Circle()
+                        .strokeBorder(palette.lotus.opacity(0.25), lineWidth: 1)
+                        .frame(width: 76, height: 76)
+                    LotusGlyph(size: 38, mood: model.coreOffline ? .absent : .present)
                 }
-                .padding(.horizontal, MayaSpace.s8)
-                .padding(.bottom, MayaSpace.s8)
+                .frame(width: 104, height: 104)
+                VStack(alignment: .leading, spacing: MayaSpace.s8) {
+                    Text(model.nicknameReading.isAvailable ? model.nicknameReading.displayText : "No vehicle profile")
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundStyle(model.nicknameReading.isAvailable ? palette.text : palette.muted)
+                        .onTapGesture { model.inspect(.profile(.nickname), label: "Vehicle") }
+                    if let line = identityLine {
+                        Text(line)
+                            .font(MayaType.body)
+                            .foregroundStyle(palette.muted)
+                    }
+                    StatusCapsule(model.connectionPillLabel, color: connectionColor, pulsing: model.loadedFixtureName != nil)
+                        .padding(.top, MayaSpace.s4)
+                }
+                Spacer(minLength: MayaSpace.s16)
+                QuickActions()
             }
+            .padding(MayaSpace.s20)
         }
     }
 
-    /// "2018 Skoda Octavia" when the profile has them; the model reading otherwise.
-    private var modelLine: Reading {
-        let parts = [model.modelYearReading, model.makeReading, model.modelReading].filter(\.isAvailable)
-        guard parts.count > 1 else { return model.modelReading }
-        return Reading(
-            text: parts.map(\.displayText).joined(separator: " "),
-            provenance: .reference,
-            source: ReadingSource(definition: "vehicle.get_profile"),
-            state: .inactive
-        )
+    /// "2018 Skoda Octavia · 1.8 TSI · 7-speed DSG / DQ200 family" from whatever the profile has.
+    private var identityLine: String? {
+        let car = [model.modelYearReading, model.makeReading, model.modelReading]
+            .filter(\.isAvailable).map(\.displayText).joined(separator: " ")
+        let parts = ([car] + [model.engineReading, model.transmissionReading].filter(\.isAvailable).map(\.displayText))
+            .filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    private func hairline(_ palette: MayaPalette) -> some View {
-        Rectangle().fill(palette.hairline).frame(height: 1).padding(.horizontal, MayaSpace.s8)
+    private var connectionColor: Color {
+        if model.coreOffline { return MayaPalette.fault }
+        if model.loadedFixtureName != nil { return MayaPalette.watch }
+        return MayaPalette.info
+    }
+}
+
+/// Load replay, Start recording (honestly disabled), and the developer monitor.
+struct QuickActions: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = MayaPalette(colorScheme)
+        VStack(alignment: .trailing, spacing: MayaSpace.s8) {
+            Button {
+                model.paletteQuery = "fixture"
+                model.palettePresented = true
+            } label: {
+                Label("Load replay", systemImage: "play.circle")
+            }
+            .buttonStyle(LotusButtonStyle())
+            .disabled(!model.isConnected)
+            Button {
+                model.selection = .liveData
+            } label: {
+                Label("Open CAN monitor", systemImage: "waveform.path.ecg")
+            }
+            .buttonStyle(QuietButtonStyle())
+            Button {} label: {
+                Label("Start recording", systemImage: "record.circle")
+            }
+            .buttonStyle(QuietButtonStyle())
+            .disabled(true)
+            .help("Recording needs an adapter. This phase reads recordings only.")
+            Text("Recording needs an adapter")
+                .font(MayaType.caption)
+                .foregroundStyle(palette.faint)
+        }
+        .fixedSize()
     }
 }
 
@@ -303,30 +345,74 @@ struct RecentActivityCard: View {
         let palette = MayaPalette(colorScheme)
         Card {
             VStack(alignment: .leading, spacing: MayaSpace.s12) {
-                SectionHeader("Recent activity", systemImage: "clock")
-                if let name = model.loadedFixtureName {
-                    HStack(alignment: .top, spacing: MayaSpace.s12) {
-                        Circle()
-                            .fill(MayaPalette.watch)
-                            .frame(width: 7, height: 7)
-                            .padding(.top, 5)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Replay loaded")
-                                .font(MayaType.bodyEmphasis)
-                                .foregroundStyle(palette.text)
-                            Text(name)
-                                .font(MayaType.code)
-                                .foregroundStyle(palette.muted)
+                SectionHeader("Recent activity", subtitle: "Events from this session", systemImage: "clock")
+                if model.activity.isEmpty {
+                    Text("Connections, recordings and faults will collect here as they happen.")
+                        .font(MayaType.body)
+                        .foregroundStyle(palette.faint)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(model.activity.prefix(5).enumerated()), id: \.element.id) { index, event in
+                            ActivityRow(event: event, last: index == min(model.activity.count, 5) - 1)
                         }
                     }
                 }
-                Text("Connections, scans and faults will collect here as they happen.")
-                    .font(MayaType.body)
-                    .foregroundStyle(palette.faint)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(MayaSpace.s16)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// A timeline row: a dot on a hairline spine, the event, its detail and its time.
+struct ActivityRow: View {
+    var event: ActivityEvent
+    var last: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = MayaPalette(colorScheme)
+        HStack(alignment: .top, spacing: MayaSpace.s12) {
+            VStack(spacing: 0) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 7, height: 7)
+                    .padding(.top, 5)
+                if !last {
+                    Rectangle().fill(palette.hairlineStrong).frame(width: 1).frame(maxHeight: .infinity)
+                }
+            }
+            .frame(width: 7)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(event.kind.title)
+                        .font(MayaType.bodyEmphasis)
+                        .foregroundStyle(palette.text)
+                    Spacer()
+                    Text(event.date, style: .time)
+                        .font(MayaType.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(palette.faint)
+                }
+                if let detail = event.detail {
+                    Text(detail)
+                        .font(MayaType.caption)
+                        .foregroundStyle(palette.muted)
+                        .lineLimit(2)
+                }
+            }
+            .padding(.bottom, last ? 0 : MayaSpace.s12)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var color: Color {
+        switch event.kind {
+        case .coreConnected: return MayaPalette.ok
+        case .coreUnreachable: return MayaPalette.fault
+        case .coreDisconnected: return MayaPalette.info
+        case .replayLoaded, .sessionRecorded: return MayaPalette.watch
         }
     }
 }

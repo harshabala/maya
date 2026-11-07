@@ -20,7 +20,13 @@ struct MainCanvas: View {
                                 .padding(.horizontal, MayaSpace.s24)
                                 .padding(.top, MayaSpace.s16)
                         }
-                        destination
+                        Group {
+                            if model.ipcState == .connecting {
+                                ConnectingSkeleton()
+                            } else {
+                                destination
+                            }
+                        }
                             .id(model.selection)
                             .transition(
                                 reduceMotion
@@ -172,5 +178,26 @@ struct Page<Content: View>: View {
             .frame(maxWidth: 1180, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+    }
+}
+
+/// Shown while the core starts: the shape of Home, shimmering, with no numbers in it.
+struct ConnectingSkeleton: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: MayaSpace.s20) {
+            SkeletonBlock(height: 34).frame(width: 280)
+            SkeletonBlock(height: 18).frame(width: 520)
+            SkeletonBlock(height: 140, radius: MayaRadius.hero)
+            SkeletonBlock(height: 300, radius: MayaRadius.hero)
+            HStack(spacing: MayaSpace.s16) {
+                SkeletonBlock(height: 180, radius: MayaRadius.card)
+                SkeletonBlock(height: 180, radius: MayaRadius.card)
+            }
+        }
+        .padding(MayaSpace.s24)
+        .frame(maxWidth: 1180, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Starting the core")
     }
 }
