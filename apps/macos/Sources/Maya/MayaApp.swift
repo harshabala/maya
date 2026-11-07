@@ -21,6 +21,13 @@ struct MayaApp: App {
                 .frame(minWidth: 1100, minHeight: 700)
                 .environment(model)
                 .task {
+                    #if DEBUG
+                    if let dir = ProcessInfo.processInfo.environment["MAYA_SNAPSHOT_DIR"], !dir.isEmpty {
+                        await captureReview(model, directory: dir)
+                        NSApplication.shared.terminate(nil)
+                        return
+                    }
+                    #endif
                     await model.connectAutomatically()
                     if model.frames.isEmpty, let idle = model.fixtures.first(where: { $0.hasSuffix("mqb-idle.jsonl") }) ?? model.fixtures.first {
                         await model.loadFixture(idle)
@@ -31,6 +38,98 @@ struct MayaApp: App {
                 }
         }
         .windowStyle(.automatic)
+        .windowToolbarStyle(.unified)
+        .commands { ShellCommands(model: model) }
         .defaultSize(width: 1280, height: 820)
     }
 }
+
+#if DEBUG
+@MainActor
+private func captureReview(_ model: AppModel, directory: String) async {
+    let dark = NSAppearance(named: .darkAqua)
+    NSApp.appearance = dark
+    await model.connectAutomatically()
+    guard let idle = model.fixtures.first(where: { $0.hasSuffix("mqb-idle.jsonl") }) ?? model.fixtures.first else {
+        fputs("snapshot no fixture\n", stderr)
+        return
+    }
+    await model.loadFixture(idle)
+    model.selection = .overview
+    model.palettePresented = false
+    model.rightColumnMode = .ask
+    model.rightColumnVisible = true
+    capture(directory, "review-home-replay")
+
+    for item in [SidebarItem.health, .liveData, .faults, .modules, .trips, .settings] {
+        model.selection = item
+        capture(directory, "screen-\(item.rawValue.replacingOccurrences(of: " ", with: "-").lowercased())")
+    }
+    model.selection = .overview
+
+    model.palettePresented = true
+    capture(directory, "review-palette")
+    model.palettePresented = false
+
+    model.inspect(.coolantTemp, label: "Coolant")
+    capture(directory, "review-inspector-unavailable")
+
+    model.inspect(.rxRate, label: "CAN RX rate")
+    capture(directory, "review-inspector-1000")
+
+    let gap = 2_000_000
+    let spaced = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("maya-spaced-2ms.jsonl")
+    let text = """
+    {"schema_version":1,"kind":"maya.raw_can","write_capable":false}
+    {"timestamp_ns":0,"direction":"rx","channel":"obd_can","arbitration_id":256,"extended":false,"dlc":8,"data_hex":"0000000000000000","remote":false}
+    {"timestamp_ns":\(gap),"direction":"rx","channel":"obd_can","arbitration_id":256,"extended":false,"dlc":8,"data_hex":"0000000000000000","remote":false}
+    """
+    try? text.write(to: spaced, atomically: true, encoding: .utf8)
+    await model.loadFixture(spaced.path)
+    capture(directory, "review-inspector-500")
+
+    model.showAsk(query: "What is coolant doing")
+    capture(directory, "review-ask")
+
+    NSApp.appearance = NSAppearance(named: .aqua)
+    model.rightColumnMode = .ask
+    model.rightColumnVisible = true
+    capture(directory, "review-light-home")
+
+    model.disconnect()
+    model.ipcState = .error("maya-daemon is not running")
+    model.selection = .overview
+    capture(directory, "review-core-offline")
+}
+
+@MainActor
+private func capture(_ directory: String, _ name: String) {
+    let dir = URL(fileURLWithPath: directory, isDirectory: true)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    pumpRunLoop(times: 16)
+    let windows = NSApp.windows.filter { ($0.contentView?.bounds.width ?? 0) > 400 }
+    guard let window = windows.max(by: { $0.frame.width < $1.frame.width }) else {
+        fputs("snapshot no window \(name)\n", stderr)
+        return
+    }
+    window.appearance = NSApp.appearance
+    window.setFrame(NSRect(x: 40, y: 40, width: 1280, height: 860), display: true)
+    window.makeKeyAndOrderFront(nil)
+    pumpRunLoop(times: 30)
+    guard let frameView = window.contentView?.superview else { return }
+    frameView.layoutSubtreeIfNeeded()
+    let bounds = frameView.bounds
+    guard let cached = frameView.bitmapImageRepForCachingDisplay(in: bounds) else { return }
+    frameView.cacheDisplay(in: bounds, to: cached)
+    guard let png = cached.representation(using: .png, properties: [:]) else { return }
+    try? png.write(to: dir.appendingPathComponent("\(name).png"))
+    fputs("snapshot wrote \(name) \(Int(bounds.width))x\(Int(bounds.height)) \(png.count)\n", stderr)
+}
+
+@MainActor
+private func pumpRunLoop(times: Int) {
+    for _ in 0..<times {
+        RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05))
+    }
+}
+#endif

@@ -13,14 +13,14 @@ struct FaultsView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: MayaSpace.s4) {
                         Text("Diagnostic trouble codes")
-                            .font(MayaType.headline)
+                            .font(MayaType.title)
                             .foregroundStyle(palette.text)
-                        Text("Fault memory is not read in this phase. There is no DTC count to show.")
+                        Text("Fault memory is not read in this phase, and freeze-frame values need a vehicle signal pack.")
                             .font(MayaType.body)
                             .foregroundStyle(palette.muted)
                     }
                     Spacer()
-                    ValueView(reading: model.activeDtcs, label: "Active faults", scale: .inline)
+                    ValueView(reading: model.activeDtcs, label: "Active faults", scale: .inline, key: .activeDtcs)
                 }
                 Card {
                     VStack(alignment: .leading, spacing: 0) {
@@ -35,17 +35,16 @@ struct FaultsView: View {
                         SectionHeader("Freeze-frame parameters")
                             .padding(.horizontal, MayaSpace.s12)
                             .padding(.top, MayaSpace.s12)
-                        KVRow(label: "Engine speed at capture", reading: model.undecoded(unit: "RPM"))
+                        KVRow(label: "Engine speed at capture", reading: model.undecoded(unit: "RPM"), key: .undecoded(unit: "RPM"), showsReason: false)
                         Rectangle().fill(palette.hairline).frame(height: 1)
-                        KVRow(label: "Coolant temperature", reading: model.coolantTemp)
+                        KVRow(label: "Coolant temperature", reading: model.coolantTemp, key: .coolantTemp, showsReason: false)
                         Rectangle().fill(palette.hairline).frame(height: 1)
-                        KVRow(label: "High pressure fuel rail", reading: model.undecoded(unit: "bar"))
+                        KVRow(label: "High pressure fuel rail", reading: model.undecoded(unit: "bar"), key: .undecoded(unit: "bar"), showsReason: false)
                     }
                     .padding(.bottom, MayaSpace.s8)
                 }
             }
             .padding(MayaSpace.s16)
         }
-        .background(palette.background)
     }
 }

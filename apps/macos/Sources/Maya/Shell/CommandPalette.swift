@@ -9,6 +9,7 @@ struct CommandPalette: View {
     @State private var query = ""
     @State private var index = 0
     @State private var monitor: Any?
+    @State private var shown = false
     @FocusState private var focused: Bool
 
     private var commands: [PaletteCommand] {
@@ -23,46 +24,78 @@ struct CommandPalette: View {
     var body: some View {
         let palette = MayaPalette(colorScheme)
         let rows = commands
-        ZStack {
-            palette.background.opacity(0.45)
+        ZStack(alignment: .top) {
+            Color.black.opacity(colorScheme == .dark ? 0.45 : 0.18)
                 .ignoresSafeArea()
                 .onTapGesture { model.palettePresented = false }
-            Card {
-                VStack(alignment: .leading, spacing: 0) {
-                    TextField("Search destinations, fixtures, or ask Maya", text: $query)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: MayaSpace.s12) {
+                    LotusGlyph(size: 16)
+                    TextField("Search destinations, recordings, or ask Maya", text: $query)
                         .textFieldStyle(.plain)
-                        .font(MayaType.body)
+                        .font(.system(size: 15))
                         .foregroundStyle(palette.text)
                         .focused($focused)
-                        .padding(MayaSpace.s16)
                         .accessibilityLabel("Command palette search")
-                    Rectangle().fill(palette.hairline).frame(height: 1)
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 2) {
-                                ForEach(Array(rows.enumerated()), id: \.element.id) { offset, command in
-                                    commandRow(command, selected: offset == index, palette: palette)
-                                        .id(command.id)
-                                }
+                    Text("esc")
+                        .font(MayaType.caption)
+                        .foregroundStyle(palette.faint)
+                }
+                .padding(.horizontal, MayaSpace.s16)
+                .frame(height: 52)
+                Rectangle().fill(palette.hairline).frame(height: 1)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 1) {
+                            ForEach(Array(rows.enumerated()), id: \.element.id) { offset, command in
+                                commandRow(command, selected: offset == index, palette: palette)
+                                    .id(command.id)
                             }
-                            .padding(MayaSpace.s8)
                         }
-                        .frame(maxHeight: 320)
-                        .onChange(of: index) { _, newValue in
-                            guard rows.indices.contains(newValue) else { return }
-                            proxy.scrollTo(rows[newValue].id, anchor: .center)
-                        }
+                        .padding(MayaSpace.s8)
+                        .animation(.snappy(duration: 0.18), value: rows.map(\.id))
+                    }
+                    .frame(maxHeight: 340)
+                    .onChange(of: index) { _, newValue in
+                        guard rows.indices.contains(newValue) else { return }
+                        proxy.scrollTo(rows[newValue].id, anchor: .center)
                     }
                 }
+                Rectangle().fill(palette.hairline).frame(height: 1)
+                HStack(spacing: MayaSpace.s16) {
+                    hint("↑↓", "move")
+                    hint("↩", "open")
+                    Spacer()
+                    Text("Maya is read-only")
+                }
+                .font(MayaType.caption)
+                .foregroundStyle(palette.faint)
+                .padding(.horizontal, MayaSpace.s16)
+                .frame(height: 32)
             }
-            .frame(width: 560)
+            .frame(width: 600)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: MayaRadius.hero, style: .continuous))
+            .background(palette.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: MayaRadius.hero, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: MayaRadius.hero, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(colors: [palette.lip, palette.hairlineStrong], startPoint: .top, endPoint: .bottom),
+                        lineWidth: 1
+                    )
+            )
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.55 : 0.18), radius: 40, y: 20)
+            .scaleEffect(shown ? 1 : 0.98)
+            .opacity(shown ? 1 : 0)
+            .padding(.top, 96)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Command palette")
         }
         .onAppear {
             query = model.paletteQuery
+            model.paletteQuery = ""
             focused = true
             installMonitor()
+            withAnimation(MayaMotion.palette) { shown = true }
         }
         .onDisappear { removeMonitor() }
         .onChange(of: query) { _, _ in
@@ -70,27 +103,62 @@ struct CommandPalette: View {
         }
     }
 
+    private func hint(_ key: String, _ label: String) -> some View {
+        HStack(spacing: 4) {
+            Text(key)
+            Text(label)
+        }
+    }
+
+    private func icon(_ command: PaletteCommand) -> String {
+        switch command.action {
+        case .go(let item): return item.iconName
+        case .loadFixture: return "play.circle"
+        case .pauseStream: return model.isStreamPaused ? "play.fill" : "pause.fill"
+        case .ask: return "bubble.left"
+        }
+    }
+
     private func commandRow(_ command: PaletteCommand, selected: Bool, palette: MayaPalette) -> some View {
-        Button {
+        let isAsk: Bool = {
+            if case .ask = command.action { return true }
+            return false
+        }()
+        return Button {
             run(command)
         } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(command.title)
-                        .font(MayaType.body)
-                        .foregroundStyle(selected ? palette.lotus : palette.text)
-                    if let subtitle = command.subtitle {
-                        Text(subtitle)
-                            .font(MayaType.caption)
-                            .foregroundStyle(palette.faint)
+            HStack(spacing: MayaSpace.s12) {
+                Group {
+                    if isAsk {
+                        LotusGlyph(size: 14)
+                    } else {
+                        Image(systemName: icon(command))
+                            .font(.system(size: 13))
+                            .foregroundStyle(selected ? palette.lotus : palette.muted)
                     }
                 }
+                .frame(width: 20)
+                Text(command.title)
+                    .font(MayaType.body)
+                    .foregroundStyle(isAsk ? palette.lotus : palette.text)
+                    .lineLimit(1)
                 Spacer()
+                if let subtitle = command.subtitle {
+                    Text(subtitle)
+                        .font(MayaType.caption)
+                        .foregroundStyle(palette.faint)
+                }
+                if selected {
+                    Image(systemName: "return")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(palette.faint)
+                }
             }
             .padding(.horizontal, MayaSpace.s12)
-            .padding(.vertical, MayaSpace.s8)
+            .frame(height: 36)
             .frame(maxWidth: .infinity, alignment: .leading)
             .mayaSelectionChrome(isSelected: selected)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(command.title)

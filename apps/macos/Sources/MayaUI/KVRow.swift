@@ -6,21 +6,29 @@ public struct KVRow: View {
     private let text: String?
     private let reading: Reading?
     private let compact: Bool
+    private let key: ReadingKey?
+    private let showsReason: Bool
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(AppModel.self) private var model
+    @Environment(\.inspectReading) private var inspectReading
+    @Environment(\.inspectKey) private var inspectKey
 
     public init(label: String, value: String, compact: Bool = false) {
         self.label = label
         self.text = value
         self.reading = nil
         self.compact = compact
+        self.key = nil
+        self.showsReason = true
     }
 
-    public init(label: String, reading: Reading, compact: Bool = false) {
+    /// `showsReason: false` when a parent panel states the shared unavailable reason once.
+    public init(label: String, reading: Reading, compact: Bool = false, key: ReadingKey? = nil, showsReason: Bool = true) {
         self.label = label
         self.text = nil
         self.reading = reading
         self.compact = compact
+        self.key = key
+        self.showsReason = showsReason
     }
 
     public var body: some View {
@@ -32,13 +40,19 @@ public struct KVRow: View {
             Spacer(minLength: MayaSpace.s8)
             if let reading {
                 Button {
-                    model.inspect(label: label, reading: reading)
+                    if let key {
+                        inspectKey(key, label)
+                    } else {
+                        inspectReading(label, reading)
+                    }
                 } label: {
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(reading.displayText)
-                            .font(MayaType.code.monospacedDigit())
+                            .font(reading.value != nil ? MayaType.value(13) : MayaType.body)
                             .foregroundStyle(reading.isAvailable ? palette.text : palette.faint)
-                        if !reading.isAvailable, let reason = reading.unavailableReason {
+                            .multilineTextAlignment(.trailing)
+                            .contentTransition(.numericText())
+                        if showsReason, !reading.isAvailable, let reason = reading.unavailableReason {
                             Text(reason)
                                 .font(MayaType.caption)
                                 .foregroundStyle(palette.faint)
@@ -47,18 +61,21 @@ public struct KVRow: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .padding(.horizontal, MayaSpace.s4)
+                .padding(.vertical, 2)
+                .mayaHover(radius: 6)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(reading.accessibilityText(label: label))
                 .accessibilityHint("Opens the inspector")
             } else if let text {
                 Text(text)
-                    .font(compact ? MayaType.caption : MayaType.code)
+                    .font(compact ? MayaType.caption : MayaType.body)
                     .foregroundStyle(palette.text)
                     .multilineTextAlignment(.trailing)
                     .lineLimit(compact ? 2 : nil)
             }
         }
         .padding(.horizontal, compact ? MayaSpace.s4 : MayaSpace.s12)
-        .padding(.vertical, compact ? MayaSpace.s4 : MayaSpace.s8)
+        .padding(.vertical, compact ? MayaSpace.s4 : 7)
     }
 }

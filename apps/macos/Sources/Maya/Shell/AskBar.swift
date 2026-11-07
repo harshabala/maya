@@ -2,6 +2,8 @@ import MayaKit
 import MayaUI
 import SwiftUI
 
+/// Floating composer at the bottom of the canvas. Submitting opens Ask Maya in the
+/// right column, which then owns the conversation; this bar hides while it does.
 struct AskBar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
@@ -10,30 +12,33 @@ struct AskBar: View {
     var body: some View {
         let palette = MayaPalette(colorScheme)
         @Bindable var model = model
-        HStack(spacing: MayaSpace.s8) {
-            Text("Ask Maya")
-                .font(MayaType.caption)
-                .foregroundStyle(palette.lotus)
-            TextField("Ask about what is on screen", text: $model.omnibarQuery)
+        let empty = model.omnibarQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        HStack(spacing: MayaSpace.s12) {
+            LotusGlyph(size: 16, mood: model.coreOffline ? .absent : .present)
+            TextField("Ask Maya about what's on screen", text: $model.omnibarQuery)
                 .textFieldStyle(.plain)
                 .font(MayaType.body)
                 .foregroundStyle(palette.text)
                 .focused($focused)
                 .onSubmit { submit() }
                 .accessibilityLabel("Ask Maya")
-            Button("Ask") { submit() }
-                .buttonStyle(LotusButtonStyle())
-                .disabled(model.omnibarQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            SendButton(enabled: !empty) { submit() }
         }
-        .padding(.horizontal, MayaSpace.s16)
-        .padding(.vertical, MayaSpace.s12)
-        .frame(maxWidth: 560)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous))
+        .padding(.leading, MayaSpace.s16)
+        .padding(.trailing, MayaSpace.s8)
+        .frame(height: 44)
+        .frame(maxWidth: 600)
+        .background(.ultraThinMaterial, in: Capsule())
+        .background(palette.surface.opacity(0.6), in: Capsule())
         .overlay(
-            RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous)
-                .stroke(palette.hairline, lineWidth: 1)
+            Capsule().strokeBorder(
+                focused ? palette.lotus.opacity(0.6) : palette.hairlineStrong,
+                lineWidth: 1
+            )
         )
-        .padding(.bottom, MayaSpace.s12)
+        .shadow(color: focused ? palette.lotus.opacity(0.18) : .black.opacity(colorScheme == .dark ? 0.4 : 0.08), radius: focused ? 14 : 18, y: 6)
+        .animation(MayaMotion.hover, value: focused)
+        .padding(.bottom, MayaSpace.s16)
         .frame(maxWidth: .infinity)
     }
 
@@ -41,5 +46,28 @@ struct AskBar: View {
         let query = model.omnibarQuery
         model.omnibarQuery = ""
         model.showAsk(query: query)
+    }
+}
+
+/// Round gold send button. Dims, but stays visible, when there is nothing to send.
+struct SendButton: View {
+    var enabled: Bool
+    var action: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = MayaPalette(colorScheme)
+        Button(action: action) {
+            Image(systemName: "arrow.up")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(enabled ? Color(hex: 0x16130A) : palette.faint)
+                .frame(width: 28, height: 28)
+                .background(enabled ? palette.lotus : palette.raised, in: Circle())
+                .shadow(color: enabled ? palette.lotus.opacity(0.45) : .clear, radius: 6)
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel("Send")
+        .animation(MayaMotion.hover, value: enabled)
     }
 }

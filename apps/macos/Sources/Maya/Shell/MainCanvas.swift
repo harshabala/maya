@@ -6,38 +6,56 @@ struct MainCanvas: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        let palette = MayaPalette(colorScheme)
         VStack(spacing: 0) {
-            ToolbarView()
             Group {
                 if model.coreOffline {
                     CoreOfflineView()
                 } else {
-                    GeometryReader { geo in
-                        VStack(spacing: 0) {
-                            if model.showsNotConnected {
-                                NotConnectedCard()
-                                    .padding(.horizontal, MayaSpace.s16)
-                                    .padding(.top, MayaSpace.s16)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            destination
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .clipped()
-                            Color.clear
-                                .frame(height: MayaSpace.s32 + MayaSpace.s32 + MayaSpace.s16)
-                                .layoutPriority(1)
+                    VStack(spacing: 0) {
+                        if model.showsNotConnected, model.selection != .overview {
+                            NotConnectedCard()
+                                .padding(.horizontal, MayaSpace.s24)
+                                .padding(.top, MayaSpace.s16)
                         }
-                        .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
-                        .overlay(alignment: .bottom) { AskBar() }
+                        destination
+                            .id(model.selection)
+                            .transition(
+                                reduceMotion
+                                    ? .opacity
+                                    : .opacity.combined(with: .offset(y: 8))
+                            )
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    // Scroll content passes beneath the floating bar instead of stopping above it.
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if model.showsFloatingAskBar {
+                            AskBar()
+                                .padding(.top, MayaSpace.s24)
+                                .background(alignment: .bottom) {
+                                    // Content fades out beneath the bar instead of colliding with it.
+                                    LinearGradient(
+                                        colors: [MayaPalette(colorScheme).background.opacity(0), MayaPalette(colorScheme).background.opacity(0.92)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                    .allowsHitTesting(false)
+                                }
+                                .transition(.opacity.combined(with: .offset(y: 12)))
+                        }
                     }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion), value: model.selection)
+            .animation(MayaMotion.screen, value: model.showsFloatingAskBar)
             StatusBar()
         }
-        .background(palette.background)
+        .background(AmbientBackground())
+        .toolbar { ShellToolbar() }
+        .navigationTitle("")
     }
 
     @ViewBuilder
@@ -86,24 +104,73 @@ struct MainCanvas: View {
     }
 }
 
+/// A destination that exists but has no data source yet: what will appear, and what it needs.
 struct HonestDestination: View {
     var title: String
     var reason: String
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = MayaPalette(colorScheme)
+        VStack(spacing: MayaSpace.s16) {
+            ZStack {
+                Circle()
+                    .strokeBorder(palette.hairlineStrong, style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
+                    .frame(width: 88, height: 88)
+                Circle()
+                    .fill(palette.surface)
+                    .frame(width: 64, height: 64)
+                    .overlay(Circle().strokeBorder(palette.hairline, lineWidth: 1))
+                Image(systemName: model.selection.iconName)
+                    .font(.system(size: 22, weight: .light))
+                    .foregroundStyle(palette.muted)
+            }
+            Text(title)
+                .font(MayaType.title)
+                .foregroundStyle(palette.text)
+            Text(reason)
+                .font(MayaType.body)
+                .foregroundStyle(palette.muted)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 380)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(MayaSpace.s32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Shared page frame: a title band, generous gutters, and a readable maximum width.
+struct Page<Content: View>: View {
+    var title: String
+    var subtitle: String?
+    @ViewBuilder var content: Content
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
         ScrollView {
-            VStack(alignment: .leading, spacing: MayaSpace.s16) {
-                Text(title)
-                    .font(MayaType.headline)
-                    .foregroundStyle(palette.text)
-                Card {
-                    EmptyState(reason: reason)
+            VStack(alignment: .leading, spacing: MayaSpace.s20) {
+                VStack(alignment: .leading, spacing: MayaSpace.s4) {
+                    Text(title)
+                        .font(MayaType.title)
+                        .foregroundStyle(palette.text)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(MayaType.body)
+                            .foregroundStyle(palette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                content
             }
-            .padding(MayaSpace.s16)
+            .padding(.horizontal, MayaSpace.s24)
+            .padding(.top, MayaSpace.s20)
+            .padding(.bottom, MayaSpace.s24)
+            .frame(maxWidth: 1180, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
-        .background(palette.background)
     }
 }

@@ -82,6 +82,5 @@ struct ReplayLabView: View {
             Spacer()
         }
         .padding(MayaSpace.s16)
-        .background(palette.background)
     }
 }

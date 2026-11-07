@@ -2,29 +2,31 @@ import MayaKit
 import MayaUI
 import SwiftUI
 
+/// Quiet footer: where the data comes from, two traffic figures, and the listen-only lock.
 struct StatusBar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
-        HStack(spacing: MayaSpace.s12) {
-            Text("Source: \(model.sourceLabel)")
-                .lineLimit(1)
-            Text("·")
-            Text(statusReading("RX", model.rxRate))
-                .lineLimit(1)
-            Text("·")
-            Text(statusReading("Load", model.busLoad))
-                .lineLimit(1)
+        HStack(spacing: MayaSpace.s16) {
+            item("Source", model.loadedFixtureName ?? model.connectionPillLabel)
+            item("RX", model.rxRate.isAvailable ? model.rxRate.displayText : Reading.placeholder)
+            item("Load", model.busLoad.isAvailable ? model.busLoad.displayText : Reading.placeholder)
             Spacer(minLength: MayaSpace.s8)
-            Text("Zero-Transmit Interlock Active")
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
+            HStack(spacing: 5) {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 9, weight: .semibold))
+                Text("Listen-only")
+            }
+            .foregroundStyle(palette.muted)
+            .help("Maya cannot transmit. The transmit path is compiled out of the core.")
+            .accessibilityLabel("Listen-only. Maya cannot transmit.")
         }
-        .font(MayaType.code)
-        .foregroundStyle(palette.faint)
-        .frame(height: 24)
+        .font(MayaType.caption)
+        .monospacedDigit()
+        .lineLimit(1)
+        .frame(height: 26)
         .padding(.horizontal, MayaSpace.s16)
         .background(palette.background)
         .overlay(alignment: .top) {
@@ -32,11 +34,12 @@ struct StatusBar: View {
         }
     }
 
-    private func statusReading(_ label: String, _ reading: Reading) -> String {
-        if reading.isAvailable {
-            return "\(label) \(reading.displayText)"
+    private func item(_ label: String, _ value: String) -> some View {
+        let palette = MayaPalette(colorScheme)
+        return HStack(spacing: 5) {
+            Text(label).foregroundStyle(palette.faint)
+            Text(value).foregroundStyle(palette.muted)
         }
-        let reason = reading.unavailableReason ?? "unavailable"
-        return "\(label) \(Reading.placeholder) (\(reason))"
+        .fixedSize()
     }
 }

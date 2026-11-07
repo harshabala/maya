@@ -24,7 +24,7 @@ struct LiveDataView: View {
         VStack(alignment: .leading, spacing: MayaSpace.s12) {
             HStack {
                 Text("Live data")
-                    .font(MayaType.headline)
+                    .font(MayaType.title)
                     .foregroundStyle(palette.text)
                 Spacer()
                 Button {
@@ -108,6 +108,5 @@ struct LiveDataView: View {
             }
         }
         .padding(MayaSpace.s16)
-        .background(palette.background)
     }
 }

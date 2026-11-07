@@ -75,16 +75,47 @@ extension SidebarItem {
     }
 }
 
-/// The reading currently open in the Inspector. One value for the whole window.
+/// A profile column. Every field except the nickname can be null.
+public enum ProfileField: String, Equatable, Sendable {
+    case nickname
+    case make
+    case model
+    case generation
+    case modelYear
+    case engine
+    case transmission
+    case platform
+    case profileKind
+}
+
+/// Which reading the Inspector is showing. The value is resolved on each render,
+/// so a later fixture load cannot leave a stale copy on screen.
+public enum ReadingKey: Equatable, Sendable {
+    case batteryVoltage
+    case coolantTemp
+    case oilTemp
+    case activeDtcs
+    case rxRate
+    case busLoad
+    case sessionBitrate
+    case idsSeen
+    case profile(ProfileField)
+    /// A signal this phase cannot decode. The unit is part of the identity.
+    case undecoded(unit: String?)
+    /// A click that had no key. This copy does not track later changes.
+    case frozen(Reading)
+}
+
+/// The reading currently open in the Inspector. One selection for the whole window.
 public struct InspectedReading: Equatable, Sendable, Identifiable {
+    public var key: ReadingKey
     public var label: String
-    public var reading: Reading
 
     public var id: String { label }
 
-    public init(label: String, reading: Reading) {
+    public init(key: ReadingKey, label: String) {
+        self.key = key
         self.label = label
-        self.reading = reading
     }
 }
 
@@ -163,8 +194,8 @@ public enum PaletteCommands {
             commands.append(
                 PaletteCommand(
                     id: "fixture-\(path)",
-                    title: "Load fixture… \(name)",
-                    subtitle: "Replay",
+                    title: name,
+                    subtitle: "Load replay fixture",
                     action: .loadFixture(path)
                 )
             )

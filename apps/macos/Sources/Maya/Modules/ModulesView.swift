@@ -12,7 +12,7 @@ struct ModulesView: View {
             VStack(alignment: .leading, spacing: MayaSpace.s16) {
                 VStack(alignment: .leading, spacing: MayaSpace.s4) {
                     Text("ECU gateway modules")
-                        .font(MayaType.headline)
+                        .font(MayaType.title)
                         .foregroundStyle(palette.text)
                     Text("Addresses and roles from the core module map. Part numbers and coding are not read.")
                         .font(MayaType.body)
@@ -30,7 +30,6 @@ struct ModulesView: View {
             }
             .padding(MayaSpace.s16)
         }
-        .background(palette.background)
     }
 }
 

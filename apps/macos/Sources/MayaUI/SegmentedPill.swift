@@ -1,10 +1,13 @@
 import SwiftUI
 
+/// Two to four options in a recessed track. The selected thumb slides between them.
 public struct SegmentedPill<Option: Hashable>: View {
     private let options: [Option]
     private let title: (Option) -> String
     @Binding private var selection: Option
+    @Namespace private var thumb
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(
         _ options: [Option],
@@ -18,29 +21,38 @@ public struct SegmentedPill<Option: Hashable>: View {
 
     public var body: some View {
         let palette = MayaPalette(colorScheme)
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             ForEach(options, id: \.self) { option in
                 let selected = option == selection
                 Button {
-                    selection = option
+                    withAnimation(MayaMotion.choose(MayaMotion.pill, reduceMotion: reduceMotion)) {
+                        selection = option
+                    }
                 } label: {
                     Text(title(option))
-                        .font(MayaType.code)
-                        .foregroundStyle(selected ? palette.lotus : palette.faint)
-                        .padding(.horizontal, MayaSpace.s8)
-                        .padding(.vertical, MayaSpace.s4)
-                        .background(selected ? palette.hover : Color.clear)
-                        .clipShape(RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous))
+                        .font(MayaType.bodyEmphasis)
+                        .foregroundStyle(selected ? palette.text : palette.muted)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 5)
+                        .background {
+                            if selected {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(palette.raised)
+                                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.08), radius: 3, y: 1)
+                                    .matchedGeometryEffect(id: "thumb", in: thumb)
+                            }
+                        }
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(2)
-        .background(palette.surface)
-        .clipShape(RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous))
+        .background(palette.background.opacity(colorScheme == .dark ? 0.7 : 0.5), in: RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous)
-                .stroke(palette.hairline, lineWidth: 1)
+                .strokeBorder(palette.hairline, lineWidth: 1)
         )
     }
 }

@@ -28,21 +28,38 @@ struct RootView: View {
             }
         }
         .background(palette.background.ignoresSafeArea())
-        .background {
-            Button("Command palette") { model.palettePresented = true }
-                .keyboardShortcut("k", modifiers: .command)
-                .hidden()
-            Button("Toggle inspector") { model.rightColumnVisible.toggle() }
-                .keyboardShortcut("i", modifiers: [.command, .option])
-                .hidden()
+        .environment(\.inspectReading) { label, reading in
+            model.inspect(label: label, reading: reading)
+        }
+        .environment(\.inspectKey) { key, label in
+            model.inspect(key, label: label)
         }
     }
 }
 
-typealias OverviewView = HomeView
-typealias EnhancedOverviewView = HomeView
-typealias HomeIntelligenceView = HomeView
-typealias MayaIntelligenceSidebar = SidebarView
-typealias GlobalOmnibarHeader = ToolbarView
-typealias CopilotIntelligencePanel = AskColumn
-typealias GlobalProTipFooter = StatusBar
+struct ShellCommands: Commands {
+    var model: AppModel
+
+    var body: some Commands {
+        CommandMenu("View") {
+            Button("Command Palette") { model.palettePresented = true }
+                .keyboardShortcut("k", modifiers: .command)
+            Button(model.rightColumnVisible ? "Hide Inspector" : "Show Inspector") {
+                model.rightColumnVisible.toggle()
+            }
+            .keyboardShortcut("i", modifiers: [.command, .option])
+        }
+        CommandMenu("Go") {
+            let entries = SidebarItem.sidebarEntries(developerMode: model.developerMode)
+            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                Button(entry.item.displayLabel) { model.selection = entry.item }
+                    .keyboardShortcut(goShortcut(index))
+            }
+        }
+    }
+
+    private func goShortcut(_ index: Int) -> KeyboardShortcut? {
+        guard index < 9 else { return nil }
+        return KeyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+    }
+}

@@ -2,77 +2,86 @@ import MayaKit
 import MayaUI
 import SwiftUI
 
-struct ToolbarView: View {
+/// Native unified toolbar: breadcrumb, the ⌘K field, and the source capsule.
+struct ShellToolbar: ToolbarContent {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
 
-    var body: some View {
+    var body: some ToolbarContent {
         let palette = MayaPalette(colorScheme)
         let entry = SidebarItem.sidebarEntries(developerMode: true).first { $0.item == model.selection }
-        HStack(spacing: MayaSpace.s12) {
+        ToolbarItem(placement: .navigation) {
             breadcrumb(entry, palette: palette)
-            Spacer()
-            Button {
-                model.palettePresented = true
-            } label: {
-                HStack(spacing: MayaSpace.s8) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 12))
-                    Text("Search or ask Maya")
-                        .font(MayaType.body)
-                    Spacer()
-                    Text("⌘K")
-                        .font(MayaType.caption)
-                }
-                .foregroundStyle(palette.muted)
-                .padding(.horizontal, MayaSpace.s12)
-                .padding(.vertical, MayaSpace.s8)
-                .frame(width: 280)
-                .mayaControlChrome()
+        }
+        ToolbarItem(placement: .primaryAction) {
+            HStack(spacing: MayaSpace.s12) {
+                sourceLabel(palette)
+                searchButton(palette)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Open command palette")
-            .accessibilityHint("Search destinations, load a fixture, or ask Maya")
-            if let name = model.loadedFixtureName, model.isConnected {
-                HStack(spacing: MayaSpace.s4) {
-                    Text("Replay")
-                    Text(name)
-                        .lineLimit(1)
-                }
-                .font(MayaType.caption)
-                .foregroundStyle(MayaPalette.watch)
-                .padding(.horizontal, MayaSpace.s8)
-                .padding(.vertical, MayaSpace.s4)
-                .background(MayaPalette.watch.opacity(0.14))
-                .clipShape(Capsule())
-                .accessibilityLabel("Replay, \(name)")
-            }
+        }
+    }
+
+    @ViewBuilder
+    private func sourceLabel(_ palette: MayaPalette) -> some View {
+        let replay = model.loadedFixtureName.flatMap { model.isConnected ? $0 : nil }
+        let color = replay != nil ? MayaPalette.watch : (model.coreOffline ? MayaPalette.fault : MayaPalette.info)
+        HStack(spacing: 6) {
             Circle()
-                .fill(model.isConnected ? MayaPalette.ok : palette.faint)
+                .fill(color)
                 .frame(width: 6, height: 6)
-                .accessibilityLabel(model.isConnected ? "Core connected" : "Core offline")
+                .shadow(color: color.opacity(0.7), radius: 3)
+            Text(replay.map { "Replay · \($0)" } ?? model.connectionPillLabel)
+                .font(MayaType.caption)
+                .foregroundStyle(replay != nil ? color : palette.muted)
+                .lineLimit(1)
         }
-        .padding(.horizontal, MayaSpace.s16)
-        .frame(height: 48)
-        .background(palette.background)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(palette.hairline).frame(height: 1)
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+
+    private func searchButton(_ palette: MayaPalette) -> some View {
+        Button {
+            model.palettePresented = true
+        } label: {
+            HStack(spacing: MayaSpace.s8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(palette.faint)
+                Text("Search or ask Maya")
+                    .font(MayaType.body)
+                    .foregroundStyle(palette.muted)
+                Spacer(minLength: MayaSpace.s16)
+                Text("⌘K")
+                    .font(MayaType.caption)
+                    .foregroundStyle(palette.faint)
+            }
+            .padding(.horizontal, MayaSpace.s12)
+            .frame(width: 260, height: 26)
+            .background(palette.raised.opacity(colorScheme == .dark ? 0.7 : 1), in: RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous).strokeBorder(palette.hairline, lineWidth: 1))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Open command palette")
+        .accessibilityHint("Search destinations, load a fixture, or ask Maya")
     }
 
     private func breadcrumb(_ entry: SidebarEntry?, palette: MayaPalette) -> some View {
         let label = model.selection.displayLabel
-        return HStack(spacing: MayaSpace.s4) {
+        return HStack(spacing: 6) {
             if let section = entry?.section, !section.isEmpty {
                 Text(section)
                     .foregroundStyle(palette.faint)
-                Text("›")
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(palette.faint)
             }
             Text(label)
+                .font(MayaType.bodyEmphasis)
                 .foregroundStyle(palette.text)
         }
         .font(MayaType.body)
+        .padding(.leading, MayaSpace.s8)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(entry?.section.isEmpty == false ? "\(entry?.section ?? ""), \(label)" : label)
     }

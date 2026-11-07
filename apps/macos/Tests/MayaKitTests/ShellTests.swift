@@ -53,7 +53,7 @@ private func decodeProfile(_ json: String) throws -> VehicleRecord {
 
 @Test @MainActor func nullProfileFieldsAreUnavailableReadings() {
     let model = AppModel()
-    #expect(model.engineReading.unavailableReason == "Not connected")
+    #expect(model.engineReading.unavailableReason == "Core offline")
     model.applyVehicle(VehicleRecord(nickname: "Spare"))
     #expect(model.nicknameReading.text == "Spare")
     #expect(model.nicknameReading.provenance == .reference)
@@ -61,8 +61,11 @@ private func decodeProfile(_ json: String) throws -> VehicleRecord {
     #expect(model.engineReading.unavailableReason == AppModel.profileMissing)
     #expect(model.transmissionReading.unavailableReason == AppModel.profileMissing)
     #expect(model.modelYearReading.unavailableReason == AppModel.profileMissing)
+    model.ipcState = .connected
     model.applyVehicle(nil)
     #expect(model.nicknameReading.unavailableReason == "Not connected")
+    model.ipcState = .error("maya-daemon is not running")
+    #expect(model.nicknameReading.unavailableReason == "Core offline")
 }
 
 @Test func sidebarHidesFeaturesChangesAndResearch() {
@@ -89,7 +92,7 @@ private func decodeProfile(_ json: String) throws -> VehicleRecord {
     let fixtures = ["/tmp/mqb-idle.jsonl", "/tmp/other.jsonl"]
     let all = PaletteCommands.list(destinations: destinations, fixtures: fixtures, query: "", streamPaused: false)
     #expect(all.last?.action == .ask(""))
-    #expect(all.contains { $0.title == "Load fixture… mqb-idle.jsonl" })
+    #expect(all.contains { $0.title == "mqb-idle.jsonl" && $0.subtitle == "Load replay fixture" })
     #expect(all.contains { $0.title == "Pause stream" })
 
     let health = PaletteCommands.list(destinations: destinations, fixtures: fixtures, query: "hlth", streamPaused: false)
@@ -105,8 +108,10 @@ private func decodeProfile(_ json: String) throws -> VehicleRecord {
 
 @Test @MainActor func inspectingAReadingOpensTheInspector() {
     let model = AppModel()
-    model.inspect(label: "CAN RX rate", reading: model.rxRate)
+    model.inspect(.rxRate, label: "CAN RX rate")
     #expect(model.inspected?.label == "CAN RX rate")
+    #expect(model.inspected?.key == .rxRate)
+    #expect(model.inspectedReading?.provenance == .unavailable)
     #expect(model.rightColumnMode == .inspector)
     #expect(model.rightColumnVisible)
     model.showAsk(query: "what is coolant")
@@ -114,4 +119,37 @@ private func decodeProfile(_ json: String) throws -> VehicleRecord {
     #expect(model.copilotMessages.contains { $0.sender == "user" && $0.text == "what is coolant" })
     let maya = model.copilotMessages.filter { $0.sender == "maya" }.map(\.text)
     #expect(maya == [AppModel.observingIntroduction, AppModel.honestAssistantReply])
+}
+
+@Test @MainActor func inspectorFollowsRxRateWhenTheFixtureChanges() {
+    let model = AppModel()
+    model.inspect(.rxRate, label: "CAN RX rate")
+    #expect(model.inspectedReading?.provenance == .unavailable)
+
+    func load(name: String, gapNs: UInt64) {
+        let status = CaptureStatus(
+            active: false,
+            mode: "replay",
+            sourceKind: "replay",
+            sessionId: nil,
+            frameCount: 2,
+            transmitting: false,
+            listenOnly: true,
+            logSha256: nil
+        )
+        let views = [
+            FrameView(timestampNs: 0, arbitrationId: "0x100", dlc: 8, dataHex: "00", direction: "rx"),
+            FrameView(timestampNs: gapNs, arbitrationId: "0x100", dlc: 8, dataHex: "00", direction: "rx"),
+        ]
+        model.applyReplay(status: status, views: views, name: name, bitrateBps: 500_000)
+    }
+
+    load(name: "slow.jsonl", gapNs: 2_000_000)
+    let slow = model.inspectedReading?.value
+    load(name: "fast.jsonl", gapNs: 1_000_000)
+    let fast = model.inspectedReading?.value
+    #expect(slow != fast)
+    #expect(model.inspected?.key == .rxRate)
+    #expect(model.inspectedReading == model.rxRate)
+    #expect(model.loadedFixtureName == "fast.jsonl")
 }

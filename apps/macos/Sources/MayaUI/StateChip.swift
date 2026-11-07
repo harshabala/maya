@@ -1,6 +1,7 @@
 import MayaKit
 import SwiftUI
 
+/// State in words with a matching dot. Colour never stands alone (PRD §12).
 public struct StateChip: View {
     private let state: ReadingState
     @Environment(\.colorScheme) private var colorScheme
@@ -10,23 +11,23 @@ public struct StateChip: View {
     }
 
     public var body: some View {
-        let palette = MayaPalette(colorScheme)
         let color = MayaPalette.status(state)
-        Text(title)
-            .font(MayaType.caption)
-            .foregroundStyle(color)
-            .padding(.horizontal, MayaSpace.s8)
-            .padding(.vertical, MayaSpace.s4)
-            .background(color.opacity(0.14))
-            .clipShape(RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous)
-                    .stroke(palette.hairline, lineWidth: 1)
-            )
-            .accessibilityLabel("State \(title)")
+        HStack(spacing: 5) {
+            Circle()
+                .fill(color)
+                .frame(width: 6, height: 6)
+            Text(title)
+                .font(MayaType.caption)
+                .foregroundStyle(color)
+        }
+        .padding(.horizontal, MayaSpace.s8)
+        .padding(.vertical, 3)
+        .background(color.opacity(colorScheme == .dark ? 0.12 : 0.14), in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("State \(title)")
     }
 
-    private var title: String {
+    var title: String {
         switch state {
         case .ok: return "Ok"
         case .watch: return "Watch"

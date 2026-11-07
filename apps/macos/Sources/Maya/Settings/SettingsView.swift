@@ -12,7 +12,7 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: MayaSpace.s16) {
                 Text("Settings")
-                    .font(MayaType.headline)
+                    .font(MayaType.title)
                     .foregroundStyle(palette.text)
                 Card {
                     VStack(alignment: .leading, spacing: MayaSpace.s12) {
@@ -37,6 +37,5 @@ struct SettingsView: View {
             }
             .padding(MayaSpace.s16)
         }
-        .background(palette.background)
     }
 }

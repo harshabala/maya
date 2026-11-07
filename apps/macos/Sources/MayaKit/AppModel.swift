@@ -210,12 +210,50 @@ public final class AppModel {
 
     public var isConnected: Bool { ipcState == .connected }
 
+    /// Distinct arbitration IDs in the held frames. Counted, not decoded.
+    public var idsSeen: Reading {
+        guard !frames.isEmpty else { return .unavailable("No frames loaded") }
+        return Reading(
+            value: Double(BusActivity.distinctIds(frames)),
+            provenance: .recorded,
+            source: ReadingSource(definition: "distinct arbitration IDs"),
+            state: .unknown
+        )
+    }
+
+    /// Frames per arbitration ID on one time axis, for the bus trace.
+    public var busLanes: [BusLane] { BusActivity.lanes(frames) }
+
+    /// Maya's one-line status under the Home greeting. First person, and every
+    /// claim in it is a fact the model holds (PRD §9.1). It never describes a signal.
+    public var statusLine: String {
+        switch ipcState {
+        case .connecting:
+            return "I'm starting my core."
+        case .disconnected, .error:
+            return "I can't reach my core, so I'm not reading anything right now."
+        case .connected:
+            guard let name = loadedFixtureName else {
+                return "I'm not connected to a car or a recording. Load a replay and I'll listen."
+            }
+            let ids = BusActivity.distinctIds(frames)
+            let frameWord = frames.count == 1 ? "frame" : "frames"
+            let idWord = ids == 1 ? "ID" : "IDs"
+            return "I'm listening to a replay of \(name): \(frames.count) \(frameWord) from \(ids) \(idWord). I can't decode signals until I have a signal pack."
+        }
+    }
+
     /// Daemon not running, or it exited. Connecting is not offline.
     public var coreOffline: Bool {
         switch ipcState {
         case .disconnected, .error: return true
         case .connecting, .connected: return false
         }
+    }
+
+    /// The floating ask bar hides while the right column is already the Ask composer.
+    public var showsFloatingAskBar: Bool {
+        !(rightColumnVisible && rightColumnMode == .ask)
     }
 
     /// Core is up, and neither a fixture nor an adapter session is loaded.
@@ -243,10 +281,52 @@ public final class AppModel {
     public var platformReading: Reading { profileText(vehicle?.platform) }
     public var profileKindReading: Reading { profileText(vehicle?.profileKind) }
 
-    public func inspect(label: String, reading: Reading) {
-        inspected = InspectedReading(label: label, reading: reading)
+    /// Opens the Inspector on a live key. The panel reads `inspectedReading`, which
+    /// resolves the key again, so a later fixture load updates the same panel.
+    public func inspect(_ key: ReadingKey, label: String) {
+        inspected = InspectedReading(key: key, label: label)
         rightColumnMode = .inspector
         rightColumnVisible = true
+    }
+
+    /// Fallback for a value that has no key. The stored reading does not track updates.
+    public func inspect(label: String, reading: Reading) {
+        inspect(.frozen(reading), label: label)
+    }
+
+    public func reading(for key: ReadingKey) -> Reading {
+        switch key {
+        case .batteryVoltage: return batteryVoltage
+        case .coolantTemp: return coolantTemp
+        case .oilTemp: return oilTemp
+        case .activeDtcs: return activeDtcs
+        case .rxRate: return rxRate
+        case .busLoad: return busLoad
+        case .sessionBitrate: return sessionBitrate
+        case .idsSeen: return idsSeen
+        case .profile(let field): return profileReading(field)
+        case .undecoded(let unit): return undecoded(unit: unit)
+        case .frozen(let reading): return reading
+        }
+    }
+
+    /// The Inspector's current value. Nil when nothing is selected.
+    public var inspectedReading: Reading? {
+        inspected.map { reading(for: $0.key) }
+    }
+
+    private func profileReading(_ field: ProfileField) -> Reading {
+        switch field {
+        case .nickname: return nicknameReading
+        case .make: return makeReading
+        case .model: return modelReading
+        case .generation: return generationReading
+        case .modelYear: return modelYearReading
+        case .engine: return engineReading
+        case .transmission: return transmissionReading
+        case .platform: return platformReading
+        case .profileKind: return profileKindReading
+        }
     }
 
     /// Opens Ask Maya. A non-empty query is sent through the honest reply path.
@@ -264,7 +344,7 @@ public final class AppModel {
     }
 
     private func profileText(_ value: String?) -> Reading {
-        guard vehicle != nil else { return .unavailable("Not connected") }
+        guard vehicle != nil else { return .unavailable(connectionPillLabel) }
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !trimmed.isEmpty else { return .unavailable(Self.profileMissing) }
         return Reading(
