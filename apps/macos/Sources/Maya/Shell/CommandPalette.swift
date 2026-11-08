@@ -10,6 +10,7 @@ struct CommandPalette: View {
     @State private var index = 0
     @State private var monitor: Any?
     @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
 
     private var commands: [PaletteCommand] {
@@ -53,7 +54,7 @@ struct CommandPalette: View {
                             }
                         }
                         .padding(MayaSpace.s8)
-                        .animation(.snappy(duration: 0.18), value: rows.map(\.id))
+                        // No animation while typing: results update every keystroke.
                     }
                     .frame(maxHeight: 340)
                     .onChange(of: index) { _, newValue in
@@ -84,7 +85,7 @@ struct CommandPalette: View {
                     )
             )
             .shadow(color: .black.opacity(colorScheme == .dark ? 0.55 : 0.18), radius: 40, y: 20)
-            .scaleEffect(shown ? 1 : 0.98)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.98)
             .opacity(shown ? 1 : 0)
             .padding(.top, 96)
             .accessibilityElement(children: .contain)
@@ -95,7 +96,7 @@ struct CommandPalette: View {
             model.paletteQuery = ""
             focused = true
             installMonitor()
-            withAnimation(MayaMotion.palette) { shown = true }
+            withAnimation(MayaMotion.choose(MayaMotion.palette, reduceMotion: reduceMotion)) { shown = true }
         }
         .onDisappear { removeMonitor() }
         .onChange(of: query) { _, _ in

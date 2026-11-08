@@ -44,6 +44,9 @@ struct DiagnosticsLabView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        // A new scenario's report replaces the old one with a cross-fade, not a jump.
+        .animation(MayaMotion.fade, value: model.diagReport)
+        .animation(MayaMotion.fade, value: model.diagShowsDryRun)
         .task(id: model.isConnected) {
             if model.isConnected, model.diagReport == nil {
                 await model.runDiagnostics()
@@ -213,6 +216,7 @@ private struct SummaryStrip: View {
                 }
                 .padding(.horizontal, MayaSpace.s16)
                 .padding(.bottom, MayaSpace.s12)
+                .transition(.opacity)
             }
         }
     }
@@ -449,6 +453,7 @@ private struct DryRunPanel: View {
                 }
             }
         }
+        .animation(MayaMotion.fade, value: model.dryRun)
         .task(id: model.frames.count) { await model.runDryRun() }
     }
 

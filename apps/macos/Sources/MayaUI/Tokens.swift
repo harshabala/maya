@@ -49,19 +49,53 @@ public enum MayaType {
     }
 }
 
-/// Springs from PRD §11. Every call site also checks Reduce Motion.
+/// Motion from PRD §11, tuned by the motion audit: fast, custom-eased, and never
+/// moving on its own. Every call site goes through `choose` for Reduce Motion.
 public enum MayaMotion {
-    public static let screen = Animation.spring(response: 0.35, dampingFraction: 0.9)
-    public static let pill = Animation.spring(response: 0.3, dampingFraction: 0.85)
-    public static let hover = Animation.easeOut(duration: 0.12)
-    public static let palette = Animation.spring(response: 0.22, dampingFraction: 0.9)
-    public static let fade = Animation.easeOut(duration: 0.15)
+    /// A strong ease-out: quick start, soft landing. Built-in `easeOut` is too weak.
+    public static func curve(_ duration: Double) -> Animation {
+        .timingCurve(0.23, 1, 0.32, 1, duration: duration)
+    }
+    /// Moving between screens: a short cross-fade. Navigation happens dozens of times
+    /// a session (and from ⌘1–9), so it must never feel like waiting.
+    public static let nav = curve(0.18)
+    /// Panels opening or reflowing (Inspector, detail panes, chat messages).
+    public static let screen = Animation.spring(response: 0.3, dampingFraction: 0.92)
+    public static let pill = Animation.spring(response: 0.28, dampingFraction: 0.86)
+    public static let hover = curve(0.15)
+    public static let palette = curve(0.16)
+    public static let fade = curve(0.15)
     /// Lotus breathing while Maya is working: opacity 0.7↔1 over 2.4 s.
     public static let breathe = Animation.easeInOut(duration: 1.2).repeatForever(autoreverses: true)
 
-    /// The spring, or a short cross-fade when the user asked for less motion.
+    /// The animation, or a short cross-fade when the user asked for less motion.
     public static func choose(_ animation: Animation, reduceMotion: Bool) -> Animation {
         reduceMotion ? fade : animation
+    }
+
+    /// Enter with a small rise; exit with a plain fade (exits are subtler than entrances).
+    /// Reduce Motion: fade both ways.
+    public static func rise(_ reduceMotion: Bool, by distance: CGFloat = 6) -> AnyTransition {
+        reduceMotion
+            ? .opacity
+            : .asymmetric(insertion: .opacity.combined(with: .offset(y: distance)), removal: .opacity)
+    }
+}
+
+/// Moments that should play once per launch, not on every visit (the lotus drawing
+/// itself, the bus trace sweeping in for a new source).
+@MainActor
+public enum MomentLedger {
+    private static var played: Set<String> = []
+
+    /// True the first time `key` is asked for; false afterwards.
+    public static func claim(_ key: String) -> Bool {
+        played.insert(key).inserted
+    }
+
+    /// Whether `key` already played, without claiming it.
+    public static func hasPlayed(_ key: String) -> Bool {
+        played.contains(key)
     }
 }
 

@@ -13,7 +13,7 @@ struct SidebarView: View {
         let entries = SidebarItem.sidebarEntries(developerMode: model.developerMode)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: MayaSpace.s8) {
-                LotusGlyph(size: 18, mood: model.coreOffline ? .absent : .present, drawsIn: true)
+                LotusGlyph(size: 18, mood: model.coreOffline ? .absent : .present, drawsIn: true, moment: "lotus.sidebar")
                 Text("Maya")
                     .font(.system(size: 15, weight: .semibold))
                     .tracking(0.2)

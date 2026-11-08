@@ -40,16 +40,19 @@ public struct LotusGlyph: View {
     private let size: CGFloat
     private let mood: Mood
     private let drawsIn: Bool
+    private let moment: String?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var trim: CGFloat = 1
     @State private var breath = false
 
-    /// `drawsIn` traces the stroke 0→1 over 900 ms on appear (PRD §10.4).
-    public init(size: CGFloat = 16, mood: Mood = .present, drawsIn: Bool = false) {
+    /// `drawsIn` traces the stroke 0→1 over 900 ms on appear (PRD §10.4). With a
+    /// `moment` key it plays once per launch, not on every return to the screen.
+    public init(size: CGFloat = 16, mood: Mood = .present, drawsIn: Bool = false, moment: String? = nil) {
         self.size = size
         self.mood = mood
         self.drawsIn = drawsIn
+        self.moment = moment
     }
 
     public var body: some View {
@@ -62,7 +65,7 @@ public struct LotusGlyph: View {
             .shadow(color: mood == .absent ? .clear : palette.lotus.opacity(colorScheme == .dark ? 0.45 : 0.2), radius: size / 5)
             .opacity(mood == .working && breath ? 0.7 : 1)
             .onAppear {
-                if drawsIn, !reduceMotion {
+                if drawsIn, !reduceMotion, moment.map(MomentLedger.claim) ?? true {
                     trim = 0
                     withAnimation(.easeInOut(duration: 0.9)) { trim = 1 }
                 }

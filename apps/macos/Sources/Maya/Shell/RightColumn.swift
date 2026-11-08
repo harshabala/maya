@@ -5,6 +5,7 @@ import SwiftUI
 struct RightColumn: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
@@ -26,6 +27,8 @@ struct RightColumn: View {
             }
             .transition(.opacity)
         }
+        // Clicking a value switches to the Inspector; that change cross-fades too.
+        .animation(MayaMotion.fade, value: model.rightColumnMode)
         .background(palette.chrome)
     }
 }
@@ -35,6 +38,7 @@ struct RightColumn: View {
 struct InspectorPanel: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
@@ -76,7 +80,7 @@ struct InspectorPanel: View {
                 .padding(MayaSpace.s16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .id(inspected.label)
-                .transition(.opacity.combined(with: .offset(y: 6)))
+                .transition(MayaMotion.rise(reduceMotion))
             } else {
                 VStack(alignment: .leading, spacing: MayaSpace.s12) {
                     Image(systemName: "scope")
@@ -94,7 +98,7 @@ struct InspectorPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .animation(MayaMotion.screen, value: model.inspected?.label)
+        .animation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion), value: model.inspected?.label)
     }
 
     /// Origin, then computation, then the reading itself. Each step is a fact the model holds.
@@ -182,6 +186,7 @@ struct SourceChain: View {
 struct AskColumn: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -202,10 +207,15 @@ struct AskColumn: View {
                         }
                     }
                     .padding(MayaSpace.s16)
+                    // The model appends messages without animation; animating here makes
+                    // each message's own transition actually play.
+                    .animation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion), value: model.copilotMessages.count)
                 }
                 .onChange(of: model.copilotMessages.count) { _, _ in
                     if let last = model.copilotMessages.last {
-                        withAnimation(MayaMotion.screen) { proxy.scrollTo(last.id, anchor: .bottom) }
+                        withAnimation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion)) {
+                            proxy.scrollTo(last.id, anchor: .bottom)
+                        }
                     }
                 }
             }
@@ -244,6 +254,7 @@ struct AskColumn: View {
                 .textSelection(.enabled)
         }
         .id(message.id)
+        .transition(MayaMotion.rise(reduceMotion))
     }
 
     private func mayaMessage(_ message: CopilotMessage, _ palette: MayaPalette) -> some View {
@@ -264,7 +275,7 @@ struct AskColumn: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .id(message.id)
-        .transition(.opacity.combined(with: .offset(y: 6)))
+        .transition(MayaMotion.rise(reduceMotion))
     }
 
     private func composer(_ palette: MayaPalette) -> some View {

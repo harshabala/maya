@@ -5,13 +5,19 @@ import SwiftUI
 /// It draws only what was received: no interpolation, no decoded meaning.
 public struct BusTrace: View {
     private let lanes: [BusLane]
-    @State private var reveal: CGFloat = 0
+    /// What the frames came from. The sweep plays once per new source, never on updates.
+    private let source: String?
+    @State private var reveal: CGFloat
     @State private var hovered: String?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(lanes: [BusLane]) {
+    public init(lanes: [BusLane], source: String? = nil) {
         self.lanes = lanes
+        self.source = source
+        // Start drawn unless this source has not been swept yet, so revisits never blink.
+        let fresh = source.map { !MomentLedger.hasPlayed("trace.\($0)") } ?? false
+        _reveal = State(initialValue: fresh ? 0 : 1)
     }
 
     private let laneHeight: CGFloat = 22
@@ -36,7 +42,7 @@ public struct BusTrace: View {
             .padding(.top, MayaSpace.s8)
         }
         .onAppear { sweep() }
-        .onChange(of: lanes) { _, _ in sweep() }
+        .onChange(of: source) { _, _ in sweep() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilitySummary)
     }
@@ -85,12 +91,12 @@ public struct BusTrace: View {
     }
 
     private func sweep() {
-        guard !reduceMotion else {
+        guard let source, MomentLedger.claim("trace.\(source)"), !reduceMotion else {
             reveal = 1
             return
         }
         reveal = 0
-        withAnimation(.easeOut(duration: 0.8)) { reveal = 1 }
+        withAnimation(MayaMotion.curve(0.8)) { reveal = 1 }
     }
 
     private var accessibilitySummary: String {
