@@ -171,6 +171,9 @@ public final class AppModel {
     public var diagReport: DiagReport?
     public var diagSelectedScenario: String = "normal"
     public var diagRunning: Bool = false
+    public var dryRun: DryRunReport?
+    /// Diagnostics screen: simulated sessions, or the dry run over the held recording.
+    public var diagShowsDryRun: Bool = false
     /// Real events from this run, newest first. Nothing here is synthesised.
     public private(set) var activity: [ActivityEvent] = []
     /// Bitrate from the session row that this replay created, in bit/s.
@@ -390,6 +393,17 @@ public final class AppModel {
             }.value
             diagScenarios = list.scenarios
             diagReport = report
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    /// Stage 2 analysis over the frames the core holds now. Sends nothing.
+    public func runDryRun() async {
+        let core = self.core
+        do {
+            dryRun = try await Task.detached { try core.diagDryRun() }.value
             lastError = nil
         } catch {
             lastError = error.localizedDescription

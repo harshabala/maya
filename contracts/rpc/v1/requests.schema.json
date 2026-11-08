@@ -36,7 +36,8 @@
         "log.verify",
         "action.submit_plan",
         "diag.scenarios",
-        "diag.simulate"
+        "diag.simulate",
+        "diag.dry_run"
       ]
     },
     "params": { "type": "object" }

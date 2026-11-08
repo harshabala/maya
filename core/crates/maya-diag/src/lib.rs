@@ -6,6 +6,7 @@
 
 pub mod catalogue;
 pub mod client;
+pub mod dryrun;
 pub mod evidence;
 pub mod isotp;
 pub mod lab;

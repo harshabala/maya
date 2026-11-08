@@ -149,6 +149,7 @@ const ALLOWED: &[&str] = &[
     "action.submit_plan",
     "diag.scenarios",
     "diag.simulate",
+    "diag.dry_run",
 ];
 
 const FORBIDDEN: &[&str] = &[
@@ -336,6 +337,7 @@ impl AppState {
             }
             "diag.scenarios" => diag_scenarios(req.id),
             "diag.simulate" => diag_simulate(req.id, &req.params),
+            "diag.dry_run" => self.diag_dry_run(req.id),
             "session.export" => self.session_export(req.id, req.params),
             "session.delete" => self.session_delete(req.id, req.params),
             "log.verify" => {
@@ -476,6 +478,69 @@ impl AppState {
             Ok(()) => RpcResponse::ok(id, json!({ "selected": vid })),
             Err(err) => RpcResponse::err(id, -32000, err.to_string()),
         }
+    }
+
+    /// `diag.dry_run` (ADR-015 Stage 2 analysis): the frames each catalogue read would
+    /// send, checked against the traffic Maya currently holds. Nothing is sent. The
+    /// bitrate counts as confirmed only for a live listen-only capture with real traffic.
+    fn diag_dry_run(&self, id: Option<Value>) -> RpcResponse {
+        use maya_diag::lab::{dry_run_catalogue, Bitrate, ObservedFrame};
+        let cap = self.locked_capture();
+        let observed: Vec<ObservedFrame> = cap
+            .frames
+            .iter()
+            .map(|f| ObservedFrame {
+                timestamp_ns: f.timestamp_ns,
+                id: f.arbitration_id,
+                extended: f.extended,
+                dlc: f.dlc,
+            })
+            .collect();
+        let rate = cap.bitrate.unwrap_or(500_000);
+        let live = cap.source_kind.as_deref() == Some("serial");
+        let bitrate = if live && observed.len() >= maya_diag::lab::MIN_FRAMES {
+            Bitrate::Confirmed(rate)
+        } else {
+            Bitrate::Assumed(rate)
+        };
+        let report = dry_run_catalogue(&observed, bitrate);
+        let operations: Vec<Value> = report
+            .operations
+            .iter()
+            .map(|o| {
+                json!({
+                    "id": o.id,
+                    "description": o.description,
+                    "request_id": format!("0x{:03X}", o.request_id),
+                    "response_id": format!("0x{:03X}", o.response_id),
+                    "frames_hex": o.frames.iter().map(|f| hex(f)).collect::<Vec<_>>(),
+                    "confidence": o.confidence,
+                    "threshold": o.threshold,
+                    "ready": o.ready(),
+                    "checks": o.checks.iter().map(|c| json!({
+                        "name": c.name,
+                        "passed": c.passed,
+                        "detail": c.detail,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        RpcResponse::ok(
+            id,
+            json!({
+                "sent": false,
+                "source": cap.source_kind,
+                "bitrate_bps": report.bitrate.bps(),
+                "bitrate_confirmed": matches!(report.bitrate, Bitrate::Confirmed(_)),
+                "observed_frames": report.observed_frames,
+                "observed_ids": report.observed_ids,
+                "span_ms": report.span_ms,
+                "bus_load": report.bus_load,
+                "diagnostic_ids_seen": report.diagnostic_ids_seen.iter().map(|i| format!("0x{i:03X}")).collect::<Vec<_>>(),
+                "ready_count": report.ready_count(),
+                "operations": operations,
+            }),
+        )
     }
 
     fn vehicle_modules(&self, id: Option<Value>) -> RpcResponse {
@@ -847,6 +912,70 @@ mod tests {
         );
         assert!(v["error"].is_null(), "{v}");
         assert_eq!(v["result"]["frame_count"], 12);
+    }
+
+    fn fixture(name: &str) -> String {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../fixtures/simulated")
+            .join(name)
+            .canonicalize()
+            .unwrap()
+            .display()
+            .to_string()
+    }
+
+    #[test]
+    fn dry_run_on_a_replay_sends_nothing_and_never_confirms_the_bitrate() {
+        let (state, _d) = state();
+        let empty: Value = rpc(&state, "diag.dry_run", json!({}));
+        assert_eq!(empty["result"]["sent"], false);
+        assert_eq!(empty["result"]["observed_frames"], 0);
+
+        let v: Value = rpc(
+            &state,
+            "replay.load",
+            json!({"source": "replay", "path": fixture("mqb-traffic.jsonl")}),
+        );
+        assert!(v["error"].is_null(), "{v}");
+        let r = rpc(&state, "diag.dry_run", json!({}))["result"].clone();
+        assert_eq!(r["sent"], false);
+        assert_eq!(r["bitrate_confirmed"], false);
+        assert_eq!(r["observed_frames"], 426);
+        assert_eq!(
+            r["ready_count"], 0,
+            "an assumed bitrate blocks every operation"
+        );
+        let part = r["operations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|o| o["id"] == "gateway.part_number")
+            .unwrap();
+        assert_eq!(part["frames_hex"][0], "0322F187AAAAAAAA");
+        let failed: Vec<&str> = part["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c["passed"] == false)
+            .map(|c| c["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            failed,
+            vec!["Bitrate confirmed"],
+            "everything else passes on a quiet bus"
+        );
+
+        let mut cap = state.locked_capture();
+        cap.active = false;
+        drop(cap);
+        let v: Value = rpc(
+            &state,
+            "replay.load",
+            json!({"source": "replay", "path": fixture("mqb-with-tester.jsonl")}),
+        );
+        assert!(v["error"].is_null(), "{v}");
+        let r = rpc(&state, "diag.dry_run", json!({}))["result"].clone();
+        assert_eq!(r["diagnostic_ids_seen"], json!(["0x710", "0x77A"]));
     }
 
     fn state_repo_fixture() -> String {

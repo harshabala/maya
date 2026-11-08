@@ -70,6 +70,23 @@ private func captureReview(_ model: AppModel, directory: String) async {
     capture(directory, "diagnostics-normal")
     await model.runDiagnostics("endless_pending")
     capture(directory, "diagnostics-endless-pending")
+    if let traffic = model.fixtures.first(where: { $0.hasSuffix("mqb-traffic.jsonl") }) {
+        await model.loadFixture(traffic)
+        model.diagShowsDryRun = true
+        await model.runDryRun()
+        capture(directory, "dryrun-traffic")
+    }
+    if let tester = model.fixtures.first(where: { $0.hasSuffix("mqb-with-tester.jsonl") }) {
+        await model.loadFixture(tester)
+        await model.runDryRun()
+        capture(directory, "dryrun-other-tester")
+        model.selection = .liveData
+        capture(directory, "monitor-traffic")
+    }
+    model.diagShowsDryRun = false
+    if let idle = model.fixtures.first(where: { $0.hasSuffix("mqb-idle.jsonl") }) {
+        await model.loadFixture(idle)
+    }
     model.selection = .overview
 
     model.palettePresented = true

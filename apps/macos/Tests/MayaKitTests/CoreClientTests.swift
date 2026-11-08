@@ -104,6 +104,22 @@ struct CoreClientTests {
         #expect(pending.steps.map(\.status) == ["failed", "refused"])
     }
 
+    @Test func dryRunHoldsBackEverythingWhenAnotherTesterIsOnTheBus() throws {
+        let (client, dir) = try startedClient()
+        defer { client.shutdown(); try? FileManager.default.removeItem(at: dir) }
+        let fixtures = try client.listFixtures()
+        let tester = try #require(fixtures.first { $0.hasSuffix("mqb-with-tester.jsonl") })
+        _ = try client.replayLoad(path: tester)
+        let report = try client.diagDryRun()
+        #expect(!report.sent)
+        #expect(!report.bitrateConfirmed)
+        #expect(report.diagnosticIdsSeen == ["0x710", "0x77A"])
+        #expect(report.readyCount == 0)
+        let part = try #require(report.operations.first { $0.id == "gateway.part_number" })
+        #expect(part.framesHex == ["0322F187AAAAAAAA"])
+        #expect(part.checks.first { $0.name == "Request ID free" }?.passed == false)
+    }
+
     @Test func moduleMapIsExpectedFromProfileUntilConfirmed() throws {
         let (client, dir) = try startedClient()
         defer { client.shutdown(); try? FileManager.default.removeItem(at: dir) }
