@@ -23,6 +23,7 @@ extension SidebarItem {
             SidebarEntry(section: "Understand", item: .liveData),
             SidebarEntry(section: "Understand", item: .trips),
             SidebarEntry(section: "Diagnose", item: .faults),
+            SidebarEntry(section: "Diagnose", item: .diagnostics),
             SidebarEntry(section: "Diagnose", item: .modules),
             SidebarEntry(section: "Care", item: .maintenance),
             SidebarEntry(section: "Care", item: .library),
@@ -42,6 +43,7 @@ extension SidebarItem {
         case .liveData: return "waveform.path.ecg"
         case .trips: return "road.lanes"
         case .faults: return "stethoscope"
+        case .diagnostics: return "point.3.connected.trianglepath.dotted"
         case .modules: return "cpu"
         case .maintenance: return "wrench.and.screwdriver.fill"
         case .library: return "books.vertical"
@@ -62,6 +64,7 @@ extension SidebarItem {
         case .liveData: return "Live"
         case .trips: return "Trips"
         case .faults: return "Faults"
+        case .diagnostics: return "Diagnostics"
         case .modules: return "Modules"
         case .maintenance: return "Maintenance"
         case .library: return "Library"

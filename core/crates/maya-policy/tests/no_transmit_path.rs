@@ -199,18 +199,39 @@ fn maya_diag_has_no_route_to_hardware() {
     }
 }
 
+/// ADR-015 Stage 1, as amended 2026-11-08 (owner: "Show it in the app"): only the
+/// daemon may depend on maya-diag, and only on `lab` (scripted simulator sessions)
+/// and `evidence` (log types). The client, transport and simulator stay private to it.
 #[test]
-fn nothing_depends_on_maya_diag_in_stage_1() {
+fn only_the_daemon_uses_maya_diag_and_only_its_simulator_lab() {
     for c in crates() {
-        if c.ends_with("maya-diag") {
+        let name = c.file_name().unwrap().to_string_lossy().to_string();
+        if name == "maya-diag" {
             continue;
         }
         let toml = fs::read_to_string(c.join("Cargo.toml")).unwrap();
-        assert!(
-            !toml.contains("maya-diag"),
-            "{} depends on maya-diag; the daemon and app get diagnostics only at Stage 3 (ADR-015)",
-            c.display()
-        );
+        if toml.contains("maya-diag") {
+            assert_eq!(
+                name, "maya-daemon",
+                "{name} depends on maya-diag; only the daemon may, for the simulator lab (ADR-015)"
+            );
+        }
+    }
+    for (path, src) in production_sources() {
+        if path.starts_with("maya-diag/") {
+            continue;
+        }
+        let src = without_comments(&src);
+        let mut rest = src.as_str();
+        while let Some(i) = rest.find("maya_diag::") {
+            let after = &rest[i + "maya_diag::".len()..];
+            assert!(
+                after.starts_with("lab") || after.starts_with("evidence"),
+                "{path} reaches maya_diag::{}; outside maya-diag only `lab` and `evidence` are allowed",
+                after.split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap_or("")
+            );
+            rest = after;
+        }
     }
 }
 

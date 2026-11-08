@@ -34,7 +34,9 @@
         "session.list",
         "session.get",
         "log.verify",
-        "action.submit_plan"
+        "action.submit_plan",
+        "diag.scenarios",
+        "diag.simulate"
       ]
     },
     "params": { "type": "object" }

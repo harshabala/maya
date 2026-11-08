@@ -193,4 +193,5 @@ Still open:
 | Gate | Date | Decision | Evidence |
 |---|---|---|---|
 | A (0→1) | 2026-11-08 | Accepted by the owner: "The system must be able to talk to each other, but in a safe way, where the system safely simulates what is the expected outcome, what is the evidence or percentage probability that that is the action the ECU will execute, and then it should do that. … whichever option does that, you enable that to happen." | §8. 39 maya-diag tests, 4 new tripwires in `no_transmit_path.rs`, each shown to fail when its rule is broken. |
+| A amendment | 2026-11-08 | Owner: "Show it in the app". The daemon may depend on maya-diag through `lab` and `evidence` only, exposing `diag.scenarios` and `diag.simulate`. Both are simulator-only; no parameter can select a real transport. | `only_the_daemon_uses_maya_diag_and_only_its_simulator_lab`, shown to fail when the daemon reaches `maya_diag::client`. Daemon and Swift end-to-end tests. Diagnostics screen in the app. |
 | B (1→2) | | | |

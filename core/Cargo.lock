@@ -513,6 +513,7 @@ dependencies = [
  "chrono",
  "maya-adapter",
  "maya-can",
+ "maya-diag",
  "maya-knowledge",
  "maya-policy",
  "maya-rpc",

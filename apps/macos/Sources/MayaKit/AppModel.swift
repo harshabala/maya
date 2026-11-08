@@ -7,6 +7,7 @@ public enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
     case liveData = "Live Data"
     case trips = "Trips"
     case faults = "Faults"
+    case diagnostics = "Diagnostics"
     case modules = "Modules"
     case maintenance = "Maintenance"
     case library = "Library"
@@ -95,10 +96,19 @@ public enum CoreLocator {
         if let exe = Bundle.main.executableURL {
             candidates.append(exe.deletingLastPathComponent().appendingPathComponent("maya-daemon"))
         }
-        for profile in ["release", "debug"] {
-            candidates.append(repoRoot.appendingPathComponent("core/target/\(profile)/maya-daemon"))
+        if let explicit = candidates.first(where: { fm.isExecutableFile(atPath: $0.path) }) {
+            return explicit
         }
-        return candidates.first { fm.isExecutableFile(atPath: $0.path) }
+        // In a checkout, prefer whichever build is newest: a stale release binary must
+        // not shadow a fresh debug build (it would lack newer RPC methods).
+        let builds = ["release", "debug"]
+            .map { repoRoot.appendingPathComponent("core/target/\($0)/maya-daemon") }
+            .filter { fm.isExecutableFile(atPath: $0.path) }
+        return builds.max { modified($0) < modified($1) }
+    }
+
+    private static func modified(_ url: URL) -> Date {
+        (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
     }
 }
 
@@ -156,6 +166,11 @@ public final class AppModel {
         didSet { UserDefaults.standard.set(ownerName, forKey: Self.ownerNameKey) }
     }
     public static let ownerNameKey = "maya.ownerName"
+    /// Diagnostics lab (ADR-015 Stage 1): simulator scenarios and the last report.
+    public var diagScenarios: [DiagScenario] = []
+    public var diagReport: DiagReport?
+    public var diagSelectedScenario: String = "normal"
+    public var diagRunning: Bool = false
     /// Real events from this run, newest first. Nothing here is synthesised.
     public private(set) var activity: [ActivityEvent] = []
     /// Bitrate from the session row that this replay created, in bit/s.
@@ -360,6 +375,25 @@ public final class AppModel {
             source: ReadingSource(definition: "vehicle.get_profile"),
             state: .inactive
         )
+    }
+
+    /// Runs one simulated diagnostic session in the core. It cannot reach the car.
+    public func runDiagnostics(_ scenario: String? = nil) async {
+        let key = scenario ?? diagSelectedScenario
+        diagSelectedScenario = key
+        diagRunning = true
+        defer { diagRunning = false }
+        let core = self.core
+        do {
+            let (list, report) = try await Task.detached {
+                (try core.diagScenarios(), try core.diagSimulate(key))
+            }.value
+            diagScenarios = list.scenarios
+            diagReport = report
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+        }
     }
 
     /// Appends a real event. The list is capped so a long run stays light.
