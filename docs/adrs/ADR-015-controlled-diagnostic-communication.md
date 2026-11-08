@@ -1,6 +1,6 @@
 # ADR-015 Controlled diagnostic communication
 
-Status: **proposed**. This takes effect only when the owner changes this line to "accepted". Until then SAFETY.md is unchanged and Maya stays an observer.
+Status: **accepted** for Stage 1 (gate A, 2026-11-08). Each later gate needs its own owner sign-off in the gate log below.
 Date: 2026-11-07
 Requested by: the owner, who wants Maya to read from and eventually write to ECUs, in a controlled way, with evidence and multiple AI cross-checks.
 Builds on: ADR-005 (append-only logs), ADR-006 (AI has no raw bus), ADR-007 (recipe-based writes), ADR-008 (immutable blocked categories), ADR-009 (untrusted evidence), ADR-010 (baseline before writes), ADR-012 (simulator mandatory).
@@ -71,7 +71,8 @@ Each control is independent, so one failure is caught by the next (defence in de
 | C7 | **Response validation.** A response must echo the request (service + 0x40, same DID), come from the expected response ID, and have the length and format the catalogue defines. Anything else is logged as "unexplained" and never turned into a Reading. Adapter echo and other testers' traffic are ignored. | Misattributed answers, stale or late frames, spoofed or garbled data | Simulator injects mismatched, late, truncated and foreign frames. None of them may become a Reading. |
 | C8 | **Evidence log.** Every tx and rx frame, every policy decision and every owner approval goes into an append-only, hash-chained log *before* the result is used. This extends ADR-005: diagnostic sessions get their own log kind that may contain tx, while observer logs stay rx-only. | Untraceable actions, after-the-fact edits | Tampering with any entry breaks the chain verification (`log.verify`). |
 | C9 | **Owner approval with a diff.** A write is shown as *current value → new value*, with the backup location, readback check and rollback step, before one explicit approval. Approval is for that plan hash only and expires. | Blanket approvals, approving something different from what runs | The executor refuses any plan whose hash differs from the approved one. |
-| C10 | **Independent AI cross-validation** (§4). | One model's mistake becoming an action | The comparator is deterministic code, with tests for disagreement, missing citations and "unsure". |
+| C10 | **Independent AI cross-validation** (§4). Reviewers: **Claude** and **Gemini** (via the Google AI Studio API). | One model's mistake becoming an action | The comparator is deterministic code, with tests for disagreement, missing citations and "unsure". |
+| C11 | **Predict before act.** Before any request, the core states the exact expected response (service, shape, length) and a confidence with its basis. Confidence is a Beta–Bernoulli estimate: the catalogue entry's evidence tier sets a prior worth 4 observations (Standard 75 %, VendorDocumented 60 %, Community 40 %, Unverified 20 %), and every real outcome on this car updates it. A request runs only at or above its threshold: 60 % for reads, 75 % for entering the extended session, and (at Stage 5) 90 % for writes **plus** owner approval. After the reply, the actual result is compared with the prediction. Any mismatch halts the session until the owner reviews it, and is recorded as evidence that lowers future confidence. | Acting on guesses; repeating a request that surprised us | `predict.rs` unit tests. Logic-hunt tests show that a mismatch halts and that halts need acknowledgement. |
 
 ## 3. Stages and gates
 
@@ -95,7 +96,7 @@ flowchart TB
 |---|---|---|
 | **1 Simulated** | ISO-TP and the UDS client against `maya-simulator` only. The transport trait has no real-adapter implementation in this build. | Property tests and fuzzing of ISO-TP framing. Every NRC handled. Timeout, late-frame and foreign-frame scenarios pass. The "logic hunt" in §5 closed item by item. Two independent AI reviews of the code with no open findings. Owner reviews the transcript format. |
 | **2 Dry run** | Listen-only on the real car. Maya confirms the bitrate passively, then shows exactly which frames *would* be sent and to which IDs, and checks them against the gateway's observed addressing. | The planned frames match the catalogue and the observed bus. No collisions with IDs already in use. The owner reads one full dry-run transcript. |
-| **3 Read-only** | Catalogue reads only. Start with the gateway's identification DIDs, then one ECU per session. Default session, plus extended session only where a catalogue read requires it. No security access (0x27), ever. Car stationary, maintainer attached. | A set number of sessions (proposed: 10) with zero unexplained frames, zero guard trips not caused by the owner, and every Reading traceable to a logged response. |
+| **3 Read-only** | Catalogue reads only. Start with the gateway's identification DIDs, then one ECU per session. The extended session is allowed where a catalogue read requires it **and** its C11 confidence is at least 75 %. No security access (0x27), ever. Car stationary, maintainer attached. Reads run without asking each time in an armed session once their confidence clears the threshold. | A set number of sessions (proposed: 10) with zero unexplained frames, zero guard trips not caused by the owner, and every Reading traceable to a logged response. |
 | **4 Service** | Clear DTCs with approval, and only after the DTCs and freeze frames are saved. Routines only where the pack defines preconditions and expected results. | Every cleared DTC has a saved snapshot. Routines were verified in the simulator first. |
 | **5 Coding** | Only recipes (ADR-007) that passed the simulator (ADR-012), with an immutable baseline taken (ADR-010), an exact ECU match, and the full write transaction (§4). | Not applicable: this is the last stage. |
 
@@ -163,15 +164,33 @@ Each item gets a simulator scenario and a test before gate B.
 - **ADR-005:** amended so diagnostic session logs may contain tx entries, while observer logs remain rx-only.
 - **First implementation work:** Stage 1 only — `maya-diag` with `diag-sim`, an ISO-TP and UDS simulator in `maya-simulator`, the catalogue format, and the §5 scenarios. No real-adapter transport exists in that build.
 
-## 7. Open questions for the owner
+## 7. Owner decisions and open questions
 
-1. **Reviewer models.** Which vendors count as "independent" for C10? Is a local model acceptable as one of them?
-2. **Stage 3 numbers.** Are 10 clean sessions, ≤10 requests/s and a 15-minute arming window right?
-3. **Extended session.** Many useful VAG DIDs need the extended session (0x10 0x03). Should that be allowed in Stage 3, or held until Stage 4?
-4. **Catalogue source.** Where do DID and coding definitions come from (an owner-supplied export, community data, hand-written entries)? How is each one verified before it is signed into the pack?
+Decided 2026-11-08:
+- **Reviewers (C10):** Claude and Gemini, via the Google AI Studio API.
+- **Extended session:** allowed in Stage 3 where a catalogue entry needs it and C11 confidence is at least 75 %.
+- **Direction:** Maya should be able to act, not only observe, with each action simulated first and run only with an evidence-backed confidence (C11).
+
+Still open:
+1. **Stage 3 numbers.** Are 10 clean sessions, ≤10 requests/s and a 15-minute arming window right?
+2. **Catalogue source.** Where do DID and coding definitions come from (an owner-supplied export, community data, hand-written entries)? How is each one verified before it is signed into the pack?
+
+## 8. Stage 1 as built
+
+- **Crate:** `core/crates/maya-diag`.
+- **ISO-TP:** `isotp.rs`.
+- **UDS:** `uds.rs`, a closed read-only `Request` enum plus an independent re-parse.
+- **Catalogue:** `catalogue.rs`, holding `CURRENT_STAGE = Simulated`.
+- **Prediction:** `predict.rs`.
+- **Evidence chain:** `evidence.rs`.
+- **Guarded client:** `client.rs`.
+- **Scripted simulator:** `sim.rs`, the only `DiagTransport`.
+- **Logic hunt:** `tests/logic_hunt.rs`, one scenario per §5 read hazard.
+- **Departure from C1 as written:** Stage 1 is enforced by *dependency allowlist* rather than a cargo feature. `maya-policy/tests/no_transmit_path.rs` proves four things: maya-diag depends only on `sha2` and `thiserror`; nothing else depends on maya-diag; exactly one `DiagTransport` exists, and it is the simulator; and `CURRENT_STAGE` is `Simulated`. Stage features arrive with Stage 3, when a real transport exists to gate.
 
 ## Gate log
 
 | Gate | Date | Decision | Evidence |
 |---|---|---|---|
-| A (0→1) | | | |
+| A (0→1) | 2026-11-08 | Accepted by the owner: "The system must be able to talk to each other, but in a safe way, where the system safely simulates what is the expected outcome, what is the evidence or percentage probability that that is the action the ECU will execute, and then it should do that. … whichever option does that, you enable that to happen." | §8. 39 maya-diag tests, 4 new tripwires in `no_transmit_path.rs`, each shown to fail when its rule is broken. |
+| B (1→2) | | | |

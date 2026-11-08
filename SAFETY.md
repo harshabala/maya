@@ -23,6 +23,21 @@ Maya v0.1 is an **observer**. It reads and records vehicle data. It cannot chang
 
 The source-scan tests are a tripwire, not a formal proof. A reviewer must read any change that touches their allowlists. Do not weaken policy, tests or the allowlists to make a build pass; adding any transmit capability requires an ADR and an explicit owner decision (see ADR-007/008).
 
+## Stages (ADR-015)
+
+Maya moves from observing towards controlled diagnostics one stage at a time. Each stage opens only when the owner signs its gate in `docs/adrs/ADR-015-controlled-diagnostic-communication.md`.
+
+| Stage | State | What exists |
+|---|---|---|
+| 0 Observer | live | Passive capture, as described above |
+| 1 Simulated | **open since 2026-11-08** | `maya-diag`: ISO-TP and read-only UDS against a scripted simulator. No real transport exists. Nothing in the daemon or app depends on it. |
+| 2 Dry run | closed | Frames shown, never sent |
+| 3 Read-only transmit | closed | |
+| 4 Service | closed | |
+| 5 Coding | closed | |
+
+In every stage the AI names catalogue operations and never supplies bytes, each request is predicted and confidence-gated before it is sent (C11), and the ADR-008 categories stay blocked. The `transmit` tripwire above still applies to every crate. `maya-diag` is exempt only from the `fn send` scan, and four further tests in `no_transmit_path.rs` pin it to the simulator.
+
 ## Running against a real vehicle
 
 Nothing in this repository's automated tests or CI connects to an adapter or vehicle. Live capture is a manual owner action with a listen-only CANable. Never run Maya's tooling on a vehicle you are not prepared to leave untouched. Follow `docs/runbooks/canable-bring-up.md`.
