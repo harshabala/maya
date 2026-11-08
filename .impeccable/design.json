@@ -1,0 +1,290 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-08T16:17:02+00:00",
+  "title": "Design System: Maya",
+  "extensions": {
+    "colorMeta": {
+      "lotus-gold": {
+        "role": "primary",
+        "displayName": "Lotus Gold",
+        "tonalRamp": [
+          "#2A220B",
+          "#4A3C12",
+          "#6E5919",
+          "#937722",
+          "#B9952C",
+          "#D4AF37",
+          "#E2C76E",
+          "#F1E3B6"
+        ]
+      },
+      "piano-black": {
+        "role": "neutral",
+        "displayName": "Piano Black",
+        "tonalRamp": [
+          "#060607",
+          "#0C0C0D",
+          "#121213",
+          "#1A1A1B",
+          "#2A2A2B",
+          "#4A4A4B",
+          "#8A8A8B",
+          "#D8D8D9"
+        ]
+      },
+      "walnut": {
+        "role": "neutral",
+        "displayName": "Walnut",
+        "tonalRamp": [
+          "#0B0A08",
+          "#15130F",
+          "#1D1A16",
+          "#25221D",
+          "#3A352D",
+          "#5E574B",
+          "#9B9283",
+          "#DCD5C8"
+        ]
+      },
+      "instrument-white": {
+        "role": "neutral",
+        "displayName": "Instrument White",
+        "tonalRamp": [
+          "#3E3C38",
+          "#625E57",
+          "#7E7A72",
+          "#9B968C",
+          "#B9B4AA",
+          "#D6D2C9",
+          "#F2EFE8",
+          "#FBFAF6"
+        ]
+      },
+      "parchment": {
+        "role": "neutral",
+        "displayName": "Parchment",
+        "tonalRamp": [
+          "#5E5A54",
+          "#8F897F",
+          "#BEB8AD",
+          "#E2DCD1",
+          "#EFECE5",
+          "#F6F4EF",
+          "#FBFAF7",
+          "#FFFDF9"
+        ]
+      },
+      "state-ok": {
+        "role": "state",
+        "displayName": "Ok"
+      },
+      "state-watch": {
+        "role": "state",
+        "displayName": "Watch"
+      },
+      "state-fault": {
+        "role": "state",
+        "displayName": "Fault"
+      },
+      "state-info": {
+        "role": "state",
+        "displayName": "Info"
+      }
+    },
+    "typographyMeta": {
+      "voice-display": {
+        "displayName": "Maya's voice, display",
+        "purpose": "The Home greeting only."
+      },
+      "voice-body": {
+        "displayName": "Maya's voice",
+        "purpose": "Maya's status line and Ask Maya replies: first person only."
+      },
+      "readout": {
+        "displayName": "Readout",
+        "purpose": "Every measured or counted number, with its unit beside it."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "CAN IDs, hex payloads and operation IDs only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "ambient-lift-dark",
+        "value": "0 8px 24px rgba(0, 0, 0, 0.35)",
+        "purpose": "Under the one raised panel, dark mode."
+      },
+      {
+        "name": "ambient-lift-light",
+        "value": "0 5px 14px rgba(58, 48, 32, 0.07)",
+        "purpose": "Under the one raised panel, light mode."
+      },
+      {
+        "name": "lit-edge",
+        "value": "inset 0 1px 0 rgba(255, 255, 255, 0.09)",
+        "purpose": "The lit top lip of a raised panel."
+      },
+      {
+        "name": "floating",
+        "value": "0 20px 40px rgba(0, 0, 0, 0.55)",
+        "purpose": "The command palette only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Default curve: quick start, soft landing."
+      },
+      {
+        "name": "nav",
+        "value": "180ms cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Cross-fade between screens."
+      },
+      {
+        "name": "hover",
+        "value": "150ms cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Hover washes and press feedback (scale 0.97)."
+      },
+      {
+        "name": "panel-spring",
+        "value": "spring(response 0.3, damping 0.92)",
+        "purpose": "Inspector, detail panes and chat messages."
+      },
+      {
+        "name": "pill-spring",
+        "value": "spring(response 0.28, damping 0.86)",
+        "purpose": "Sidebar marker and segmented thumb."
+      },
+      {
+        "name": "breathe",
+        "value": "2.4s ease-in-out, opacity 0.7 to 1",
+        "purpose": "The lotus while Maya is working."
+      },
+      {
+        "name": "reduce-motion",
+        "value": "150ms cross-fade",
+        "purpose": "Replaces every movement when Reduce Motion is on."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Key Action Button",
+      "kind": "button",
+      "refersTo": "button-key",
+      "description": "The one gold action on a screen.",
+      "html": "<button class=\"ds-btn-key\">Load replay</button>",
+      "css": ".ds-btn-key{background:rgba(212,175,55,.11);color:#D4AF37;border:1px solid rgba(212,175,55,.45);border-radius:8px;padding:5px 12px;font:500 13px -apple-system,system-ui,sans-serif;transition:transform .15s cubic-bezier(.23,1,.32,1),background .15s}.ds-btn-key:hover{background:rgba(212,175,55,.16)}.ds-btn-key:active{transform:scale(.97);background:rgba(212,175,55,.2)}.ds-btn-key:focus-visible{outline:2px solid rgba(212,175,55,.8);outline-offset:2px}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Every other action.",
+      "html": "<button class=\"ds-btn-quiet\">Open CAN monitor</button>",
+      "css": ".ds-btn-quiet{background:#1D1A16;color:#F2EFE8;border:1px solid rgba(255,255,255,.07);border-radius:8px;padding:5px 12px;font:500 13px -apple-system,system-ui,sans-serif;transition:transform .15s cubic-bezier(.23,1,.32,1)}.ds-btn-quiet:hover{background:#25221D}.ds-btn-quiet:active{transform:scale(.97)}.ds-btn-quiet:focus-visible{outline:2px solid rgba(212,175,55,.8);outline-offset:2px}"
+    },
+    {
+      "name": "Status Capsule",
+      "kind": "chip",
+      "refersTo": "status-capsule",
+      "description": "A state in words with a matching dot.",
+      "html": "<span class=\"ds-capsule\"><span class=\"ds-capsule-dot\"></span>Replay of mqb-idle.jsonl</span>",
+      "css": ".ds-capsule{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:9999px;background:rgba(217,164,65,.12);color:#D9A441;font:500 11px -apple-system,system-ui,sans-serif}.ds-capsule-dot{width:6px;height:6px;border-radius:50%;background:#D9A441;box-shadow:0 0 4px rgba(217,164,65,.8)}"
+    },
+    {
+      "name": "Readout",
+      "kind": "custom",
+      "refersTo": "instrument",
+      "description": "A measured value: legend, wide numeral with unit, provenance.",
+      "html": "<div class=\"ds-readout\"><div class=\"ds-readout-label\">RX rate</div><div class=\"ds-readout-value\">1,000<span>Hz</span></div><div class=\"ds-readout-prov\">Recorded</div></div>",
+      "css": ".ds-readout{font-family:-apple-system,system-ui,sans-serif;color:#F2EFE8}.ds-readout-label{font-size:11px;font-weight:500;color:#9B968C;letter-spacing:.02em}.ds-readout-value{font-size:26px;font-weight:300;font-stretch:expanded;font-variant-numeric:tabular-nums;margin:4px 0}.ds-readout-value span{font-size:11px;font-weight:500;color:#9B968C;margin-left:3px}.ds-readout-prov{font-size:11px;color:#625E57}"
+    },
+    {
+      "name": "Quiet Section",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "A title with a hairline running out; content on the floor.",
+      "html": "<section class=\"ds-quiet\"><div class=\"ds-quiet-head\"><h3>Recent activity</h3><hr></div><p>Events from this session</p></section>",
+      "css": ".ds-quiet{font-family:-apple-system,system-ui,sans-serif;color:#F2EFE8}.ds-quiet-head{display:flex;align-items:center;gap:12px}.ds-quiet-head h3{margin:0;font-size:14px;font-weight:600;white-space:nowrap}.ds-quiet-head hr{flex:1;border:0;border-top:1px solid rgba(255,255,255,.07)}.ds-quiet p{margin:4px 0 0;font-size:11px;color:#625E57}"
+    },
+    {
+      "name": "Sidebar Item",
+      "kind": "nav",
+      "refersTo": "sidebar-item-selected",
+      "description": "Selected row: gold wash and a leading gold marker.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item is-selected\">Home</a><a class=\"ds-nav-item\">Health</a></nav>",
+      "css": ".ds-nav{display:grid;gap:1px;width:220px;font:13px -apple-system,system-ui,sans-serif}.ds-nav-item{position:relative;height:30px;display:flex;align-items:center;padding:0 8px;border-radius:8px;color:#9B968C}.ds-nav-item:hover{background:rgba(255,255,255,.035)}.ds-nav-item.is-selected{background:rgba(212,175,55,.11);color:#F2EFE8;font-weight:500}.ds-nav-item.is-selected::before{content:'';position:absolute;left:-4px;width:2.5px;height:14px;border-radius:2px;background:#D4AF37;box-shadow:0 0 4px rgba(212,175,55,.6)}"
+    },
+    {
+      "name": "Ask Bar",
+      "kind": "input",
+      "refersTo": "ask-bar",
+      "description": "Floating composer at the foot of the canvas.",
+      "html": "<label class=\"ds-ask\"><input placeholder=\"Ask Maya about what's on screen\"><button aria-label=\"Send\">↑</button></label>",
+      "css": ".ds-ask{display:flex;align-items:center;gap:12px;height:44px;padding:0 8px 0 16px;border-radius:9999px;background:rgba(21,19,15,.6);border:1px solid rgba(255,255,255,.13);box-shadow:0 6px 18px rgba(0,0,0,.4)}.ds-ask:focus-within{border-color:rgba(212,175,55,.6);box-shadow:0 6px 14px rgba(212,175,55,.18)}.ds-ask input{flex:1;background:none;border:0;color:#F2EFE8;font:13px -apple-system,system-ui,sans-serif;outline:none}.ds-ask button{width:28px;height:28px;border-radius:50%;border:0;background:#D4AF37;color:#16130A;font-weight:700}.ds-ask button:active{transform:scale(.97)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Instrument Cabin",
+    "overview": "Maya looks like the cabin of the 2018 Octavia L&K it was built for, at night: a piano-black floor, dark walnut trim, the wide light numerals of an instrument cluster, and one gold mark that belongs to Maya. Nothing is decorative. Every surface either holds a reading or gets out of its way. The page has a single lit object, and everything else sits on the floor under a hairline title, the way a well-made dashboard puts one cluster in front of you and keeps the rest of the cabin dark.\n\nTwo voices share the screen and never mix. When the car speaks in the first person (the greeting, its one-line status, its replies in Ask Maya), it speaks in New York, Apple's serif. When the app shows data, it uses SF Pro, and readouts use SF Pro Expanded so a number reads like a gauge, not a statistic. Unknown values are shown as an em dash with a reason, never a guess. The honesty is part of the look.\n\nThe system rejects the generic dark dashboard: grids of identical rounded cards, glowing accents, a fade-in on every section, monospaced numerals everywhere, and labels glued together with middle dots.",
+    "keyCharacteristics": [
+      "Piano black and walnut, warm rather than neutral grey.",
+      "One accent, lotus gold, used sparingly.",
+      "One raised object per page; everything else is a quiet section on the floor.",
+      "A serif voice for the car, instrument numerals for its readings.",
+      "Motion that answers an action; one signature moment on load."
+    ],
+    "rules": [
+      {
+        "name": "The One Gold Rule",
+        "body": "Lotus gold is the only accent. If a second element on a screen wants to be gold, one of them is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The State-Only Rule",
+        "body": "Green, amber and red describe machine state, and always appear with words beside them. They are never decoration, never a category colour, and never a chart palette.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Voices Rule",
+        "body": "Serif means Maya is speaking in the first person. If a sentence isn't Maya talking, it isn't serif, and data is never serif.",
+        "section": "typography"
+      },
+      {
+        "name": "The Real Code Rule",
+        "body": "Monospace is only for things that really are code (identifiers, hex, bytes). Numbers people read, like rates, loads and temperatures, use the readout face.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Object Rule",
+        "body": "A page has at most one raised panel. On Home that's the bus-activity instrument. Everything else is a quiet section. A grid of identical cards means the rule was broken.",
+        "section": "layout"
+      },
+      {
+        "name": "The Lit Edge Rule",
+        "body": "Depth comes from a light catching the top edge, never from a heavier border. A panel never gets both a coloured outline and a tinted fill.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep one raised object per page, and put everything else in quiet sections.",
+      "**Do** set Maya's first-person words in New York, and nothing else.",
+      "**Do** set measured and counted numbers in SF Pro Expanded with tabular figures, units smaller beside them.",
+      "**Do** show an unavailable value as an em dash in Smoke, and state its reason once per group.",
+      "**Do** write sentences: \"Replay of mqb-idle.jsonl\", \"Observing, read-only\".",
+      "**Do** keep motion fast (180 ms for navigation) and answering an action. Respect Reduce Motion with a short cross-fade."
+    ],
+    "donts": [
+      "**Don't** build grids of identical rounded cards with the same shadow.",
+      "**Don't** add a second accent colour, gradients on text, or decorative glows beyond the lotus.",
+      "**Don't** use monospace for numbers people read. Keep it for IDs, hex and bytes.",
+      "**Don't** join labels with middle dots (\"A · B · C\"). The PRD's recorded-age suffix (\"· 3h ago\") is the one exception.",
+      "**Don't** use all-caps labels, exclamation marks, or an arrow tacked onto button text.",
+      "**Don't** animate entrances on every section, or anything that moves on its own forever.",
+      "**Don't** show a number without a source. If it isn't measured, counted or from the profile, it's a dash."
+    ]
+  }
+}

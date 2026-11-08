@@ -1,5 +1,7 @@
 # Maya's visual voice
 
+> The canonical design system is now `DESIGN.md` at the repo root (token frontmatter plus rules), with `.impeccable/design.json` as its sidecar. This file keeps the reasoning behind those rules.
+
 Notes for anyone (human or agent) designing screens, so the app keeps its own character instead of drifting back to the generic dark-dashboard kit. The colour rules come from PRD §10. These notes cover the axes the PRD leaves open.
 
 ## The four rules
