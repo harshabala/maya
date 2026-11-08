@@ -145,9 +145,109 @@ fn no_send_or_transmit_functions_exist() {
     for (path, src) in production_sources() {
         let src = without_comments(&src);
         for b in banned {
+            // ADR-015 gate A (2026-11-08): maya-diag may define `send` on its transport
+            // seam, whose only implementation is the simulator. The tests below prove that.
+            if b == "fn send" && path.starts_with("maya-diag/") {
+                continue;
+            }
             assert!(!src.contains(b), "{path} defines a banned item `{b}`");
         }
     }
+}
+
+/// ADR-015 Stage 1: maya-diag may only depend on these. Anything that could reach an
+/// adapter (maya-adapter, serialport, maya-can's sources, I/O crates) is refused.
+#[test]
+fn maya_diag_has_no_route_to_hardware() {
+    let toml = fs::read_to_string(core_dir().join("crates/maya-diag/Cargo.toml")).unwrap();
+    let allowed = ["sha2", "thiserror"];
+    let mut section = String::new();
+    for line in toml.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            section = t.to_string();
+            continue;
+        }
+        if section.contains("dependencies") && !t.is_empty() && !t.starts_with('#') {
+            let name = t.split(['=', '.']).next().unwrap().trim();
+            assert!(
+                allowed.contains(&name),
+                "maya-diag depends on `{name}`; Stage 1 allows only {allowed:?} (ADR-015)"
+            );
+        }
+    }
+    let banned = [
+        "serialport",
+        "maya_adapter",
+        "maya_can",
+        "std::io",
+        "std::fs",
+        "std::process",
+        "std::os",
+    ];
+    for (path, src) in production_sources() {
+        if !path.starts_with("maya-diag/") {
+            continue;
+        }
+        let src = without_comments(&src);
+        for b in banned {
+            assert!(
+                !src.contains(b),
+                "{path} uses `{b}`: maya-diag must stay pure in Stage 1"
+            );
+        }
+    }
+}
+
+#[test]
+fn nothing_depends_on_maya_diag_in_stage_1() {
+    for c in crates() {
+        if c.ends_with("maya-diag") {
+            continue;
+        }
+        let toml = fs::read_to_string(c.join("Cargo.toml")).unwrap();
+        assert!(
+            !toml.contains("maya-diag"),
+            "{} depends on maya-diag; the daemon and app get diagnostics only at Stage 3 (ADR-015)",
+            c.display()
+        );
+    }
+}
+
+#[test]
+fn only_the_simulator_implements_diag_transport() {
+    let impls: Vec<String> = production_sources()
+        .into_iter()
+        .filter_map(|(path, src)| {
+            let src = without_comments(&src);
+            src.contains("impl DiagTransport for").then(|| {
+                let line = src
+                    .lines()
+                    .find(|l| l.contains("impl DiagTransport for"))
+                    .unwrap()
+                    .trim()
+                    .to_string();
+                format!("{path}: {line}")
+            })
+        })
+        .collect();
+    assert_eq!(
+        impls,
+        vec!["maya-diag/src/sim.rs: impl DiagTransport for SimBus {".to_string()],
+        "Stage 1 has exactly one transport, the simulator"
+    );
+}
+
+#[test]
+fn the_build_stage_is_simulated() {
+    let (_, src) = production_sources()
+        .into_iter()
+        .find(|(p, _)| p == "maya-diag/src/catalogue.rs")
+        .unwrap();
+    assert!(
+        src.contains("pub const CURRENT_STAGE: Stage = Stage::Simulated;"),
+        "raising the stage needs the next ADR-015 gate signed by the owner, and this test changed with it"
+    );
 }
 
 #[test]

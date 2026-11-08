@@ -1,0 +1,13 @@
+[package]
+name = "maya-diag"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Stage 1 (ADR-015): UDS over ISO-TP against a simulated ECU only. No hardware route."
+
+# The dependency list is a safety boundary: `no_transmit_path.rs` fails if this crate
+# ever depends on maya-adapter, serialport or any I/O or network crate.
+[dependencies]
+sha2.workspace = true
+thiserror.workspace = true
