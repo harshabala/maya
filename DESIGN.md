@@ -256,7 +256,7 @@ Machined and quiet: like a well-made switch. Precise edges, a small press, and g
 - **Style:** a Headline title, then a hairline running out to the right edge (with an optional accessory such as quick actions at the end), then an optional Label subtitle, then the content directly on the floor. No background, no border, no shadow.
 
 ### Readouts
-- **Style:** a Label legend in Ash, then the number in the readout face with its unit smaller in Ash, then one provenance line ("Recorded", "Live" with a small green dot). An unavailable value is an em dash in Smoke, with its reason stated once for the group.
+- **Style:** a Label legend in Ash, then the number in the readout face with its unit smaller in Ash, then one provenance line ("From replay" for a loaded recording file, "Recorded" only for a stored capture from the car, "Live" with a small green dot). An unavailable value is an em dash in Smoke, with its reason stated once for the group.
 - **Behaviour:** clicking any readout opens the Inspector, which shows its source as a chain from origin to computation to value.
 
 ### Navigation

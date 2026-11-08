@@ -112,8 +112,6 @@ struct SidebarView: View {
                     .foregroundStyle(palette.muted)
                     .lineLimit(1)
             }
-            StatusCapsule(model.connectionPillLabel, color: connectionColor, pulsing: model.loadedFixtureName != nil)
-                .accessibilityLabel("Connection, \(model.connectionPillLabel)")
         }
         .padding(MayaSpace.s12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -136,9 +134,4 @@ struct SidebarView: View {
         return parts.count == 3 ? "\(name), \(parts[2])" : name
     }
 
-    private var connectionColor: Color {
-        if model.coreOffline { return MayaPalette.fault }
-        if model.loadedFixtureName != nil { return MayaPalette.watch }
-        return MayaPalette.info
-    }
 }

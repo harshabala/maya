@@ -57,7 +57,7 @@ private func captureReview(_ model: AppModel, directory: String) async {
     await model.loadFixture(idle)
     model.selection = .overview
     model.palettePresented = false
-    model.rightColumnMode = .ask
+    model.rightColumnMode = .inspector
     model.rightColumnVisible = true
     capture(directory, "review-home-replay")
     if let scroll = NSApp.windows.compactMap({ $0.contentView }).first.flatMap(findScrollView) {

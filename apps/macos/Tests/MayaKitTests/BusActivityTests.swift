@@ -40,7 +40,9 @@ private func frame(_ id: Int, _ ts: UInt64, _ arb: String) -> FrameRow {
     #expect(Greeting.text(hour: 6) == "Good morning")
     #expect(Greeting.text(hour: 13) == "Good afternoon")
     #expect(Greeting.text(hour: 21) == "Good evening")
-    #expect(Greeting.text(hour: 2) == "Good evening")
+    #expect(Greeting.text(hour: 2) == "Hello")
+    #expect(Greeting.text(hour: 0) == "Hello")
+    #expect(Greeting.text(hour: 23) == "Good evening")
 }
 
 @Test @MainActor func idsSeenIsCountedFromFrames() {

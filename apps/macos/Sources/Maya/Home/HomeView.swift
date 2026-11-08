@@ -12,8 +12,9 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: MayaSpace.s32) {
                 GreetingBand()
-                BusActivityHero()
+                // The car and what you can do with it come before the evidence about it.
                 VehicleSection()
+                BusActivityHero()
                 HStack(alignment: .top, spacing: MayaSpace.s32) {
                     PendingSignalsCard()
                         .frame(maxWidth: .infinity, alignment: .top)
@@ -192,12 +193,10 @@ struct VehicleSection: View {
                             .foregroundStyle(palette.muted)
                     }
                 }
-                HStack(spacing: MayaSpace.s12) {
-                    StatusCapsule(model.connectionPillLabel, color: connectionColor, pulsing: model.loadedFixtureName != nil)
-                    Text("Recording from the car needs the adapter.")
-                        .font(MayaType.caption)
-                        .foregroundStyle(palette.faint)
-                }
+                // The source is already in the toolbar and status bar; say only what isn't.
+                Text("Recording from the car needs the adapter.")
+                    .font(MayaType.caption)
+                    .foregroundStyle(palette.faint)
             }
         }
     }
@@ -209,12 +208,6 @@ struct VehicleSection: View {
         let parts = ([car] + [model.engineReading, model.transmissionReading].filter(\.isAvailable).map(\.displayText))
             .filter { !$0.isEmpty }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
-    }
-
-    private var connectionColor: Color {
-        if model.coreOffline { return MayaPalette.fault }
-        if model.loadedFixtureName != nil { return MayaPalette.watch }
-        return MayaPalette.info
     }
 }
 
@@ -257,12 +250,13 @@ struct ControllerTopologyCard: View {
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
+        let confirmed = model.moduleMap?.authoritative == true
         QuietSection(
             "Controllers",
             subtitle: model.moduleMap?.authoritative == true ? "Confirmed on the bus" : "Expected from the profile, not yet confirmed"
         ) {
                 if let modules = model.moduleMap?.modules, !modules.isEmpty {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: MayaSpace.s8)], spacing: MayaSpace.s8) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: MayaSpace.s8)], spacing: MayaSpace.s8) {
                         ForEach(modules) { module in
                             HStack(spacing: MayaSpace.s8) {
                                 Text(module.logicalAddress)
@@ -274,16 +268,13 @@ struct ControllerTopologyCard: View {
                                     .foregroundStyle(palette.text)
                                     .lineLimit(1)
                                 Spacer(minLength: 0)
-                                Circle()
-                                    .strokeBorder(palette.faint, lineWidth: 1)
-                                    .frame(width: 6, height: 6)
-                                    .help("Not yet confirmed on the bus")
                             }
+                            .help("\(module.role), \(confirmed ? "confirmed on the bus" : "not yet confirmed on the bus")")
                             .padding(.horizontal, MayaSpace.s8)
                             .padding(.vertical, 7)
                             .background(palette.raised.opacity(colorScheme == .dark ? 0.5 : 0.7), in: RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous))
                             .accessibilityElement(children: .combine)
-                            .accessibilityLabel("\(module.logicalAddress) \(module.role), not yet confirmed")
+                            .accessibilityLabel("\(module.logicalAddress) \(module.role), \(confirmed ? "confirmed" : "not yet confirmed")")
                         }
                     }
                 } else {
@@ -315,6 +306,8 @@ struct RecentActivityCard: View {
                                 .transition(MayaMotion.rise(reduceMotion, by: 4))
                         }
                     }
+                    // Size to the rows, so the spine doesn't stretch to the column beside it.
+                    .fixedSize(horizontal: false, vertical: true)
                     // A new event slides in at the top and the rest reflow, instead of jumping.
                     .animation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion), value: model.activity.first?.id)
                 }
