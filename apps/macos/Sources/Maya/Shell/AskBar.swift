@@ -65,7 +65,7 @@ struct SendButton: View {
                 .background(enabled ? palette.lotus : palette.raised, in: Circle())
                 .shadow(color: enabled ? palette.lotus.opacity(0.45) : .clear, radius: 6)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
         .disabled(!enabled)
         .accessibilityLabel("Send")
         .animation(MayaMotion.hover, value: enabled)

@@ -38,9 +38,12 @@ struct SidebarView: View {
                             Spacer().frame(height: MayaSpace.s16)
                         }
                         sidebarButton(entry.item, palette: palette)
+                            .transition(MayaMotion.rise(reduceMotion, by: 4))
                     }
                 }
                 .padding(.horizontal, MayaSpace.s8)
+                // Turning Developer mode on or off adds or removes Replay Lab smoothly.
+                .animation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion), value: model.developerMode)
             }
             vehicleCard(palette)
         }
