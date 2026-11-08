@@ -25,11 +25,15 @@ struct DiagnosticsLabView: View {
                     ScenarioBar()
                     if let report = model.diagReport {
                         SummaryStrip(report: report)
+                        // Steps happen in order (a halt at step 1 is why step 2 is refused),
+                        // so they appear in order. A new run rebuilds the list to replay it.
                         VStack(alignment: .leading, spacing: MayaSpace.s12) {
                             ForEach(Array(report.steps.enumerated()), id: \.offset) { index, step in
                                 StepCard(step: step, operation: report.operation(step.operation), index: index + 1)
+                                    .inOrderEntrance(index)
                             }
                         }
+                        .id(model.diagRunCount)
                         EvidenceTimeline(report: report)
                     } else if model.isConnected {
                         SkeletonBlock(height: 120, radius: MayaRadius.card)
@@ -109,7 +113,7 @@ private struct ScenarioBar: View {
                     .overlay(Capsule().strokeBorder(selected ? palette.lotus.opacity(0.35) : palette.hairline, lineWidth: 1))
                     .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle())
                 .focusEffectDisabled()
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
@@ -208,7 +212,9 @@ private struct SummaryStrip: View {
             .fixedSize(horizontal: false, vertical: true)
             if let halted = report.halted {
                 HStack(alignment: .top, spacing: MayaSpace.s8) {
-                    Image(systemName: "pause.circle.fill").foregroundStyle(MayaPalette.watch)
+                    Image(systemName: "pause.circle.fill")
+                        .foregroundStyle(MayaPalette.watch)
+                        .pulseTwice(on: halted)
                     Text("Session halted for owner review: \(halted)")
                         .font(MayaType.caption)
                         .foregroundStyle(palette.muted)
@@ -310,9 +316,9 @@ private struct StepCard: View {
     private var statusChip: some View {
         switch step.status {
         case "matched": return StatusCapsule("Matched prediction", color: MayaPalette.ok)
-        case "mismatched": return StatusCapsule("Differed, halted", color: MayaPalette.watch)
+        case "mismatched": return StatusCapsule("Differed, halted", color: MayaPalette.watch, pulsing: true)
         case "refused": return StatusCapsule("Refused before sending", color: MayaPalette.info)
-        default: return StatusCapsule("Failed, halted", color: MayaPalette.fault)
+        default: return StatusCapsule("Failed, halted", color: MayaPalette.fault, pulsing: true)
         }
     }
 

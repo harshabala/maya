@@ -172,6 +172,8 @@ public final class AppModel {
     public var diagSelectedScenario: String = "normal"
     public var diagRunning: Bool = false
     public var dryRun: DryRunReport?
+    /// Counts completed scenario runs, so a re-run of the same scenario replays its steps.
+    public private(set) var diagRunCount = 0
     /// Diagnostics screen: simulated sessions, or the dry run over the held recording.
     public var diagShowsDryRun: Bool = false
     /// Real events from this run, newest first. Nothing here is synthesised.
@@ -393,6 +395,7 @@ public final class AppModel {
             }.value
             diagScenarios = list.scenarios
             diagReport = report
+            diagRunCount += 1
             lastError = nil
         } catch {
             lastError = error.localizedDescription

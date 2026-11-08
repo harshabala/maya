@@ -298,6 +298,7 @@ struct ControllerTopologyCard: View {
 struct RecentActivityCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
@@ -311,8 +312,11 @@ struct RecentActivityCard: View {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(model.activity.prefix(5).enumerated()), id: \.element.id) { index, event in
                             ActivityRow(event: event, last: index == min(model.activity.count, 5) - 1)
+                                .transition(MayaMotion.rise(reduceMotion, by: 4))
                         }
                     }
+                    // A new event slides in at the top and the rest reflow, instead of jumping.
+                    .animation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion), value: model.activity.first?.id)
                 }
         }
     }
