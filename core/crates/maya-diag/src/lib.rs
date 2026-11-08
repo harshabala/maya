@@ -11,6 +11,7 @@ pub mod evidence;
 pub mod isotp;
 pub mod lab;
 pub mod predict;
+pub mod review;
 pub mod sim;
 pub mod transport;
 pub mod uds;
