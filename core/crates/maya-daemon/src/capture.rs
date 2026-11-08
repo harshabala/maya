@@ -27,6 +27,8 @@ pub struct CaptureRuntime {
     pub transmitting: bool,
     pub log_path: Option<PathBuf>,
     pub log_sha256: Option<String>,
+    /// The bitrate the source was opened at. For a replay this is a default, not a measurement.
+    pub bitrate: Option<u32>,
 }
 
 impl CaptureRuntime {
@@ -151,6 +153,7 @@ pub fn start_capture(
 
     runtime.active = false;
     runtime.source_kind = Some(params.source);
+    runtime.bitrate = Some(cfg.bitrate);
     runtime.session_id = Some(session_id);
     runtime.frames = collected;
     runtime.log_path = (!hash.is_empty()).then_some(log_path);

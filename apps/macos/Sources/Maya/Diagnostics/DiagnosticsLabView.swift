@@ -15,6 +15,13 @@ struct DiagnosticsLabView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: MayaSpace.s20) {
                     header(palette)
+                    SegmentedPill([false, true], selection: Bindable(model).diagShowsDryRun) {
+                        $0 ? "Dry run on recording" : "Simulated sessions"
+                    }
+                    .frame(width: 380)
+                    if model.diagShowsDryRun {
+                        DryRunPanel()
+                    } else {
                     ScenarioBar()
                     if let report = model.diagReport {
                         SummaryStrip(report: report)
@@ -31,6 +38,7 @@ struct DiagnosticsLabView: View {
                         SkeletonBlock(height: 120, radius: MayaRadius.card)
                     } else {
                         Card { EmptyState(reason: "The core is not running, so there is nothing to simulate.") }
+                    }
                     }
                 }
                 .padding(.horizontal, MayaSpace.s24)
@@ -414,5 +422,145 @@ private struct EvidenceTimeline: View {
         }
         .font(MayaType.code)
         .padding(.vertical, 6)
+    }
+}
+
+// MARK: - Dry run (ADR-015 Stage 2 analysis)
+
+/// The frames Maya would send, checked against the traffic it holds. Nothing is sent.
+private struct DryRunPanel: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = MayaPalette(colorScheme)
+        VStack(alignment: .leading, spacing: MayaSpace.s16) {
+            if let report = model.dryRun, report.observedFrames > 0 {
+                verdict(report, palette)
+                    .mayaAppear(0)
+                ForEach(report.operations) { op in
+                    DryRunCard(op: op)
+                }
+                .mayaAppear(1)
+            } else {
+                Card {
+                    EmptyState(
+                        reason: "The dry run analyses traffic Maya has listened to. Load a recording, or capture from the car in listen-only mode, and Maya will show exactly what it would send. Nothing is ever sent from here.",
+                        actionTitle: "Load replay…"
+                    ) {
+                        model.paletteQuery = "fixture"
+                        model.palettePresented = true
+                    }
+                }
+            }
+        }
+        .task(id: model.frames.count) { await model.runDryRun() }
+    }
+
+    private func verdict(_ r: DryRunReport, _ palette: MayaPalette) -> some View {
+        Card(role: .hero) {
+            VStack(alignment: .leading, spacing: MayaSpace.s12) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(r.readyCount) of \(r.operations.count) reads ready")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(palette.text)
+                    Spacer()
+                    StatusCapsule("Nothing sent", color: MayaPalette.info)
+                }
+                Text(summary(r))
+                    .font(MayaType.body)
+                    .foregroundStyle(palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: MayaSpace.s24) {
+                    fact("Source", r.source.map { $0 == "serial" ? "Live capture" : "Recording" } ?? "None", palette)
+                    fact("Bitrate", "\(r.bitrateBps / 1000) kbit/s · \(r.bitrateConfirmed ? "confirmed" : "assumed")", palette)
+                    fact("Observed", "\(r.observedFrames) frames · \(r.observedIds) IDs", palette)
+                    fact("Bus load", r.busLoad.map { String(format: "%.1f%%", $0 * 100) } ?? Reading.placeholder, palette)
+                    fact("Other testers", r.diagnosticIdsSeen.isEmpty ? "None seen" : r.diagnosticIdsSeen.joined(separator: ", "), palette)
+                }
+            }
+            .padding(MayaSpace.s20)
+        }
+    }
+
+    private func summary(_ r: DryRunReport) -> String {
+        if !r.diagnosticIdsSeen.isEmpty {
+            return "Another diagnostic tool is active on this bus. Maya will not send anything while it is."
+        }
+        if !r.bitrateConfirmed {
+            return "This is a recording, so its bitrate is only assumed. On the car, a live listen-only capture confirms the rate, and then the remaining checks decide."
+        }
+        return r.readyCount == r.operations.count
+            ? "Every catalogue read passes its checks on this bus."
+            : "Some reads are held back. Each card says why."
+    }
+
+    private func fact(_ label: String, _ value: String, _ palette: MayaPalette) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(MayaType.legend).foregroundStyle(palette.faint)
+            Text(value).font(MayaType.bodyEmphasis).monospacedDigit().foregroundStyle(palette.text).lineLimit(2)
+        }
+    }
+}
+
+private struct DryRunCard: View {
+    var op: DryRunReport.Operation
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = MayaPalette(colorScheme)
+        Card {
+            VStack(alignment: .leading, spacing: MayaSpace.s12) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(op.description).font(MayaType.headline).foregroundStyle(palette.text)
+                        Text(op.id).font(MayaType.code).foregroundStyle(palette.faint)
+                    }
+                    Spacer()
+                    StatusCapsule(op.ready ? "Would send" : "Held back", color: op.ready ? MayaPalette.ok : MayaPalette.watch)
+                }
+                HStack(spacing: MayaSpace.s8) {
+                    Text("Would send on \(op.requestId)")
+                        .foregroundStyle(palette.muted)
+                    ForEach(op.framesHex, id: \.self) { frame in
+                        Text(spaced(frame))
+                            .foregroundStyle(palette.text)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(palette.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    }
+                    Text("· reply on \(op.responseId)")
+                        .foregroundStyle(palette.muted)
+                }
+                .font(MayaType.code)
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(op.checks) { check in
+                        HStack(alignment: .firstTextBaseline, spacing: MayaSpace.s8) {
+                            Image(systemName: check.passed ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(check.passed ? MayaPalette.ok : MayaPalette.watch)
+                            Text(check.name)
+                                .font(MayaType.bodyEmphasis)
+                                .foregroundStyle(palette.text)
+                                .frame(width: 190, alignment: .leading)
+                            Text(check.detail)
+                                .font(MayaType.caption)
+                                .foregroundStyle(check.passed ? palette.faint : palette.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            .padding(MayaSpace.s16)
+        }
+    }
+
+    private func spaced(_ hex: String) -> String {
+        stride(from: 0, to: hex.count, by: 2).map { i -> String in
+            let start = hex.index(hex.startIndex, offsetBy: i)
+            return String(hex[start..<hex.index(start, offsetBy: min(2, hex.count - i))])
+        }
+        .joined(separator: " ")
     }
 }

@@ -7,6 +7,10 @@
 
 use crate::catalogue::{find, seed, Operation, Stage, ENGINE, GATEWAY};
 use crate::client::{DiagClient, DiagError, Guard};
+/// The Stage 2 dry run, re-exported so the daemon reaches it only through `lab`.
+pub use crate::dryrun::{
+    dry_run_catalogue, Bitrate, Check, DryRunReport, ObservedFrame, OperationPlan, MIN_FRAMES,
+};
 use crate::evidence::Entry;
 use crate::predict;
 use crate::sim::{Fault, SimBus, SimEcu};

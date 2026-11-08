@@ -83,3 +83,44 @@ public func asciiPreview(hex: String) -> String {
     let bytes = CanIdAggregator.bytes(fromHex: hex)
     return String(bytes.map { (0x20...0x7E).contains($0) ? Character(UnicodeScalar($0)) : "." })
 }
+
+/// `diag.dry_run` (ADR-015 Stage 2 analysis): what Maya would send against the traffic
+/// it currently holds, and why each request is or is not ready. Nothing is sent.
+public struct DryRunReport: Decodable, Equatable, Sendable {
+    public struct Check: Decodable, Equatable, Identifiable, Sendable {
+        public var name: String
+        public var passed: Bool
+        public var detail: String
+        public var id: String { name }
+    }
+
+    public struct Operation: Decodable, Equatable, Identifiable, Sendable {
+        public var id: String
+        public var description: String
+        public var requestId: String
+        public var responseId: String
+        public var framesHex: [String]
+        public var confidence: Double
+        public var threshold: Double
+        public var ready: Bool
+        public var checks: [Check]
+    }
+
+    public var sent: Bool
+    public var source: String?
+    public var bitrateBps: Int
+    public var bitrateConfirmed: Bool
+    public var observedFrames: Int
+    public var observedIds: Int
+    public var spanMs: Double
+    public var busLoad: Double?
+    public var diagnosticIdsSeen: [String]
+    public var readyCount: Int
+    public var operations: [Operation]
+}
+
+extension CoreClient {
+    public func diagDryRun() throws -> DryRunReport {
+        try call("diag.dry_run")
+    }
+}
