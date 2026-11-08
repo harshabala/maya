@@ -13,12 +13,14 @@ struct MainCanvas: View {
             Group {
                 if model.coreOffline {
                     CoreOfflineView()
+                        .transition(.opacity)
                 } else {
                     VStack(spacing: 0) {
                         if model.showsNotConnected, model.selection != .overview {
                             NotConnectedCard()
                                 .padding(.horizontal, MayaSpace.s24)
                                 .padding(.top, MayaSpace.s16)
+                                .transition(.opacity)
                         }
                         Group {
                             if model.ipcState == .connecting {
@@ -28,11 +30,8 @@ struct MainCanvas: View {
                             }
                         }
                             .id(model.selection)
-                            .transition(
-                                reduceMotion
-                                    ? .opacity
-                                    : .opacity.combined(with: .offset(y: 8))
-                            )
+                            // Navigation is frequent (and often ⌘1–9): a short cross-fade only.
+                            .transition(.opacity)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     // Scroll content passes beneath the floating bar instead of stopping above it.
@@ -49,14 +48,16 @@ struct MainCanvas: View {
                                     )
                                     .allowsHitTesting(false)
                                 }
-                                .transition(.opacity.combined(with: .offset(y: 12)))
+                                .transition(MayaMotion.rise(reduceMotion, by: 12))
                         }
                     }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion), value: model.selection)
-            .animation(MayaMotion.screen, value: model.showsFloatingAskBar)
+            .animation(MayaMotion.nav, value: model.selection)
+            .animation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion), value: model.showsFloatingAskBar)
+            .animation(MayaMotion.fade, value: model.coreOffline)
+            .animation(MayaMotion.fade, value: model.showsNotConnected)
             StatusBar()
         }
         .background(AmbientBackground())

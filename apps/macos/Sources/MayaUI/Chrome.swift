@@ -44,9 +44,11 @@ struct BubbleChrome: ViewModifier {
 }
 
 /// Hover feedback for anything inspectable: a 3 % wash and a pointing-hand cursor (PRD §11).
+/// The cursor push and pop stay balanced even if the view disappears mid-hover.
 struct HoverWash: ViewModifier {
     var radius: CGFloat
     @State private var hovering = false
+    @State private var cursorPushed = false
     @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
@@ -59,8 +61,19 @@ struct HoverWash: ViewModifier {
             .animation(MayaMotion.hover, value: hovering)
             .onHover { inside in
                 hovering = inside
-                if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+                setCursor(inside)
             }
+            .onDisappear { setCursor(false) }
+    }
+
+    private func setCursor(_ pointing: Bool) {
+        if pointing, !cursorPushed {
+            NSCursor.pointingHand.push()
+            cursorPushed = true
+        } else if !pointing, cursorPushed {
+            NSCursor.pop()
+            cursorPushed = false
+        }
     }
 }
 
@@ -98,6 +111,8 @@ public struct QuietButtonStyle: ButtonStyle {
             .padding(.vertical, 5)
             .background(configuration.isPressed ? palette.hover : palette.raised.opacity(isEnabled ? 1 : 0.5), in: shape)
             .overlay(shape.strokeBorder(palette.hairline, lineWidth: 1))
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(MayaMotion.hover, value: configuration.isPressed)
     }
 }
 
@@ -118,19 +133,21 @@ public struct LotusButtonStyle: ButtonStyle {
             .padding(.vertical, 5)
             .background(configuration.isPressed ? palette.lotus.opacity(0.2) : palette.lotusSoft, in: shape)
             .overlay(shape.strokeBorder(palette.lotus.opacity(isEnabled ? 0.45 : 0.15), lineWidth: 1))
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(MayaMotion.hover, value: configuration.isPressed)
     }
 }
 
-/// Small capsule with a status dot, e.g. "Replay · mqb-idle.jsonl". Colour always has words.
+/// Small capsule with a status dot, e.g. "Replay of mqb-idle.jsonl". Colour always has words.
+/// With `pulsing`, the dot glows twice when the status changes, then holds still:
+/// a change is worth noticing, a steady state is not.
 public struct StatusCapsule: View {
     private let text: String
     private let color: Color
     private let pulsing: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulse = false
+    @State private var glow = false
 
     public init(_ text: String, color: Color, pulsing: Bool = false) {
         self.text = text
@@ -143,7 +160,7 @@ public struct StatusCapsule: View {
             Circle()
                 .fill(color)
                 .frame(width: 6, height: 6)
-                .shadow(color: color.opacity(0.7), radius: pulse ? 4 : 1)
+                .shadow(color: color.opacity(0.8), radius: glow ? 5 : 1)
             Text(text)
                 .font(MayaType.caption)
                 .foregroundStyle(color)
@@ -152,10 +169,17 @@ public struct StatusCapsule: View {
         .padding(.horizontal, MayaSpace.s8)
         .padding(.vertical, 3)
         .background(color.opacity(colorScheme == .dark ? 0.12 : 0.14), in: Capsule())
-        .onAppear {
-            guard pulsing, !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { pulse = true }
-        }
+        .task(id: text) { await pulseTwice() }
         .accessibilityElement(children: .combine)
+    }
+
+    private func pulseTwice() async {
+        guard pulsing, !reduceMotion else { return }
+        for _ in 0..<2 {
+            withAnimation(MayaMotion.curve(0.35)) { glow = true }
+            try? await Task.sleep(for: .milliseconds(350))
+            withAnimation(MayaMotion.curve(0.45)) { glow = false }
+            try? await Task.sleep(for: .milliseconds(450))
+        }
     }
 }

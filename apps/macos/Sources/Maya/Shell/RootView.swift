@@ -5,6 +5,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
@@ -24,9 +25,15 @@ struct RootView: View {
             }
             .navigationSplitViewStyle(.balanced)
             if model.palettePresented {
+                // Esc, a click outside, or running a command all fade it out. Its entrance
+                // is the palette's own short scale-and-fade.
                 CommandPalette()
+                    .transition(.opacity)
             }
         }
+        .animation(MayaMotion.fade, value: model.palettePresented)
+        // The Inspector opens however it is triggered: a click on any value, ⌥⌘I, Ask.
+        .animation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion), value: model.rightColumnVisible)
         .background(palette.background.ignoresSafeArea())
         .environment(\.inspectReading) { label, reading in
             model.inspect(label: label, reading: reading)
@@ -45,8 +52,8 @@ struct ShellCommands: Commands {
             Button("Command Palette") { model.palettePresented = true }
                 .keyboardShortcut("k", modifiers: .command)
             Button(model.rightColumnVisible ? "Hide Inspector" : "Show Inspector") {
-                // The canvas reflows as the column slides in, rather than being covered (PRD §11).
-                withAnimation(MayaMotion.screen) { model.rightColumnVisible.toggle() }
+                // The canvas reflows as the column slides in (PRD §11); RootView animates it.
+                model.rightColumnVisible.toggle()
             }
             .keyboardShortcut("i", modifiers: [.command, .option])
         }

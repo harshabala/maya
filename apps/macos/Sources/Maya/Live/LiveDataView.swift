@@ -273,7 +273,7 @@ private struct ByteCell: View {
         flash = true
         // Commit the lit state first, then fade it over 400 ms on the next turn.
         DispatchQueue.main.async {
-            withAnimation(reduceMotion ? MayaMotion.fade : .easeOut(duration: 0.4)) {
+            withAnimation(reduceMotion ? MayaMotion.fade : MayaMotion.curve(0.4)) {
                 flash = false
             }
         }

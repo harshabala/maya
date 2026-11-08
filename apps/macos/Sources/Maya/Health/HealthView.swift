@@ -9,6 +9,7 @@ struct HealthView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
     @State private var selected = HealthSystem.all[0].id
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
@@ -31,9 +32,9 @@ struct HealthView: View {
                         .frame(width: 250)
                     SystemDetail(system: current)
                         .id(current.id)
-                        .transition(.opacity.combined(with: .offset(y: 6)))
+                        .transition(MayaMotion.rise(reduceMotion))
                 }
-                .animation(MayaMotion.screen, value: selected)
+                .animation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion), value: selected)
             }
             .padding(.horizontal, MayaSpace.s24)
             .padding(.vertical, MayaSpace.s20)

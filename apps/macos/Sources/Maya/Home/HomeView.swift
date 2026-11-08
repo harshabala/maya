@@ -40,7 +40,7 @@ struct GreetingBand: View {
     var body: some View {
         let palette = MayaPalette(colorScheme)
         HStack(alignment: .top, spacing: MayaSpace.s16) {
-            LotusGlyph(size: 30, mood: model.coreOffline ? .absent : .present, drawsIn: true)
+            LotusGlyph(size: 30, mood: model.coreOffline ? .absent : .present, drawsIn: true, moment: "lotus.greeting")
                 .padding(.top, 6)
             VStack(alignment: .leading, spacing: 6) {
                 // The greeting and status line are Maya speaking, so they use its voice.
@@ -87,7 +87,7 @@ struct BusActivityHero: View {
                 if lanes.isEmpty {
                     emptyTrace(palette)
                 } else {
-                    BusTrace(lanes: lanes)
+                    BusTrace(lanes: lanes, source: model.loadedFixtureName)
                         .padding(.horizontal, MayaSpace.s20)
                         .padding(.bottom, MayaSpace.s20)
                 }
