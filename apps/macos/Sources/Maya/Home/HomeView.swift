@@ -10,23 +10,17 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: MayaSpace.s20) {
+            VStack(alignment: .leading, spacing: MayaSpace.s32) {
                 GreetingBand()
-                    .mayaAppear(0)
-                VehicleHero()
-                    .mayaAppear(1)
                 BusActivityHero()
-                    .mayaAppear(2)
-                HStack(alignment: .top, spacing: MayaSpace.s16) {
+                VehicleSection()
+                HStack(alignment: .top, spacing: MayaSpace.s32) {
                     PendingSignalsCard()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .frame(maxWidth: .infinity, alignment: .top)
                     RecentActivityCard()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .frame(maxWidth: .infinity, alignment: .top)
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .mayaAppear(3)
                 ControllerTopologyCard()
-                    .mayaAppear(4)
             }
             .padding(.horizontal, MayaSpace.s24)
             .padding(.top, MayaSpace.s24)
@@ -49,13 +43,14 @@ struct GreetingBand: View {
             LotusGlyph(size: 30, mood: model.coreOffline ? .absent : .present, drawsIn: true)
                 .padding(.top, 6)
             VStack(alignment: .leading, spacing: 6) {
+                // The greeting and status line are Maya speaking, so they use its voice.
                 Text(Greeting.text(hour: Calendar.current.component(.hour, from: Date()), name: model.ownerName))
-                    .font(MayaType.display)
+                    .font(MayaType.voice(32))
                     .foregroundStyle(palette.text)
                 Text(model.statusLine)
-                    .font(.system(size: 14))
+                    .font(MayaType.voice(16))
                     .foregroundStyle(palette.muted)
-                    .lineSpacing(2)
+                    .lineSpacing(4)
                     .frame(maxWidth: 640, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.opacity)
@@ -79,8 +74,7 @@ struct BusActivityHero: View {
             VStack(alignment: .leading, spacing: 0) {
                 SectionHeader(
                     "Bus activity",
-                    subtitle: "Every received frame, by identifier. Counted, not decoded.",
-                    systemImage: "waveform.path"
+                    subtitle: "Every received frame, by identifier. Counted, not decoded."
                 ) {
                     let total = BusActivity.distinctIds(model.frames)
                     if total > lanes.count {
@@ -100,13 +94,11 @@ struct BusActivityHero: View {
                 Rectangle().fill(palette.hairline).frame(height: 1)
                 HStack(alignment: .top, spacing: 0) {
                     readout("RX rate", model.rxRate, .rxRate)
-                    divider(palette)
                     readout("Bus load", model.busLoad, .busLoad)
-                    divider(palette)
                     readout("Bitrate", model.sessionBitrate, .sessionBitrate)
-                    divider(palette)
                     readout("IDs seen", model.idsSeen, .idsSeen)
                 }
+                .padding(.horizontal, MayaSpace.s4)
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -117,10 +109,6 @@ struct BusActivityHero: View {
             .padding(MayaSpace.s20)
             .mayaHover(radius: 0)
             .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-
-    private func divider(_ palette: MayaPalette) -> some View {
-        Rectangle().fill(palette.hairline).frame(width: 1)
     }
 
     private func emptyTrace(_ palette: MayaPalette) -> some View {
@@ -160,25 +148,14 @@ struct PendingSignalsCard: View {
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
-        Card {
-            VStack(alignment: .leading, spacing: MayaSpace.s8) {
-                SectionHeader(
-                    "Waiting for a signal pack",
-                    subtitle: "Needs a decoder for this car. A dash until then, never a guess.",
-                    systemImage: "square.stack.3d.up"
-                )
-                .padding(.horizontal, MayaSpace.s16)
-                .padding(.top, MayaSpace.s16)
-                .padding(.bottom, MayaSpace.s4)
-                VStack(spacing: 0) {
-                    row("Battery voltage", model.batteryVoltage, .batteryVoltage, palette)
-                    row("Coolant", model.coolantTemp, .coolantTemp, palette)
-                    row("Oil temperature", model.oilTemp, .oilTemp, palette)
-                    row("Active trouble codes", model.activeDtcs, .activeDtcs, palette, last: true)
-                }
-                .padding(.horizontal, MayaSpace.s8)
-                .padding(.bottom, MayaSpace.s8)
+        QuietSection("Waiting for a signal pack", subtitle: "These need a decoder for this car. Each shows a dash until then, never a guess.") {
+            VStack(spacing: 0) {
+                row("Battery voltage", model.batteryVoltage, .batteryVoltage, palette)
+                row("Coolant", model.coolantTemp, .coolantTemp, palette)
+                row("Oil temperature", model.oilTemp, .oilTemp, palette)
+                row("Active trouble codes", model.activeDtcs, .activeDtcs, palette, last: true)
             }
+            .padding(.horizontal, -MayaSpace.s12)
         }
     }
 
@@ -186,7 +163,7 @@ struct PendingSignalsCard: View {
         VStack(spacing: 0) {
             KVRow(label: label, reading: reading, key: key, showsReason: false)
             if !last {
-                Rectangle().fill(palette.hairline).frame(height: 1).padding(.horizontal, MayaSpace.s8)
+                Rectangle().fill(palette.hairline).frame(height: 1).padding(.horizontal, MayaSpace.s12)
             }
         }
     }
@@ -195,28 +172,18 @@ struct PendingSignalsCard: View {
 // MARK: - Vehicle
 
 /// Until the 3D twin exists: the car's name, what Maya knows about it, how it is
-/// connected, and the three things you can do from here. No stock photography.
-struct VehicleHero: View {
+/// connected, and what you can do from here. No stock photography.
+struct VehicleSection: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
-        Card(role: .hero) {
-            HStack(alignment: .center, spacing: MayaSpace.s24) {
-                ZStack {
-                    Circle()
-                        .fill(RadialGradient(colors: [palette.lotus.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: 60))
-                        .frame(width: 120, height: 120)
-                    Circle()
-                        .strokeBorder(palette.lotus.opacity(0.25), lineWidth: 1)
-                        .frame(width: 76, height: 76)
-                    LotusGlyph(size: 38, mood: model.coreOffline ? .absent : .present)
-                }
-                .frame(width: 104, height: 104)
-                VStack(alignment: .leading, spacing: MayaSpace.s8) {
+        QuietSection("Vehicle", accessory: { QuickActions() }) {
+            VStack(alignment: .leading, spacing: MayaSpace.s8) {
+                HStack(alignment: .firstTextBaseline, spacing: MayaSpace.s12) {
                     Text(model.nicknameReading.isAvailable ? model.nicknameReading.displayText : "No vehicle profile")
-                        .font(.system(size: 26, weight: .semibold))
+                        .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(model.nicknameReading.isAvailable ? palette.text : palette.muted)
                         .onTapGesture { model.inspect(.profile(.nickname), label: "Vehicle") }
                     if let line = identityLine {
@@ -224,23 +191,24 @@ struct VehicleHero: View {
                             .font(MayaType.body)
                             .foregroundStyle(palette.muted)
                     }
-                    StatusCapsule(model.connectionPillLabel, color: connectionColor, pulsing: model.loadedFixtureName != nil)
-                        .padding(.top, MayaSpace.s4)
                 }
-                Spacer(minLength: MayaSpace.s16)
-                QuickActions()
+                HStack(spacing: MayaSpace.s12) {
+                    StatusCapsule(model.connectionPillLabel, color: connectionColor, pulsing: model.loadedFixtureName != nil)
+                    Text("Recording from the car needs the adapter.")
+                        .font(MayaType.caption)
+                        .foregroundStyle(palette.faint)
+                }
             }
-            .padding(MayaSpace.s20)
         }
     }
 
-    /// "2018 Skoda Octavia · 1.8 TSI · 7-speed DSG / DQ200 family" from whatever the profile has.
+    /// "2018 Skoda Octavia, 1.8 TSI, 7-speed DSG / DQ200 family" from whatever the profile has.
     private var identityLine: String? {
         let car = [model.modelYearReading, model.makeReading, model.modelReading]
             .filter(\.isAvailable).map(\.displayText).joined(separator: " ")
         let parts = ([car] + [model.engineReading, model.transmissionReading].filter(\.isAvailable).map(\.displayText))
             .filter { !$0.isEmpty }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
     private var connectionColor: Color {
@@ -253,11 +221,9 @@ struct VehicleHero: View {
 /// Load replay, Start recording (honestly disabled), and the developer monitor.
 struct QuickActions: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let palette = MayaPalette(colorScheme)
-        VStack(alignment: .trailing, spacing: MayaSpace.s8) {
+        HStack(spacing: MayaSpace.s8) {
             Button {
                 model.paletteQuery = "fixture"
                 model.palettePresented = true
@@ -277,10 +243,7 @@ struct QuickActions: View {
             }
             .buttonStyle(QuietButtonStyle())
             .disabled(true)
-            .help("Recording needs an adapter. This phase reads recordings only.")
-            Text("Recording needs an adapter")
-                .font(MayaType.caption)
-                .foregroundStyle(palette.faint)
+            .help("Recording from the car needs the adapter. This phase reads recordings only.")
         }
         .fixedSize()
     }
@@ -294,13 +257,10 @@ struct ControllerTopologyCard: View {
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
-        Card {
-            VStack(alignment: .leading, spacing: MayaSpace.s12) {
-                SectionHeader(
-                    "Controllers",
-                    subtitle: model.moduleMap?.authoritative == true ? "Confirmed on the bus" : "Expected from the profile, not yet confirmed",
-                    systemImage: "cpu"
-                )
+        QuietSection(
+            "Controllers",
+            subtitle: model.moduleMap?.authoritative == true ? "Confirmed on the bus" : "Expected from the profile, not yet confirmed"
+        ) {
                 if let modules = model.moduleMap?.modules, !modules.isEmpty {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: MayaSpace.s8)], spacing: MayaSpace.s8) {
                         ForEach(modules) { module in
@@ -331,8 +291,6 @@ struct ControllerTopologyCard: View {
                         .font(MayaType.body)
                         .foregroundStyle(palette.muted)
                 }
-            }
-            .padding(MayaSpace.s16)
         }
     }
 }
@@ -343,9 +301,7 @@ struct RecentActivityCard: View {
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
-        Card {
-            VStack(alignment: .leading, spacing: MayaSpace.s12) {
-                SectionHeader("Recent activity", subtitle: "Events from this session", systemImage: "clock")
+        QuietSection("Recent activity", subtitle: "Events from this session") {
                 if model.activity.isEmpty {
                     Text("Connections, recordings and faults will collect here as they happen.")
                         .font(MayaType.body)
@@ -358,9 +314,6 @@ struct RecentActivityCard: View {
                         }
                     }
                 }
-            }
-            .padding(MayaSpace.s16)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

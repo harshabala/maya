@@ -130,7 +130,7 @@ struct SidebarView: View {
             .map(\.displayText)
         guard !parts.isEmpty else { return nil }
         let name = parts.prefix(2).joined(separator: " ")
-        return parts.count == 3 ? "\(name) · \(parts[2])" : name
+        return parts.count == 3 ? "\(name), \(parts[2])" : name
     }
 
     private var connectionColor: Color {

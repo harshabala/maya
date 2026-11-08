@@ -26,7 +26,6 @@ struct HealthView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 summary(systems, palette)
-                    .mayaAppear(0)
                 HStack(alignment: .top, spacing: MayaSpace.s16) {
                     systemList(systems, palette)
                         .frame(width: 250)
@@ -35,7 +34,6 @@ struct HealthView: View {
                         .transition(.opacity.combined(with: .offset(y: 6)))
                 }
                 .animation(MayaMotion.screen, value: selected)
-                .mayaAppear(1)
             }
             .padding(.horizontal, MayaSpace.s24)
             .padding(.vertical, MayaSpace.s20)

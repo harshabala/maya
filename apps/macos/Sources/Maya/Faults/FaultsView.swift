@@ -27,11 +27,8 @@ struct FaultsView: View {
                         .frame(width: 140)
                 }
                 unlockPath(palette)
-                    .mayaAppear(0)
                 controllers(palette)
-                    .mayaAppear(1)
                 freezeFrame(palette)
-                    .mayaAppear(2)
             }
             .padding(.horizontal, MayaSpace.s24)
             .padding(.vertical, MayaSpace.s20)
@@ -44,7 +41,7 @@ struct FaultsView: View {
     private func unlockPath(_ palette: MayaPalette) -> some View {
         Card(role: .hero) {
             VStack(alignment: .leading, spacing: MayaSpace.s16) {
-                SectionHeader("How Maya will read faults", systemImage: "road.lanes")
+                SectionHeader("How Maya will read faults")
                 HStack(alignment: .top, spacing: MayaSpace.s12) {
                     step(1, "Rehearsed in simulation", "The fault read (UDS 0x19 0x02) runs against simulated ECUs in Diagnostics.", done: true, palette)
                     step(2, "Dry run on the car", "Maya shows the exact request against the car's real traffic. Nothing is sent. Gate B.", done: false, palette)
@@ -88,71 +85,57 @@ struct FaultsView: View {
     }
 
     private func controllers(_ palette: MayaPalette) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: MayaSpace.s12) {
-                SectionHeader(
-                    "Fault memory by controller",
-                    subtitle: model.moduleMap?.authoritative == true
-                        ? "Controllers confirmed on the bus"
-                        : "Controllers expected from the vehicle profile, not yet confirmed",
-                    systemImage: "cpu"
-                )
-                if let modules = model.moduleMap?.modules, !modules.isEmpty {
-                    VStack(spacing: 0) {
-                        ForEach(Array(modules.enumerated()), id: \.element.id) { index, module in
-                            HStack(spacing: MayaSpace.s12) {
-                                Text(module.logicalAddress)
-                                    .font(MayaType.code)
-                                    .foregroundStyle(palette.muted)
-                                    .frame(width: 28, alignment: .leading)
-                                Text(module.role)
-                                    .font(MayaType.body)
-                                    .foregroundStyle(palette.text)
-                                Spacer()
-                                Text("Not read")
-                                    .font(MayaType.caption)
-                                    .foregroundStyle(palette.faint)
-                                Text(Reading.placeholder)
-                                    .font(MayaType.value(13))
-                                    .foregroundStyle(palette.faint)
-                                    .frame(width: 32, alignment: .trailing)
-                            }
-                            .padding(.vertical, 9)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityLabel("\(module.logicalAddress) \(module.role), fault memory not read")
-                            if index < modules.count - 1 {
-                                Rectangle().fill(palette.hairline).frame(height: 1)
-                            }
+        QuietSection(
+            "Fault memory by controller",
+            subtitle: model.moduleMap?.authoritative == true
+                ? "Controllers confirmed on the bus"
+                : "Controllers expected from the vehicle profile, not yet confirmed"
+        ) {
+            if let modules = model.moduleMap?.modules, !modules.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(modules.enumerated()), id: \.element.id) { index, module in
+                        HStack(spacing: MayaSpace.s12) {
+                            Text(module.logicalAddress)
+                                .font(MayaType.code)
+                                .foregroundStyle(palette.muted)
+                                .frame(width: 28, alignment: .leading)
+                            Text(module.role)
+                                .font(MayaType.body)
+                                .foregroundStyle(palette.text)
+                            Spacer()
+                            Text("Not read")
+                                .font(MayaType.caption)
+                                .foregroundStyle(palette.faint)
+                        }
+                        .padding(.vertical, 9)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("\(module.logicalAddress) \(module.role), fault memory not read")
+                        if index < modules.count - 1 {
+                            Rectangle().fill(palette.hairline).frame(height: 1)
                         }
                     }
-                } else {
-                    Text(model.isConnected ? "The profile lists no controllers." : "Not connected")
-                        .font(MayaType.body)
-                        .foregroundStyle(palette.muted)
                 }
+            } else {
+                Text(model.isConnected ? "The profile lists no controllers." : "Not connected")
+                    .font(MayaType.body)
+                    .foregroundStyle(palette.muted)
             }
-            .padding(MayaSpace.s16)
         }
     }
 
     private func freezeFrame(_ palette: MayaPalette) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: MayaSpace.s8) {
-                SectionHeader(
-                    "Freeze-frame parameters",
-                    subtitle: "The conditions an ECU saves when a fault is set. Shown with each fault once faults can be read.",
-                    systemImage: "camera.metering.center.weighted"
-                )
-                VStack(spacing: 0) {
-                    KVRow(label: "Engine speed at capture", reading: model.undecoded(unit: "RPM"), key: .undecoded(unit: "RPM"), showsReason: false)
-                    Rectangle().fill(palette.hairline).frame(height: 1).padding(.horizontal, MayaSpace.s8)
-                    KVRow(label: "Coolant temperature", reading: model.coolantTemp, key: .coolantTemp, showsReason: false)
-                    Rectangle().fill(palette.hairline).frame(height: 1).padding(.horizontal, MayaSpace.s8)
-                    KVRow(label: "High pressure fuel rail", reading: model.undecoded(unit: "bar"), key: .undecoded(unit: "bar"), showsReason: false)
-                }
-                .padding(.horizontal, -MayaSpace.s8)
+        QuietSection(
+            "Freeze-frame parameters",
+            subtitle: "The conditions an ECU saves when a fault is set. Shown with each fault once faults can be read."
+        ) {
+            VStack(spacing: 0) {
+                KVRow(label: "Engine speed at capture", reading: model.undecoded(unit: "RPM"), key: .undecoded(unit: "RPM"), showsReason: false)
+                Rectangle().fill(palette.hairline).frame(height: 1).padding(.horizontal, MayaSpace.s12)
+                KVRow(label: "Coolant temperature", reading: model.coolantTemp, key: .coolantTemp, showsReason: false)
+                Rectangle().fill(palette.hairline).frame(height: 1).padding(.horizontal, MayaSpace.s12)
+                KVRow(label: "High pressure fuel rail", reading: model.undecoded(unit: "bar"), key: .undecoded(unit: "bar"), showsReason: false)
             }
-            .padding(MayaSpace.s16)
+            .padding(.horizontal, -MayaSpace.s12)
         }
     }
 }

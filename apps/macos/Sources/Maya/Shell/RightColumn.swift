@@ -102,7 +102,7 @@ struct InspectorPanel: View {
         var steps: [SourceChain.Step] = []
         switch reading.provenance {
         case .recorded:
-            steps.append(.init(title: "Recorded frames", detail: model.loadedFixtureName.map { "Replay · \($0)" } ?? "Stored session"))
+            steps.append(.init(title: "Recorded frames", detail: model.loadedFixtureName.map { "Replay of \($0)" } ?? "Stored session"))
         case .live:
             steps.append(.init(title: "Live bus", detail: "Received moments ago"))
         case .reference:
@@ -222,7 +222,7 @@ struct AskColumn: View {
                 Text(model.nicknameReading.isAvailable ? model.nicknameReading.displayText : "Maya")
                     .font(MayaType.headline)
                     .foregroundStyle(palette.text)
-                Text(model.coreOffline ? "Offline" : "Observing · read-only")
+                Text(model.coreOffline ? "Offline" : "Observing, read-only")
                     .font(MayaType.caption)
                     .foregroundStyle(palette.faint)
             }
@@ -254,9 +254,10 @@ struct AskColumn: View {
                     .font(MayaType.caption)
                     .foregroundStyle(palette.lotus)
             }
+            // Maya speaks in its own voice (New York); your messages stay in the interface face.
             Text(message.text)
-                .font(.system(size: 13.5))
-                .lineSpacing(3)
+                .font(MayaType.voice(15))
+                .lineSpacing(4)
                 .foregroundStyle(palette.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)

@@ -42,7 +42,7 @@ public struct ReadingSource: Equatable, Sendable {
     public var summary: String {
         [ecu.map { "ECU \($0)" }, canId, identifier, definition]
             .compactMap { $0 }
-            .joined(separator: " · ")
+            .joined(separator: ", ")
     }
 }
 

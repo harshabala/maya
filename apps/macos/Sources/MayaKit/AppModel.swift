@@ -291,7 +291,7 @@ public final class AppModel {
         case .connecting: return "Connecting"
         case .disconnected, .error: return "Core offline"
         case .connected:
-            if let loadedFixtureName { return "Replay · \(loadedFixtureName)" }
+            if let loadedFixtureName { return "Replay of \(loadedFixtureName)" }
             return "Not connected"
         }
     }
@@ -537,7 +537,7 @@ public final class AppModel {
         loadedFixtureName = name
         sessionBitrateBps = bitrateBps
         let frameWord = status.frameCount == 1 ? "frame" : "frames"
-        record(.replayLoaded, detail: "\(name) · \(status.frameCount) \(frameWord)")
+        record(.replayLoaded, detail: "\(name), \(status.frameCount) \(frameWord)")
         if let session = status.sessionId {
             record(.sessionRecorded, detail: "Session \(session.prefix(8))")
         }

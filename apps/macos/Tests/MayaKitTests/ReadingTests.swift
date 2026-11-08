@@ -58,7 +58,7 @@ import Testing
 }
 
 @Test func sourceSummaryJoinsPresentParts() {
-    #expect(ReadingSource(ecu: "01", canId: "0x288").summary == "ECU 01 · 0x288")
+    #expect(ReadingSource(ecu: "01", canId: "0x288").summary == "ECU 01, 0x288")
     #expect(ReadingSource(definition: "frames/span").summary == "frames/span")
     #expect(ReadingSource().summary == "")
 }

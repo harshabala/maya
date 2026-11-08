@@ -60,6 +60,12 @@ private func captureReview(_ model: AppModel, directory: String) async {
     model.rightColumnMode = .ask
     model.rightColumnVisible = true
     capture(directory, "review-home-replay")
+    if let scroll = NSApp.windows.compactMap({ $0.contentView }).first.flatMap(findScrollView) {
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 760))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        capture(directory, "review-home-lower")
+        scroll.contentView.scroll(to: .zero)
+    }
 
     for item in [SidebarItem.health, .liveData, .faults, .modules, .trips, .settings] {
         model.selection = item
@@ -122,6 +128,18 @@ private func captureReview(_ model: AppModel, directory: String) async {
     model.ipcState = .error("maya-daemon is not running")
     model.selection = .overview
     capture(directory, "review-core-offline")
+}
+
+@MainActor
+private func findScrollView(_ view: NSView) -> NSScrollView? {
+    // The Home canvas is the widest vertical scroll view in the window.
+    var found: [NSScrollView] = []
+    func walk(_ v: NSView) {
+        if let s = v as? NSScrollView, s.hasVerticalScroller || s.documentView != nil { found.append(s) }
+        v.subviews.forEach(walk)
+    }
+    walk(view)
+    return found.max { $0.frame.width < $1.frame.width }
 }
 
 @MainActor

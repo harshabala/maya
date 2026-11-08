@@ -65,7 +65,7 @@ struct ReplayLabView: View {
                                     .font(MayaType.code)
                                     .foregroundStyle(palette.text)
                                 Spacer()
-                                Text("\(session.sourceKind) · \(session.frameCount) frames · RX only")
+                                Text("\(session.sourceKind), \(session.frameCount) frames, received only")
                                     .font(MayaType.caption)
                                     .foregroundStyle(palette.muted)
                             }
