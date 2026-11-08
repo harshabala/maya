@@ -86,6 +86,24 @@ struct CoreClientTests {
         #expect(profile.transmission?.isEmpty == false)
     }
 
+    @Test func diagnosticsLabRunsOnlyAgainstTheSimulator() throws {
+        let (client, dir) = try startedClient()
+        defer { client.shutdown(); try? FileManager.default.removeItem(at: dir) }
+        let list = try client.diagScenarios()
+        #expect(list.stage == "simulated")
+        #expect(list.scenarios.count == 8)
+        let normal = try client.diagSimulate("normal")
+        #expect(normal.simulated)
+        #expect(normal.chainValid)
+        #expect(normal.matchedCount == normal.steps.count)
+        #expect(asciiPreview(hex: normal.steps[0].dataHex) == "5Q0907530SIM")
+        let asam = try #require(normal.operation("gateway.asam_dataset"))
+        #expect(!asam.clearsStage3, "community evidence would not run on a real car yet")
+        let pending = try client.diagSimulate("endless_pending")
+        #expect(pending.halted != nil)
+        #expect(pending.steps.map(\.status) == ["failed", "refused"])
+    }
+
     @Test func moduleMapIsExpectedFromProfileUntilConfirmed() throws {
         let (client, dir) = try startedClient()
         defer { client.shutdown(); try? FileManager.default.removeItem(at: dir) }

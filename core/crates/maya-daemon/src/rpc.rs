@@ -16,6 +16,97 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02X}")).collect()
+}
+
+/// `diag.scenarios`: the scripted Stage 1 sessions the Diagnostics lab can run.
+fn diag_scenarios(id: Option<Value>) -> RpcResponse {
+    use maya_diag::lab::Scenario;
+    let list: Vec<Value> = Scenario::ALL
+        .iter()
+        .map(|s| json!({ "key": s.key(), "title": s.title() }))
+        .collect();
+    RpcResponse::ok(id, json!({ "scenarios": list, "stage": "simulated" }))
+}
+
+/// `diag.simulate`: run one scripted session against the simulator (ADR-015 Stage 1).
+/// There is no parameter that selects a real transport, because none exists.
+fn diag_simulate(id: Option<Value>, params: &Value) -> RpcResponse {
+    use maya_diag::evidence::Kind;
+    use maya_diag::lab::{run, Scenario, StepStatus};
+    let key = param_str(params, "scenario").unwrap_or("normal");
+    let Some(scenario) = Scenario::from_key(key) else {
+        return RpcResponse::err(id, -32602, format!("unknown scenario {key}"));
+    };
+    let report = run(scenario);
+    let operations: Vec<Value> = report
+        .operations
+        .iter()
+        .map(|o| {
+            json!({
+                "id": o.id,
+                "description": o.description,
+                "ecu": format!("{:02X}", o.ecu_logical),
+                "request_id": format!("0x{:03X}", o.request_id),
+                "response_id": format!("0x{:03X}", o.response_id),
+                "request_hex": hex(&o.request),
+                "tier": o.tier,
+                "evidence": o.evidence,
+                "confidence": o.confidence,
+                "stage3_threshold": o.stage3_threshold,
+            })
+        })
+        .collect();
+    let steps: Vec<Value> = report
+        .steps
+        .iter()
+        .map(|s| {
+            json!({
+                "operation": s.operation,
+                "status": match s.status {
+                    StepStatus::Matched => "matched",
+                    StepStatus::Mismatched => "mismatched",
+                    StepStatus::Refused => "refused",
+                    StepStatus::Failed => "failed",
+                },
+                "detail": s.detail,
+                "data_hex": hex(&s.data),
+                "confidence": s.confidence,
+            })
+        })
+        .collect();
+    let log: Vec<Value> = report
+        .log
+        .iter()
+        .map(|e| {
+            json!({
+                "seq": e.seq,
+                "at_ms": e.at_ms,
+                "kind": match e.kind { Kind::Tx => "tx", Kind::Rx => "rx", Kind::Decision => "decision" },
+                "can_id": e.can_id.map(|c| format!("0x{c:03X}")),
+                "bytes_hex": hex(&e.bytes),
+                "note": e.note,
+                "hash": hex(&e.hash[..6]),
+            })
+        })
+        .collect();
+    RpcResponse::ok(
+        id,
+        json!({
+            "scenario": scenario.key(),
+            "title": scenario.title(),
+            "simulated": true,
+            "operations": operations,
+            "steps": steps,
+            "log": log,
+            "chain_valid": report.chain_valid,
+            "frames_sent": report.frames_sent,
+            "halted": report.halted,
+        }),
+    )
+}
+
 const MAX_RPC_LINE: usize = 256 * 1024;
 /// Upper bound on frames returned by one `capture.frames` call.
 const MAX_FRAMES_PER_CALL: usize = 5_000;
@@ -56,6 +147,8 @@ const ALLOWED: &[&str] = &[
     "session.delete",
     "log.verify",
     "action.submit_plan",
+    "diag.scenarios",
+    "diag.simulate",
 ];
 
 const FORBIDDEN: &[&str] = &[
@@ -241,6 +334,8 @@ impl AppState {
                     Err(err) => RpcResponse::err(req.id, -32000, err.to_string()),
                 }
             }
+            "diag.scenarios" => diag_scenarios(req.id),
+            "diag.simulate" => diag_simulate(req.id, &req.params),
             "session.export" => self.session_export(req.id, req.params),
             "session.delete" => self.session_delete(req.id, req.params),
             "log.verify" => {
@@ -640,6 +735,35 @@ mod tests {
         assert!(again["result"]["session"].is_null());
         let missing: Value = rpc(&state, "session.delete", json!({"id": sid}));
         assert_eq!(missing["error"]["code"], -32004);
+    }
+
+    #[test]
+    fn diag_simulate_returns_a_verified_simulated_session() {
+        let (state, _d) = state();
+        let list: Value = rpc(&state, "diag.scenarios", json!({}));
+        assert_eq!(list["result"]["stage"], "simulated");
+        assert_eq!(list["result"]["scenarios"].as_array().unwrap().len(), 8);
+
+        let v: Value = rpc(&state, "diag.simulate", json!({ "scenario": "normal" }));
+        let r = &v["result"];
+        assert_eq!(r["simulated"], true);
+        assert_eq!(r["chain_valid"], true);
+        assert!(r["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s["status"] == "matched"));
+        assert_eq!(r["steps"][0]["data_hex"], "35513039303735333053494D");
+
+        let killed: Value = rpc(
+            &state,
+            "diag.simulate",
+            json!({ "scenario": "kill_switch" }),
+        );
+        assert_eq!(killed["result"]["steps"][1]["status"], "refused");
+
+        let bad: Value = rpc(&state, "diag.simulate", json!({ "scenario": "real_car" }));
+        assert_eq!(bad["error"]["code"], -32602);
     }
 
     #[test]

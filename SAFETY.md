@@ -30,7 +30,7 @@ Maya moves from observing towards controlled diagnostics one stage at a time. Ea
 | Stage | State | What exists |
 |---|---|---|
 | 0 Observer | live | Passive capture, as described above |
-| 1 Simulated | **open since 2026-11-08** | `maya-diag`: ISO-TP and read-only UDS against a scripted simulator. No real transport exists. Nothing in the daemon or app depends on it. |
+| 1 Simulated | **open since 2026-11-08** | `maya-diag`: ISO-TP and read-only UDS against a scripted simulator. No real transport exists. The daemon uses only its simulator `lab` (RPC `diag.simulate`), shown on the app's Diagnostics screen. |
 | 2 Dry run | closed | Frames shown, never sent |
 | 3 Read-only transmit | closed | |
 | 4 Service | closed | |

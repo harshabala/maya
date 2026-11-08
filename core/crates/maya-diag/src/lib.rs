@@ -8,6 +8,7 @@ pub mod catalogue;
 pub mod client;
 pub mod evidence;
 pub mod isotp;
+pub mod lab;
 pub mod predict;
 pub mod sim;
 pub mod transport;

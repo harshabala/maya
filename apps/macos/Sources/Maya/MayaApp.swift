@@ -65,6 +65,11 @@ private func captureReview(_ model: AppModel, directory: String) async {
         model.selection = item
         capture(directory, "screen-\(item.rawValue.replacingOccurrences(of: " ", with: "-").lowercased())")
     }
+    model.selection = .diagnostics
+    await model.runDiagnostics("normal")
+    capture(directory, "diagnostics-normal")
+    await model.runDiagnostics("endless_pending")
+    capture(directory, "diagnostics-endless-pending")
     model.selection = .overview
 
     model.palettePresented = true

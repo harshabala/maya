@@ -78,6 +78,8 @@ struct MainCanvas: View {
                 title: "Trips",
                 reason: "Trips will list drives once the bus can be split into journeys. Nothing is recorded to segment yet."
             )
+        case .diagnostics:
+            DiagnosticsLabView()
         case .faults:
             FaultsView()
         case .modules:
