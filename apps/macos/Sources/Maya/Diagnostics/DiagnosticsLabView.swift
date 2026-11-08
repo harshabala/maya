@@ -25,15 +25,12 @@ struct DiagnosticsLabView: View {
                     ScenarioBar()
                     if let report = model.diagReport {
                         SummaryStrip(report: report)
-                            .mayaAppear(0)
                         VStack(alignment: .leading, spacing: MayaSpace.s12) {
                             ForEach(Array(report.steps.enumerated()), id: \.offset) { index, step in
                                 StepCard(step: step, operation: report.operation(step.operation), index: index + 1)
                             }
                         }
-                        .mayaAppear(1)
                         EvidenceTimeline(report: report)
-                            .mayaAppear(2)
                     } else if model.isConnected {
                         SkeletonBlock(height: 120, radius: MayaRadius.card)
                     } else {
@@ -61,7 +58,7 @@ struct DiagnosticsLabView: View {
                     .font(MayaType.title)
                     .foregroundStyle(palette.text)
                 Spacer(minLength: MayaSpace.s16)
-                StatusCapsule("Simulated · cannot reach the car", color: MayaPalette.watch)
+                StatusCapsule("Simulated, can't reach the car", color: MayaPalette.watch)
                     .fixedSize()
                     .help("ADR-015 Stage 1. The core has no route to the adapter for diagnostics.")
             }
@@ -309,9 +306,9 @@ private struct StepCard: View {
     private var statusChip: some View {
         switch step.status {
         case "matched": return StatusCapsule("Matched prediction", color: MayaPalette.ok)
-        case "mismatched": return StatusCapsule("Differed · halted", color: MayaPalette.watch)
+        case "mismatched": return StatusCapsule("Differed, halted", color: MayaPalette.watch)
         case "refused": return StatusCapsule("Refused before sending", color: MayaPalette.info)
-        default: return StatusCapsule("Failed · halted", color: MayaPalette.fault)
+        default: return StatusCapsule("Failed, halted", color: MayaPalette.fault)
         }
     }
 
@@ -339,7 +336,7 @@ private struct ConfidenceBar: View {
                     .font(MayaType.caption)
                     .foregroundStyle(palette.faint)
                 Spacer()
-                Text("\(Int((confidence * 100).rounded()))% · needs \(Int((threshold * 100).rounded()))% on a real car")
+                Text("\(Int((confidence * 100).rounded()))%, needs \(Int((threshold * 100).rounded()))% on a real car")
                     .font(MayaType.caption)
                     .monospacedDigit()
                     .foregroundStyle(clears ? palette.muted : MayaPalette.watch)
@@ -437,11 +434,9 @@ private struct DryRunPanel: View {
         VStack(alignment: .leading, spacing: MayaSpace.s16) {
             if let report = model.dryRun, report.observedFrames > 0 {
                 verdict(report, palette)
-                    .mayaAppear(0)
                 ForEach(report.operations) { op in
                     DryRunCard(op: op)
                 }
-                .mayaAppear(1)
             } else {
                 Card {
                     EmptyState(
@@ -473,8 +468,8 @@ private struct DryRunPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: MayaSpace.s24) {
                     fact("Source", r.source.map { $0 == "serial" ? "Live capture" : "Recording" } ?? "None", palette)
-                    fact("Bitrate", "\(r.bitrateBps / 1000) kbit/s · \(r.bitrateConfirmed ? "confirmed" : "assumed")", palette)
-                    fact("Observed", "\(r.observedFrames) frames · \(r.observedIds) IDs", palette)
+                    fact("Bitrate", "\(r.bitrateBps / 1000) kbit/s, \(r.bitrateConfirmed ? "confirmed" : "assumed")", palette)
+                    fact("Observed", "\(r.observedFrames) frames from \(r.observedIds) IDs", palette)
                     fact("Bus load", r.busLoad.map { String(format: "%.1f%%", $0 * 100) } ?? Reading.placeholder, palette)
                     fact("Other testers", r.diagnosticIdsSeen.isEmpty ? "None seen" : r.diagnosticIdsSeen.joined(separator: ", "), palette)
                 }
@@ -529,7 +524,7 @@ private struct DryRunCard: View {
                             .padding(.vertical, 2)
                             .background(palette.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                     }
-                    Text("· reply on \(op.responseId)")
+                    Text("reply on \(op.responseId)")
                         .foregroundStyle(palette.muted)
                 }
                 .font(MayaType.code)

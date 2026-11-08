@@ -30,10 +30,18 @@ public enum MayaType {
     /// Small label above a value. Slightly tracked so it reads as an instrument legend.
     public static let legend = Font.system(size: 11, weight: .medium)
     public static let code = Font.system(size: 11.5, weight: .medium, design: .monospaced)
-    /// Readout numerals. Light at large sizes so they feel engraved, not shouted.
-    /// Tabular digits keep values still while they update.
+    /// Readout numerals: SF Pro *Expanded*, like the wide figures of an instrument
+    /// cluster. Light at large sizes so they feel engraved, not shouted. Tabular
+    /// digits keep values still while they update.
     public static func value(_ size: CGFloat) -> Font {
-        .system(size: size, weight: size >= 24 ? .light : .medium).monospacedDigit()
+        .system(size: size, weight: size >= 24 ? .light : .regular).width(.expanded).monospacedDigit()
+    }
+
+    /// Maya's own voice: New York, Apple's serif. Used only where the car speaks in the
+    /// first person (the greeting, its status line, Ask Maya replies), so the car never
+    /// looks like data and data never looks like the car (PRD §9.1).
+    public static func voice(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight, design: .serif)
     }
     /// The unit beside a readout numeral.
     public static func unit(_ size: CGFloat) -> Font {
@@ -73,13 +81,14 @@ public struct MayaPalette: Equatable {
         self.scheme = scheme
     }
 
-    /// Window floor. Near-black with a trace of warmth so gold sits naturally on it.
-    public var background: Color { pick(dark: 0x0A0A0B, light: 0xF6F4EF) }
-    /// Sidebar and right column: one step off the floor.
-    public var chrome: Color { pick(dark: 0x0F0F11, light: 0xEFECE5) }
-    public var surface: Color { pick(dark: 0x141416, light: 0xFFFDF9) }
-    public var raised: Color { pick(dark: 0x1C1C1F, light: 0xFFFFFF) }
-    public var hover: Color { pick(dark: 0x232327, light: 0xE9E4DA) }
+    /// Piano black, the window floor (PRD §10.1).
+    public var background: Color { pick(dark: 0x0C0C0D, light: 0xF6F4EF) }
+    /// Sidebar and right column: one step off the floor, toward the cabin's walnut.
+    public var chrome: Color { pick(dark: 0x100F0D, light: 0xEFECE5) }
+    /// Walnut: the L&K cabin's dark brown trim, the one raised object on a page.
+    public var surface: Color { pick(dark: 0x15130F, light: 0xFFFDF9) }
+    public var raised: Color { pick(dark: 0x1D1A16, light: 0xFFFFFF) }
+    public var hover: Color { pick(dark: 0x25221D, light: 0xE9E4DA) }
     public var text: Color { pick(dark: 0xF2EFE8, light: 0x16161A) }
     public var muted: Color { pick(dark: 0x9B968C, light: 0x5E5A54) }
     public var faint: Color { pick(dark: 0x625E57, light: 0x8F897F) }
