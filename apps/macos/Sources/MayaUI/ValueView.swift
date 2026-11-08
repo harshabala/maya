@@ -134,6 +134,7 @@ public extension Provenance {
         switch self {
         case .live: return "Live"
         case .recorded: return "Recorded"
+        case .replay: return "From replay"
         case .learned: return "Learned"
         case .reference: return "Reference"
         case .unavailable: return "Unavailable"

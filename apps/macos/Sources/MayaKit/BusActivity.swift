@@ -48,7 +48,9 @@ public enum Greeting {
         switch hour {
         case 5..<12: return "Good morning"
         case 12..<17: return "Good afternoon"
-        default: return "Good evening"
+        case 17..<24: return "Good evening"
+        // Small hours: "Good evening" at 4 a.m. reads as a mistake, "Good night" as a goodbye.
+        default: return "Hello"
         }
     }
 }

@@ -137,9 +137,9 @@ public final class AppModel {
     /// A profile field the core returned as null.
     public static let profileMissing = "Not in vehicle profile"
     /// Shown before the user has asked anything.
-    public static let observingIntroduction = "I'm observing. Questions arrive in a later phase."
+    public static let observingIntroduction = "Answering questions needs Claude and Gemini connected. Until then, I can show you what I hear."
     /// The only assistant reply until a real assistant exists.
-    public static let honestAssistantReply = "I can't answer questions yet. Assistant support arrives in a later phase."
+    public static let honestAssistantReply = "I can't answer that yet. Answering needs Claude and Gemini connected."
 
     public var batteryVoltage: Reading = .unavailable(AppModel.signalPackReason, unit: "V")
     public var coolantTemp: Reading = .unavailable(AppModel.signalPackReason, unit: "°C")
@@ -154,7 +154,7 @@ public final class AppModel {
     /// Selected vehicle from `vehicle.get_profile`. Nil until the core answers.
     public private(set) var vehicle: VehicleRecord?
     public var inspected: InspectedReading?
-    public var rightColumnMode: RightColumnMode = .ask
+    public var rightColumnMode: RightColumnMode = .inspector
     public var rightColumnVisible: Bool = true
     public var palettePresented: Bool = false
     /// Text the command palette opens with. Empty shows every command.
@@ -237,12 +237,15 @@ public final class AppModel {
 
     public var isConnected: Bool { ipcState == .connected }
 
+    /// Frames from a loaded replay file say so; only a stored capture is "recorded".
+    var framesProvenance: Provenance { loadedFixtureName != nil ? .replay : .recorded }
+
     /// Distinct arbitration IDs in the held frames. Counted, not decoded.
     public var idsSeen: Reading {
         guard !frames.isEmpty else { return .unavailable("No frames loaded") }
         return Reading(
             value: Double(BusActivity.distinctIds(frames)),
-            provenance: .recorded,
+            provenance: framesProvenance,
             source: ReadingSource(definition: "distinct arbitration IDs"),
             state: .unknown
         )
@@ -278,9 +281,14 @@ public final class AppModel {
         }
     }
 
-    /// The floating ask bar hides while the right column is already the Ask composer.
+    /// True once Claude and Gemini are connected. Until then Ask Maya stays reachable
+    /// from its tab and the palette, but no floating composer suggests it can answer.
+    public var assistantConnected = false
+
+    /// The floating ask bar shows only when the assistant can answer and the right
+    /// column is not already the Ask composer.
     public var showsFloatingAskBar: Bool {
-        !(rightColumnVisible && rightColumnMode == .ask)
+        assistantConnected && !(rightColumnVisible && rightColumnMode == .ask)
     }
 
     /// Core is up, and neither a fixture nor an adapter session is loaded.
@@ -540,10 +548,9 @@ public final class AppModel {
         loadedFixtureName = name
         sessionBitrateBps = bitrateBps
         let frameWord = status.frameCount == 1 ? "frame" : "frames"
+        // One event per replay. The core also logs it as a session, but nothing was
+        // recorded from the car, so "Session recorded" would overstate it.
         record(.replayLoaded, detail: "\(name), \(status.frameCount) \(frameWord)")
-        if let session = status.sessionId {
-            record(.sessionRecorded, detail: "Session \(session.prefix(8))")
-        }
         // Voltages, temperatures and DTC counts are not decoded from raw frames.
         batteryVoltage = .unavailable(Self.signalPackReason, unit: "V")
         coolantTemp = .unavailable(Self.signalPackReason, unit: "°C")
@@ -564,7 +571,7 @@ public final class AppModel {
             rxRate = Reading(
                 value: hz,
                 unit: "Hz",
-                provenance: .recorded,
+                provenance: framesProvenance,
                 source: ReadingSource(definition: "intervals/span"),
                 state: .unknown
             )
@@ -599,7 +606,7 @@ public final class AppModel {
         busLoad = Reading(
             value: fraction * 100,
             unit: "%",
-            provenance: .recorded,
+            provenance: framesProvenance,
             source: ReadingSource(definition: "frame-bits/span/bitrate"),
             state: .unknown
         )
@@ -612,8 +619,8 @@ public final class AppModel {
         return Reading(
             value: Double(bps) / 1000,
             unit: "kbps",
-            provenance: .recorded,
-            source: ReadingSource(definition: "session config"),
+            provenance: framesProvenance,
+            source: ReadingSource(definition: "declared by the recording"),
             state: .unknown
         )
     }

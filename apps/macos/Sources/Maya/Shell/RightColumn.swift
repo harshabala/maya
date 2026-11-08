@@ -106,7 +106,9 @@ struct InspectorPanel: View {
         var steps: [SourceChain.Step] = []
         switch reading.provenance {
         case .recorded:
-            steps.append(.init(title: "Recorded frames", detail: model.loadedFixtureName.map { "Replay of \($0)" } ?? "Stored session"))
+            steps.append(.init(title: "Recorded frames", detail: "Stored session"))
+        case .replay:
+            steps.append(.init(title: "Replay file", detail: "\(model.loadedFixtureName ?? "A recording"), not captured from this car"))
         case .live:
             steps.append(.init(title: "Live bus", detail: "Received moments ago"))
         case .reference:

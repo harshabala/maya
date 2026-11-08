@@ -38,12 +38,14 @@ import Testing
     let spacingSeconds = 0.001
     #expect(abs((model.rxRate.value ?? 0) - (1.0 / spacingSeconds)) < 1e-9)
     #expect(model.rxRate.unit == "Hz")
-    #expect(model.rxRate.provenance == .recorded)
+    #expect(model.rxRate.provenance == .replay)
     let expectedPercent = (111.0 / spacingSeconds / 500_000) * 100
     #expect(abs(expectedPercent - 22.2) < 1e-9)
     #expect(abs((model.busLoad.value ?? 0) - expectedPercent) < 1e-6)
-    #expect(model.busLoad.provenance == .recorded)
+    #expect(model.busLoad.provenance == .replay)
     #expect(model.sessionBitrate.value == 500)
+    #expect(model.sessionBitrate.provenance == .replay)
+    #expect(model.activity.map(\.kind) == [.replayLoaded])
     #expect(!model.batteryVoltage.isAvailable)
     #expect(!model.coolantTemp.isAvailable)
     #expect(!model.oilTemp.isAvailable)

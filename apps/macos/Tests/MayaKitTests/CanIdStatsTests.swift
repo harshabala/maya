@@ -89,9 +89,8 @@ private func fixtureFrames(_ name: String) throws -> [FrameRow] {
         frameCount: 2, transmitting: false, listenOnly: true, logSha256: nil
     )
     model.applyReplay(status: status, views: [], name: "mqb-idle.jsonl")
-    #expect(model.activity.map(\.kind) == [.sessionRecorded, .replayLoaded])
+    #expect(model.activity.map(\.kind) == [.replayLoaded])
     #expect(model.activity.last?.detail == "mqb-idle.jsonl, 2 frames")
-    #expect(model.activity.first?.detail == "Session abcdef12")
     for _ in 0..<60 { model.record(.coreConnected, detail: nil) }
     #expect(model.activity.count == 50)
 }

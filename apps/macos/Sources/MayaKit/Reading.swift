@@ -8,6 +8,9 @@ public enum Provenance: String, Sendable, CaseIterable {
     case live
     /// From a stored session, not the current stream.
     case recorded
+    /// From a recording file loaded for replay, such as a synthetic fixture.
+    /// Not a capture from this car, so never evidence about it.
+    case replay
     /// Derived by Maya from history (e.g. a personal baseline band).
     case learned
     /// Static reference data: a spec sheet, manual or vehicle profile.
