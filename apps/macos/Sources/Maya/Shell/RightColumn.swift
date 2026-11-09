@@ -283,18 +283,25 @@ struct AskColumn: View {
     private func composer(_ palette: MayaPalette) -> some View {
         @Bindable var model = model
         let empty = model.copilotInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        // Until an assistant is connected the composer says what it needs instead of
+        // accepting a question it can only refuse.
+        let canAsk = model.assistantConnected
         return HStack(alignment: .bottom, spacing: MayaSpace.s8) {
-            TextField("Ask Maya", text: $model.copilotInputText, axis: .vertical)
+            TextField(canAsk ? "Ask Maya" : "Needs Claude and Gemini connected",
+                      text: $model.copilotInputText, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(MayaType.body)
                 .foregroundStyle(palette.text)
                 .lineLimit(1...5)
                 .focused($focused)
                 .padding(.vertical, 6)
+                .disabled(!canAsk)
                 .accessibilityLabel("Ask Maya")
+                .accessibilityHint(canAsk ? "" : "Unavailable until Claude and Gemini are connected")
                 .onSubmit { send() }
-            SendButton(enabled: !empty) { send() }
+            SendButton(enabled: canAsk && !empty) { send() }
         }
+        .opacity(canAsk ? 1 : 0.6)
         .padding(.leading, MayaSpace.s12)
         .padding(.trailing, 6)
         .padding(.vertical, 6)

@@ -74,9 +74,9 @@ public struct ActivityEvent: Identifiable, Equatable, Sendable {
 
         public var title: String {
             switch self {
-            case .coreConnected: return "Core connected"
-            case .coreUnreachable: return "Core unreachable"
-            case .coreDisconnected: return "Core disconnected"
+            case .coreConnected: return "Service connected"
+            case .coreUnreachable: return "Service unreachable"
+            case .coreDisconnected: return "Service disconnected"
             case .replayLoaded: return "Replay loaded"
             case .sessionRecorded: return "Session recorded"
             }

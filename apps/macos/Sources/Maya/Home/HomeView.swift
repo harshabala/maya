@@ -180,24 +180,38 @@ struct VehicleSection: View {
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
-        QuietSection("Vehicle", accessory: { QuickActions() }) {
-            VStack(alignment: .leading, spacing: MayaSpace.s8) {
-                HStack(alignment: .firstTextBaseline, spacing: MayaSpace.s12) {
-                    Text(model.nicknameReading.isAvailable ? model.nicknameReading.displayText : "No vehicle profile")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(model.nicknameReading.isAvailable ? palette.text : palette.muted)
-                        .onTapGesture { model.inspect(.profile(.nickname), label: "Vehicle") }
-                    if let line = identityLine {
-                        Text(line)
-                            .font(MayaType.body)
-                            .foregroundStyle(palette.muted)
-                    }
-                }
-                // The source is already in the toolbar and status bar; say only what isn't.
-                Text("Recording from the car needs the adapter.")
-                    .font(MayaType.caption)
-                    .foregroundStyle(palette.faint)
+        // The car's identity leads; the page actions sit beside it when the canvas is
+        // wide enough and drop beneath it when it isn't. No section label: the name is one.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: MayaSpace.s24) {
+                identity(palette).fixedSize()
+                Spacer(minLength: 0)
+                QuickActions()
             }
+            VStack(alignment: .leading, spacing: MayaSpace.s16) {
+                identity(palette)
+                QuickActions()
+            }
+        }
+    }
+
+    private func identity(_ palette: MayaPalette) -> some View {
+        VStack(alignment: .leading, spacing: MayaSpace.s8) {
+            HStack(alignment: .firstTextBaseline, spacing: MayaSpace.s12) {
+                Text(model.nicknameReading.isAvailable ? model.nicknameReading.displayText : "No vehicle profile")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(model.nicknameReading.isAvailable ? palette.text : palette.muted)
+                    .onTapGesture { model.inspect(.profile(.nickname), label: "Vehicle") }
+                if let line = identityLine {
+                    Text(line)
+                        .font(MayaType.body)
+                        .foregroundStyle(palette.muted)
+                }
+            }
+            // The source is already in the toolbar and status bar; say only what isn't.
+            Text("Recording from the car needs the adapter.")
+                .font(MayaType.caption)
+                .foregroundStyle(palette.faint)
         }
     }
 
@@ -325,15 +339,19 @@ struct ActivityRow: View {
         let palette = MayaPalette(colorScheme)
         HStack(alignment: .top, spacing: MayaSpace.s12) {
             VStack(spacing: 0) {
-                Circle()
-                    .fill(color)
-                    .frame(width: 7, height: 7)
-                    .padding(.top, 5)
+                // The symbol carries the kind; colour only reinforces it.
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(color)
+                    .frame(width: 13, height: 13)
+                    .padding(.top, 2)
+                    .accessibilityHidden(true)
                 if !last {
                     Rectangle().fill(palette.hairlineStrong).frame(width: 1).frame(maxHeight: .infinity)
+                        .padding(.top, 2)
                 }
             }
-            .frame(width: 7)
+            .frame(width: 13)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(event.kind.title)
@@ -355,6 +373,16 @@ struct ActivityRow: View {
             .padding(.bottom, last ? 0 : MayaSpace.s12)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private var symbol: String {
+        switch event.kind {
+        case .coreConnected: return "checkmark.circle.fill"
+        case .coreUnreachable: return "exclamationmark.circle.fill"
+        case .coreDisconnected: return "minus.circle.fill"
+        case .replayLoaded: return "play.circle.fill"
+        case .sessionRecorded: return "record.circle.fill"
+        }
     }
 
     private var color: Color {

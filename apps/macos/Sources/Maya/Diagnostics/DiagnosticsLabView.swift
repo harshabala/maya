@@ -38,7 +38,7 @@ struct DiagnosticsLabView: View {
                     } else if model.isConnected {
                         SkeletonBlock(height: 120, radius: MayaRadius.card)
                     } else {
-                        Card { EmptyState(reason: "The core is not running, so there is nothing to simulate.") }
+                        Card { EmptyState(reason: "Maya's service is not running, so there is nothing to simulate.") }
                     }
                     }
                 }
@@ -67,7 +67,7 @@ struct DiagnosticsLabView: View {
                 Spacer(minLength: MayaSpace.s16)
                 StatusCapsule("Simulated, can't reach the car", color: MayaPalette.watch)
                     .fixedSize()
-                    .help("ADR-015 Stage 1. The core has no route to the adapter for diagnostics.")
+                    .help("ADR-015 Stage 1. Maya has no route to the adapter for diagnostics.")
             }
                 Text("Maya talks to simulated ECUs here, so every safety control can be seen working before anything reaches the car. Each request is predicted first and only runs if its confidence clears the bar.")
                     .font(MayaType.body)

@@ -57,9 +57,9 @@ private func frame(_ id: Int, _ ts: UInt64, _ arb: String) -> FrameRow {
 @Test @MainActor func statusLineOnlyStatesWhatTheModelHolds() {
     let model = AppModel()
     model.ipcState = .error("maya-daemon is not running")
-    #expect(model.statusLine.contains("can't reach my core"))
+    #expect(model.statusLine.contains("isn't responding"))
     model.ipcState = .connecting
-    #expect(model.statusLine == "I'm starting my core.")
+    #expect(model.statusLine == "I'm starting up.")
     model.ipcState = .connected
     #expect(model.statusLine.contains("not connected to a car or a recording"))
     model.loadedFixtureName = "mqb-idle.jsonl"
