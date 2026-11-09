@@ -12,7 +12,7 @@ struct CoreOfflineView: View {
         VStack(spacing: MayaSpace.s16) {
             LotusGlyph(size: 44, mood: model.ipcState == .connecting ? .working : .absent)
                 .padding(.bottom, MayaSpace.s8)
-            Text(model.ipcState == .connecting ? "Starting the core" : "Core offline")
+            Text(model.ipcState == .connecting ? "Starting up" : "Service offline")
                 .font(MayaType.title)
                 .foregroundStyle(palette.text)
             Text(model.statusLine)
@@ -34,7 +34,7 @@ struct CoreOfflineView: View {
             .buttonStyle(LotusButtonStyle())
             .padding(.top, MayaSpace.s8)
             .disabled(model.ipcState == .connecting)
-            .accessibilityLabel("Retry connecting to the core")
+            .accessibilityLabel("Retry starting Maya's service")
         }
         .padding(MayaSpace.s32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

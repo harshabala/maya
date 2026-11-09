@@ -201,6 +201,6 @@ struct ConnectingSkeleton: View {
         .frame(maxWidth: 1180, maxHeight: .infinity, alignment: .topLeading)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Starting the core")
+        .accessibilityLabel("Starting up")
     }
 }

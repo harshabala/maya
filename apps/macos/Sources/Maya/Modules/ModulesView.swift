@@ -14,7 +14,7 @@ struct ModulesView: View {
                     Text("ECU gateway modules")
                         .font(MayaType.title)
                         .foregroundStyle(palette.text)
-                    Text("Addresses and roles from the core module map. Part numbers and coding are not read.")
+                    Text("Addresses and roles from the module map. Part numbers and coding are not read.")
                         .font(MayaType.body)
                         .foregroundStyle(palette.muted)
                 }

@@ -20,7 +20,7 @@ struct StatusBar: View {
                 Text("Listen-only")
             }
             .foregroundStyle(palette.muted)
-            .help("Maya cannot transmit. The transmit path is compiled out of the core.")
+            .help("Maya cannot transmit. The transmit path is compiled out of Maya's service.")
             .accessibilityLabel("Listen-only. Maya cannot transmit.")
         }
         .font(MayaType.caption)

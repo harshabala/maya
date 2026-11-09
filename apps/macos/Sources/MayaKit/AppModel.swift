@@ -228,10 +228,10 @@ public final class AppModel {
 
     public var ipcLabel: String {
         switch ipcState {
-        case .disconnected: return "Core disconnected"
-        case .connecting: return "Connecting to maya-core…"
-        case .connected: return "maya-core connected (stdio)"
-        case .error(let msg): return "Core error: \(msg)"
+        case .disconnected: return "Service disconnected"
+        case .connecting: return "Connecting to Maya's service…"
+        case .connected: return "Maya's service connected (stdio)"
+        case .error(let msg): return "Service error: \(msg)"
         }
     }
 
@@ -259,9 +259,9 @@ public final class AppModel {
     public var statusLine: String {
         switch ipcState {
         case .connecting:
-            return "I'm starting my core."
+            return "I'm starting up."
         case .disconnected, .error:
-            return "I can't reach my core, so I'm not reading anything right now."
+            return "My service on this Mac isn't responding, so I'm not reading anything right now."
         case .connected:
             guard let name = loadedFixtureName else {
                 return "I'm not connected to a car or a recording. Load a replay and I'll listen."
@@ -299,7 +299,7 @@ public final class AppModel {
     public var connectionPillLabel: String {
         switch ipcState {
         case .connecting: return "Connecting"
-        case .disconnected, .error: return "Core offline"
+        case .disconnected, .error: return "Service offline"
         case .connected:
             if let loadedFixtureName { return "Replay of \(loadedFixtureName)" }
             return "Not connected"
@@ -456,8 +456,8 @@ public final class AppModel {
             ipcState = core.state
             coreVersion = hello.coreVersion
             writeCapable = hello.writeCapable
-            connectedSubtitle = "Core online"
-            record(.coreConnected, detail: "maya-core \(hello.coreVersion)")
+            connectedSubtitle = "Service online"
+            record(.coreConnected, detail: "Version \(hello.coreVersion)")
             await refresh()
         } catch {
             core.stop()

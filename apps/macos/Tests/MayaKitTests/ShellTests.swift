@@ -53,7 +53,7 @@ private func decodeProfile(_ json: String) throws -> VehicleRecord {
 
 @Test @MainActor func nullProfileFieldsAreUnavailableReadings() {
     let model = AppModel()
-    #expect(model.engineReading.unavailableReason == "Core offline")
+    #expect(model.engineReading.unavailableReason == "Service offline")
     model.applyVehicle(VehicleRecord(nickname: "Spare"))
     #expect(model.nicknameReading.text == "Spare")
     #expect(model.nicknameReading.provenance == .reference)
@@ -65,7 +65,7 @@ private func decodeProfile(_ json: String) throws -> VehicleRecord {
     model.applyVehicle(nil)
     #expect(model.nicknameReading.unavailableReason == "Not connected")
     model.ipcState = .error("maya-daemon is not running")
-    #expect(model.nicknameReading.unavailableReason == "Core offline")
+    #expect(model.nicknameReading.unavailableReason == "Service offline")
 }
 
 @Test func sidebarHidesFeaturesChangesAndResearch() {
