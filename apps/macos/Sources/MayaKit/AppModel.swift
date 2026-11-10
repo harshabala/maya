@@ -122,7 +122,12 @@ public final class AppModel {
     public var connectedSubtitle: String = "Not connected"
     public var lastSessionSummary: String = "No capture yet"
     public var frameCount: UInt64 = 0
-    public var frames: [FrameRow] = []
+    public var frames: [FrameRow] = [] {
+        didSet {
+            busLanes = BusActivity.lanes(frames)
+            distinctIdsCount = BusActivity.distinctIds(frames)
+        }
+    }
     public var fixtures: [String] = []
     public var sessions: [SessionSummary] = []
     public var ipcState: CoreIpcState = .disconnected
@@ -244,15 +249,18 @@ public final class AppModel {
     public var idsSeen: Reading {
         guard !frames.isEmpty else { return .unavailable("No frames loaded") }
         return Reading(
-            value: Double(BusActivity.distinctIds(frames)),
+            value: Double(distinctIdsCount),
             provenance: framesProvenance,
             source: ReadingSource(definition: "distinct arbitration IDs"),
             state: .unknown
         )
     }
 
+    /// Number of distinct arbitration IDs in the held frames. Counted, not decoded.
+    public private(set) var distinctIdsCount: Int = 0
+
     /// Frames per arbitration ID on one time axis, for the bus trace.
-    public var busLanes: [BusLane] { BusActivity.lanes(frames) }
+    public private(set) var busLanes: [BusLane] = []
 
     /// Maya's one-line status under the Home greeting. First person, and every
     /// claim in it is a fact the model holds (PRD §9.1). It never describes a signal.
@@ -266,7 +274,7 @@ public final class AppModel {
             guard let name = loadedFixtureName else {
                 return "I'm not connected to a car or a recording. Load a replay and I'll listen."
             }
-            let ids = BusActivity.distinctIds(frames)
+            let ids = distinctIdsCount
             let frameWord = frames.count == 1 ? "frame" : "frames"
             let idWord = ids == 1 ? "ID" : "IDs"
             return "I'm listening to a replay of \(name): \(frames.count) \(frameWord) from \(ids) \(idWord). I can't decode signals until I have a signal pack."

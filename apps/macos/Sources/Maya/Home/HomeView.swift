@@ -77,7 +77,7 @@ struct BusActivityHero: View {
                     "Bus activity",
                     subtitle: "Every received frame, by identifier. Counted, not decoded."
                 ) {
-                    let total = BusActivity.distinctIds(model.frames)
+                    let total = model.distinctIdsCount
                     if total > lanes.count {
                         Text("Busiest \(lanes.count) of \(total)")
                             .font(MayaType.caption)

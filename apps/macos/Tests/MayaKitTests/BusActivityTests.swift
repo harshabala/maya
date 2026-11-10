@@ -48,8 +48,12 @@ private func frame(_ id: Int, _ ts: UInt64, _ arb: String) -> FrameRow {
 @Test @MainActor func idsSeenIsCountedFromFrames() {
     let model = AppModel()
     #expect(model.idsSeen.provenance == .unavailable)
+    #expect(model.distinctIdsCount == 0)
+    #expect(model.busLanes.isEmpty)
     model.frames = [frame(0, 0, "0x100"), frame(1, 1, "0x100"), frame(2, 2, "0x200")]
     #expect(model.idsSeen.value == 2)
+    #expect(model.distinctIdsCount == 2)
+    #expect(model.busLanes.count == 2)
     #expect(model.idsSeen.provenance == .recorded)
     #expect(model.reading(for: .idsSeen) == model.idsSeen)
 }
