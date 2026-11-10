@@ -129,7 +129,7 @@ private struct FrameTable: View {
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
-        let start = frames.map(\.timestampNs).min() ?? 0
+        let start = frames.lazy.map(\.timestampNs).min() ?? 0
         Table(frames) {
             TableColumn("Time") { row in
                 Text(String(format: "+%.3f ms", Double(row.timestampNs - start) / 1_000_000))
@@ -271,11 +271,8 @@ private struct ByteCell: View {
 
     private func pulse() {
         flash = true
-        // Commit the lit state first, then fade it over 400 ms on the next turn.
-        DispatchQueue.main.async {
-            withAnimation(reduceMotion ? MayaMotion.fade : MayaMotion.curve(0.4)) {
-                flash = false
-            }
+        withAnimation((reduceMotion ? MayaMotion.fade : MayaMotion.curve(0.4)).delay(0.05)) {
+            flash = false
         }
     }
 }
@@ -301,7 +298,7 @@ private struct ByteHeatmap: View {
                 Cell(markId: "\(stat.id):B\($0.offset)", id: stat.id, byte: $0.offset, changes: $0.element)
             }
         }
-        let peak = max(cells.map(\.changes).max() ?? 0, 1)
+        let peak = max(cells.lazy.map(\.changes).max() ?? 0, 1)
         Card {
             VStack(alignment: .leading, spacing: MayaSpace.s12) {
                 SectionHeader(
