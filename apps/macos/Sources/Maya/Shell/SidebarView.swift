@@ -93,35 +93,39 @@ struct SidebarView: View {
     }
 
     private func vehicleCard(_ palette: MayaPalette) -> some View {
-        VStack(alignment: .leading, spacing: MayaSpace.s8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(model.nicknameReading.isAvailable ? model.nicknameReading.displayText : "No vehicle")
-                    .font(MayaType.headline)
-                    .foregroundStyle(model.nicknameReading.isAvailable ? palette.text : palette.faint)
-                Spacer()
-                if model.modelYearReading.isAvailable {
-                    Text(model.modelYearReading.displayText)
+        Button {
+            model.inspect(.profile(.nickname), label: "Vehicle")
+        } label: {
+            VStack(alignment: .leading, spacing: MayaSpace.s8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(model.nicknameReading.isAvailable ? model.nicknameReading.displayText : "No vehicle")
+                        .font(MayaType.headline)
+                        .foregroundStyle(model.nicknameReading.isAvailable ? palette.text : palette.faint)
+                    Spacer()
+                    if model.modelYearReading.isAvailable {
+                        Text(model.modelYearReading.displayText)
+                            .font(MayaType.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(palette.faint)
+                    }
+                }
+                if let line = vehicleLine {
+                    Text(line)
                         .font(MayaType.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(palette.faint)
+                        .foregroundStyle(palette.muted)
+                        .lineLimit(1)
                 }
             }
-            if let line = vehicleLine {
-                Text(line)
-                    .font(MayaType.caption)
-                    .foregroundStyle(palette.muted)
-                    .lineLimit(1)
-            }
+            .padding(MayaSpace.s12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.surface.opacity(colorScheme == .dark ? 0.6 : 0.8), in: RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous).strokeBorder(palette.hairline, lineWidth: 1))
+            .contentShape(Rectangle())
         }
-        .padding(MayaSpace.s12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.surface.opacity(colorScheme == .dark ? 0.6 : 0.8), in: RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous).strokeBorder(palette.hairline, lineWidth: 1))
-        .contentShape(Rectangle())
-        .onTapGesture { model.inspect(.profile(.nickname), label: "Vehicle") }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
         .padding(MayaSpace.s12)
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
     }
 
     /// "Skoda Octavia · MQB" from the profile; nothing when the profile is missing.

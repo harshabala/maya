@@ -198,10 +198,15 @@ struct VehicleSection: View {
     private func identity(_ palette: MayaPalette) -> some View {
         VStack(alignment: .leading, spacing: MayaSpace.s8) {
             HStack(alignment: .firstTextBaseline, spacing: MayaSpace.s12) {
-                Text(model.nicknameReading.isAvailable ? model.nicknameReading.displayText : "No vehicle profile")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(model.nicknameReading.isAvailable ? palette.text : palette.muted)
-                    .onTapGesture { model.inspect(.profile(.nickname), label: "Vehicle") }
+                Button {
+                    model.inspect(.profile(.nickname), label: "Vehicle")
+                } label: {
+                    Text(model.nicknameReading.isAvailable ? model.nicknameReading.displayText : "No vehicle profile")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(model.nicknameReading.isAvailable ? palette.text : palette.muted)
+                }
+                .buttonStyle(.plain)
+                .focusEffectDisabled()
                 if let line = identityLine {
                     Text(line)
                         .font(MayaType.body)

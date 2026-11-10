@@ -147,10 +147,11 @@ private struct SystemDetail: View {
                             .foregroundStyle(palette.muted)
                     }
                 }
+                let signals = system.signals(model)
                 VStack(spacing: 0) {
-                    ForEach(Array(system.signals(model).enumerated()), id: \.offset) { index, signal in
+                    ForEach(Array(signals.enumerated()), id: \.element.id) { index, signal in
                         KVRow(label: signal.label, reading: signal.reading, key: signal.key, showsReason: false)
-                        if index < system.signals(model).count - 1 {
+                        if index < signals.count - 1 {
                             Rectangle().fill(palette.hairline).frame(height: 1).padding(.horizontal, MayaSpace.s8)
                         }
                     }
@@ -168,10 +169,11 @@ private struct SystemDetail: View {
 /// A system on the Health page and the signals Maya will read for it.
 @MainActor
 struct HealthSystem: Identifiable {
-    struct Signal {
+    struct Signal: Identifiable {
         var label: String
         var reading: Reading
         var key: ReadingKey
+        var id: String { label }
     }
 
     var id: String

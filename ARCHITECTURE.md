@@ -26,7 +26,9 @@ Only `maya-core` opens the serial device.
 | `maya-policy` | Operation classes, service-ID classification, `transmit` tripwire; blocks writes |
 | `maya-can` | SLCAN parse/serialize, CAN frames |
 | `maya-adapter` | `CanSource` trait (no `send`); serial listen-only; replay |
+| `maya-knowledge` | Vehicle packs, manifest loading, definitions |
 | `maya-simulator` | Offline Maya seed vehicle |
+| `maya-diag` | Stage 1 simulated diagnostics, UDS, ISO-TP, AI review comparator |
 | `maya-daemon` | Process, RPC server, lifecycle |
 
 ## Safety and privacy

@@ -76,7 +76,7 @@ The app looks for the daemon in `MAYA_DAEMON`, next to its own executable, then 
 ## Repository layout
 
 ```
-core/        Rust workspace: maya-daemon, maya-rpc, maya-can, maya-adapter, maya-policy, maya-storage, maya-knowledge, maya-simulator
+core/        Rust workspace: maya-daemon, maya-rpc, maya-can, maya-adapter, maya-policy, maya-storage, maya-knowledge, maya-simulator, maya-diag
 apps/macos/  Swift package: MayaKit (RPC client, model) + SwiftUI app + tests
 contracts/   JSON schemas (RPC v1, action plans, recipes, scan export, source evidence)
 knowledge/   Versioned knowledge packs

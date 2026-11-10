@@ -89,7 +89,18 @@ pub fn sha256_bytes(bytes: &[u8]) -> String {
 pub fn load_pack(dir: &Path) -> Result<LoadedPack, PackError> {
     let manifest: PackManifest =
         serde_json::from_str(&fs::read_to_string(dir.join("manifest.json"))?)?;
-    let def_path = dir.join(&manifest.definitions_file);
+    let rel_def = Path::new(&manifest.definitions_file);
+    if rel_def.is_absolute()
+        || rel_def
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(PackError::Io(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "definitions_file must be a relative path within pack directory",
+        )));
+    }
+    let def_path = dir.join(rel_def);
     let bytes = fs::read(&def_path)?;
     let actual = sha256_bytes(&bytes);
     if actual != manifest.content_sha256 {

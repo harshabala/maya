@@ -114,12 +114,24 @@ pub fn write_log(path: &Path, frames: &[LoggedFrame]) -> Result<String, LogError
     sha256_hex(path)
 }
 
+const MAX_DECOMPRESSED_LOG_BYTES: u64 = 64 * 1024 * 1024; // 64 MiB
+
 pub fn read_log(path: &Path) -> Result<RawLog, LogError> {
-    let bytes = fs::read(path)?;
     let text = if is_zst(path) {
-        let decoded = zstd::decode_all(bytes.as_slice())?;
-        String::from_utf8(decoded).map_err(|e| LogError::Io(std::io::Error::other(e)))?
+        let file = fs::File::open(path)?;
+        let mut decoder = zstd::Decoder::new(file)?;
+        let mut limited = std::io::Read::take(&mut decoder, MAX_DECOMPRESSED_LOG_BYTES + 1);
+        let mut buf = Vec::new();
+        std::io::Read::read_to_end(&mut limited, &mut buf)?;
+        if buf.len() as u64 > MAX_DECOMPRESSED_LOG_BYTES {
+            return Err(LogError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "decompressed log exceeds maximum allowable size (64 MiB)",
+            )));
+        }
+        String::from_utf8(buf).map_err(|e| LogError::Io(std::io::Error::other(e)))?
     } else {
+        let bytes = fs::read(path)?;
         String::from_utf8(bytes).map_err(|e| LogError::Io(std::io::Error::other(e)))?
     };
     let mut frames = Vec::new();

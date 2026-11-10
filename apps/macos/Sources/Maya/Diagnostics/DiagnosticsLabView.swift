@@ -22,24 +22,24 @@ struct DiagnosticsLabView: View {
                     if model.diagShowsDryRun {
                         DryRunPanel()
                     } else {
-                    ScenarioBar()
-                    if let report = model.diagReport {
-                        SummaryStrip(report: report)
-                        // Steps happen in order (a halt at step 1 is why step 2 is refused),
-                        // so they appear in order. A new run rebuilds the list to replay it.
-                        VStack(alignment: .leading, spacing: MayaSpace.s12) {
-                            ForEach(Array(report.steps.enumerated()), id: \.offset) { index, step in
-                                StepCard(step: step, operation: report.operation(step.operation), index: index + 1)
-                                    .inOrderEntrance(index)
+                        ScenarioBar()
+                        if let report = model.diagReport {
+                            SummaryStrip(report: report)
+                            // Steps happen in order (a halt at step 1 is why step 2 is refused),
+                            // so they appear in order. A new run rebuilds the list to replay it.
+                            VStack(alignment: .leading, spacing: MayaSpace.s12) {
+                                ForEach(Array(report.steps.enumerated()), id: \.element.id) { index, step in
+                                    StepCard(step: step, operation: report.operation(step.operation), index: index + 1)
+                                        .inOrderEntrance(index)
+                                }
                             }
+                            .id(model.diagRunCount)
+                            EvidenceTimeline(report: report)
+                        } else if model.isConnected {
+                            SkeletonBlock(height: 120, radius: MayaRadius.card)
+                        } else {
+                            Card { EmptyState(reason: "Maya's service is not running, so there is nothing to simulate.") }
                         }
-                        .id(model.diagRunCount)
-                        EvidenceTimeline(report: report)
-                    } else if model.isConnected {
-                        SkeletonBlock(height: 120, radius: MayaRadius.card)
-                    } else {
-                        Card { EmptyState(reason: "Maya's service is not running, so there is nothing to simulate.") }
-                    }
                     }
                 }
                 .padding(.horizontal, MayaSpace.s24)

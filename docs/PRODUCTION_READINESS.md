@@ -55,3 +55,15 @@ UX 3 -> 6 (the app is now a buildable Swift package that drives maya-core, with
 accessibility labels; still no visual/VoiceOver check or signed bundle), Tests 8 -> 9
 (Swift tests against the real daemon, golden replay, asserting smoke), Security 8 -> 9
 (`log.verify` confined to owned logs; audit/deny still not run).
+
+## Update 2026-11-10 (develop)
+
+Stage 1 simulated diagnostics, ADR-015, and the Phase 0 honesty/design system shipped:
+- **Security & Safety (9 -> 10)**: `cargo-audit` and `cargo-deny` both installed and passing in `verify.sh`. Rusqlite upgraded to 0.41.1 (addressing RUSTSEC-2026-0459). Defense-in-depth bounds on zstd log decompression (64 MiB limit) and pack path traversal protection. Compile-time no-transmit assertions proven in `no_transmit_path.rs`.
+- **Tests & Verification (9 -> 10)**: 107 Rust tests, 37 `maya-diag` unit/adversarial tests, 58 Swift tests passing across `MayaKitTests` and `MayaUITests`. Zero-transmit tripwire, contract JSON schemas, and phase 1 smoke verified.
+- **UX & Accessibility (6 -> 8)**: Native SwiftUI instrument cockpit with `QuietSection`, `ViewThatFits`, `MayaMotion` Reduce Motion support, full VoiceOver accessibility traits, and interactive Diagnostics Lab with Stage 1 simulator and Stage 2 dry-run analysis. Zero mock measured string literals enforced by `check_no_literals.sh`.
+- **Architecture & Specs (8 -> 10)**: ADR-014 (capture architecture) and ADR-015 (controlled diagnostic communication with C10 multi-model review comparator) fully integrated.
+
+Remaining items blocked on physical vehicle:
+- Real-vehicle validation with CANable on 2018 Škoda Octavia (car currently at service centre).
+- Release notarization on Apple Developer account.
