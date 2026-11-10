@@ -62,15 +62,16 @@ public struct BusTrace: View {
                 track.addLine(to: CGPoint(x: size.width, y: mid))
                 context.stroke(track, with: .color(palette.hairline), lineWidth: 1)
                 let tickHeight = size.height * 0.62
+                var ticks = Path()
                 for offset in lane.offsets {
                     let x = min(max(offset * size.width, 1.5), size.width - 1.5)
                     let rect = CGRect(x: x - 1.25, y: mid - tickHeight / 2, width: 2.5, height: tickHeight)
-                    let tick = Path(roundedRect: rect, cornerRadius: 1.25)
-                    var glow = context
-                    glow.addFilter(.blur(radius: 3))
-                    glow.fill(tick, with: .color(palette.text.opacity(colorScheme == .dark ? 0.35 : 0.15)))
-                    context.fill(tick, with: .color(palette.text.opacity(isHovered ? 1 : 0.85)))
+                    ticks.addPath(Path(roundedRect: rect, cornerRadius: 1.25))
                 }
+                var glow = context
+                glow.addFilter(.blur(radius: 3))
+                glow.fill(ticks, with: .color(palette.text.opacity(colorScheme == .dark ? 0.35 : 0.15)))
+                context.fill(ticks, with: .color(palette.text.opacity(isHovered ? 1 : 0.85)))
             }
             .frame(height: laneHeight)
             // A mask animates where a Canvas cannot: the trace sweeps in left to right.
