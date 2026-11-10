@@ -284,13 +284,22 @@ private struct ByteCell: View {
 
 /// Which byte positions move, per ID: brighter cells changed more often between frames.
 private struct ByteHeatmap: View {
+    private struct Cell {
+        let markId: String
+        let id: String
+        let byte: Int
+        let changes: Int
+    }
+
     var stats: [CanIdStats]
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
         let cells = stats.flatMap { stat in
-            stat.changeCounts.enumerated().map { (id: stat.id, byte: $0.offset, changes: $0.element) }
+            stat.changeCounts.enumerated().map {
+                Cell(markId: "\(stat.id):B\($0.offset)", id: stat.id, byte: $0.offset, changes: $0.element)
+            }
         }
         let peak = max(cells.map(\.changes).max() ?? 0, 1)
         Card {
@@ -302,7 +311,7 @@ private struct ByteHeatmap: View {
                         : "How often each byte differs from the previous frame of the same ID.",
                     systemImage: "square.grid.3x3"
                 )
-                Chart(cells, id: \.id) { cell in
+                Chart(cells, id: \.markId) { cell in
                     RectangleMark(
                         x: .value("Byte", "B\(cell.byte)"),
                         y: .value("ID", cell.id)
