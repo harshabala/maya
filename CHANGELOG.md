@@ -5,6 +5,8 @@ Format: Keep a Changelog. Versioning: SemVer (workspace version in `core/Cargo.t
 ## [Unreleased]
 
 ### Added
+- Digital twin (workstream 5) and rehearsed requests (workstream 6), simulator only (ADR-017): twin snapshot schema, one placeholder twin built from the profile, `twin.get`, `plan.rehearse`, `twin.rollback`, a closed convenience catalogue with deterministic matching, and a Twin screen with a plan card. The blink-count entry is unverified with a synthetic stand-in; no frames are built for a real car.
+- Findings now show every value with its unit, or say the unit is unknown.
 - `insight.find` RPC and a Findings section on Home. Findings show only from labelled synthetic demo trips the owner switches on (every card marked "Demo data"); otherwise Home says no findings because there are no decoded signals from the car. Observability screen redesigned: per-state counts, filter and legend, grouped by state, distinct glyph and label per state, loading, empty and error states.
 - Finding levels (ADR-016): `maya-insight` findings are `watch` when first raised and `confirmed` after the drift persists 4 further trips; non-persisting alarms are dropped. Measured on 200 unmodified synthetic seeds: 1 watch, 0 confirmed.
 - `maya-insight` crate (North Star workstream 3): deterministic, LLM-free findings engine over abstract named time series. Regime segmentation, personal bands (median, MAD, p5/p95; learning until 5 trips and 300 samples), CUSUM drift detection confirmed by an EWMA, grouping of related anomalies into one finding with evidence windows, and a synthetic-drift fixture generator (`synth`). Not yet wired to the daemon or the app.

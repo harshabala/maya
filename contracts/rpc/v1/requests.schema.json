@@ -39,7 +39,10 @@
         "diag.simulate",
         "diag.dry_run",
         "observability.get_map",
-        "insight.find"
+        "insight.find",
+        "twin.get",
+        "plan.rehearse",
+        "twin.rollback"
       ]
     },
     "params": { "type": "object" }

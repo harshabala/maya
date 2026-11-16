@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "twin_id": "placeholder-maya",
+  "label": "Placeholder, not read from the car",
+  "placeholder": true,
+  "read_from_car": false,
+  "revision": 0,
+  "vehicle": {
+    "nickname": "Maya",
+    "make": "Skoda",
+    "model": "Octavia",
+    "generation": "III / 5E",
+    "model_year": 2018,
+    "engine": "1.8 TSI",
+    "transmission": "7-speed DSG / DQ200 family",
+    "platform": "MQB"
+  },
+  "controllers": [
+    {
+      "logical_address": "01",
+      "role": "Engine",
+      "address_source": "seed_profile_unverified",
+      "synthetic": false,
+      "part_number": "unknown",
+      "software_version": "unknown",
+      "coding": "unknown",
+      "adaptations": "unknown",
+      "fault_memory": "unknown"
+    },
+    {
+      "logical_address": "02",
+      "role": "Automatic transmission",
+      "address_source": "seed_profile_unverified",
+      "synthetic": false,
+      "part_number": "unknown",
+      "software_version": "unknown",
+      "coding": "unknown",
+      "adaptations": "unknown",
+      "fault_memory": "unknown"
+    },
+    {
+      "logical_address": "03",
+      "role": "ABS/brakes",
+      "address_source": "seed_profile_unverified",
+      "synthetic": false,
+      "part_number": "unknown",
+      "software_version": "unknown",
+      "coding": "unknown",
+      "adaptations": "unknown",
+      "fault_memory": "unknown"
+    },
+    {
+      "logical_address": "08",
+      "role": "HVAC",
+      "address_source": "seed_profile_unverified",
+      "synthetic": false,
+      "part_number": "unknown",
+      "software_version": "unknown",
+      "coding": "unknown",
+      "adaptations": "unknown",
+      "fault_memory": "unknown"
+    },
+    {
+      "logical_address": "09",
+      "role": "Central electronics",
+      "address_source": "seed_profile_unverified",
+      "synthetic": false,
+      "part_number": "unknown",
+      "software_version": "unknown",
+      "coding": "unknown",
+      "adaptations": "unknown",
+      "fault_memory": "unknown"
+    },
+    {
+      "logical_address": "16",
+      "role": "Steering wheel",
+      "address_source": "seed_profile_unverified",
+      "synthetic": false,
+      "part_number": "unknown",
+      "software_version": "unknown",
+      "coding": "unknown",
+      "adaptations": "unknown",
+      "fault_memory": "unknown"
+    },
+    {
+      "logical_address": "17",
+      "role": "Instruments",
+      "address_source": "seed_profile_unverified",
+      "synthetic": false,
+      "part_number": "unknown",
+      "software_version": "unknown",
+      "coding": "unknown",
+      "adaptations": "unknown",
+      "fault_memory": "unknown"
+    },
+    {
+      "logical_address": "19",
+      "role": "CAN Gateway",
+      "address_source": "seed_profile_unverified",
+      "synthetic": false,
+      "part_number": "unknown",
+      "software_version": "unknown",
+      "coding": "unknown",
+      "adaptations": "unknown",
+      "fault_memory": "unknown"
+    },
+    {
+      "logical_address": "5F",
+      "role": "Information electronics",
+      "address_source": "seed_profile_unverified",
+      "synthetic": false,
+      "part_number": "unknown",
+      "software_version": "unknown",
+      "coding": "unknown",
+      "adaptations": "unknown",
+      "fault_memory": "unknown"
+    },
+    {
+      "logical_address": "SYN",
+      "role": "SYNTHETIC rehearsal controller, not an ECU in the car",
+      "address_source": "synthetic",
+      "synthetic": true,
+      "part_number": "unknown",
+      "software_version": "unknown",
+      "coding": "unknown",
+      "adaptations": [
+        {
+          "channel": "SYN-01",
+          "name": "Comfort turn-signal blink count (SYNTHETIC stand-in)",
+          "value": 3,
+          "unit": "blinks",
+          "min": 1,
+          "max": 5,
+          "synthetic": true
+        }
+      ],
+      "fault_memory": "unknown"
+    }
+  ]
+}

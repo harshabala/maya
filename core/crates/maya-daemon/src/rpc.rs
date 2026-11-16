@@ -152,6 +152,9 @@ const ALLOWED: &[&str] = &[
     "diag.dry_run",
     "observability.get_map",
     "insight.find",
+    "twin.get",
+    "plan.rehearse",
+    "twin.rollback",
 ];
 
 const FORBIDDEN: &[&str] = &[
@@ -167,6 +170,8 @@ const FORBIDDEN: &[&str] = &[
 ];
 
 pub struct AppState {
+    twin: Mutex<maya_simulator::twin::TwinState>,
+    catalogue: Option<maya_simulator::plan::Catalogue>,
     store: Mutex<Store>,
     shutdown: AtomicBool,
     capture: Mutex<CaptureRuntime>,
@@ -184,7 +189,20 @@ impl AppState {
         let store = Store::open(db)?;
         store.seed_maya_if_needed()?;
         let _ = import_available_packs(&store, &repo_root);
+        // The shipped placeholder twin and catalogue. If either file is missing or invalid the
+        // twin falls back to the built-in placeholder and the catalogue is empty: no plans.
+        let twin =
+            std::fs::read_to_string(repo_root.join("fixtures/twin/placeholder-maya.twin.json"))
+                .ok()
+                .and_then(|t| maya_simulator::twin::Twin::from_json(&t).ok())
+                .unwrap_or_else(maya_simulator::twin::Twin::placeholder);
+        let catalogue =
+            std::fs::read_to_string(repo_root.join("knowledge/catalogue/convenience.v1.json"))
+                .ok()
+                .and_then(|t| maya_simulator::plan::Catalogue::from_json(&t).ok());
         Ok(Self {
+            twin: Mutex::new(maya_simulator::twin::TwinState::new(twin)),
+            catalogue,
             store: Mutex::new(store),
             shutdown: AtomicBool::new(false),
             capture: Mutex::new(CaptureRuntime::default()),
@@ -341,6 +359,9 @@ impl AppState {
             "diag.simulate" => diag_simulate(req.id, &req.params),
             "diag.dry_run" => self.diag_dry_run(req.id),
             "observability.get_map" => self.observability_map(req.id),
+            "twin.get" => self.twin_get(req.id),
+            "plan.rehearse" => self.plan_rehearse(req.id, &req.params),
+            "twin.rollback" => self.twin_rollback(req.id),
             "insight.find" => match crate::insight::find(&req.params) {
                 Ok(v) => RpcResponse::ok(req.id, v),
                 Err(e) => RpcResponse::err(req.id, -32602, e),
@@ -574,6 +595,48 @@ impl AppState {
             );
         }
         RpcResponse::ok(id, serde_json::to_value(map).unwrap())
+    }
+
+    fn locked_twin(&self) -> MutexGuard<'_, maya_simulator::twin::TwinState> {
+        self.twin.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// `twin.get`: the twin, its journal, and the labels the app must show.
+    fn twin_get(&self, id: Option<Value>) -> RpcResponse {
+        let t = self.locked_twin();
+        RpcResponse::ok(
+            id,
+            json!({
+                "twin": t.twin,
+                "journal": t.journal,
+                "can_roll_back": !t.journal.is_empty(),
+                "catalogue_loaded": self.catalogue.is_some(),
+            }),
+        )
+    }
+
+    /// `plan.rehearse`: owner text, matched against the closed catalogue, rehearsed on the twin.
+    /// Nothing is sent anywhere. No match means no plan.
+    fn plan_rehearse(&self, id: Option<Value>, params: &Value) -> RpcResponse {
+        let Some(text) = param_str(params, "text") else {
+            return RpcResponse::err(id, -32602, "text required");
+        };
+        if text.len() > 500 {
+            return RpcResponse::err(id, -32602, "request too long");
+        }
+        let Some(cat) = &self.catalogue else {
+            return RpcResponse::err(id, -32011, "the operation catalogue is not loaded");
+        };
+        let mut t = self.locked_twin();
+        let out = maya_simulator::plan::rehearse(text, cat, &mut t);
+        RpcResponse::ok(id, serde_json::to_value(out).unwrap())
+    }
+
+    fn twin_rollback(&self, id: Option<Value>) -> RpcResponse {
+        match self.locked_twin().rollback_last() {
+            Ok(change) => RpcResponse::ok(id, json!({ "rolled_back": true, "change": change })),
+            Err(e) => RpcResponse::err(id, -32012, e.to_string()),
+        }
     }
 
     fn vehicle_modules(&self, id: Option<Value>) -> RpcResponse {
@@ -1402,5 +1465,54 @@ mod tests {
         assert_eq!(v["result"]["synthetic"], true);
         let bad = rpc(&state, "insight.find", json!({}));
         assert_eq!(bad["error"]["code"], -32602);
+    }
+
+    #[test]
+    fn rehearsal_changes_the_twin_rolls_back_and_never_sends() {
+        let (state, _d) = state();
+        let before = rpc(&state, "twin.get", json!({}));
+        assert_eq!(before["result"]["twin"]["placeholder"], true);
+        assert_eq!(
+            before["result"]["twin"]["label"],
+            "Placeholder, not read from the car"
+        );
+        let plan = rpc(
+            &state,
+            "plan.rehearse",
+            json!({"text": "make the indicator blink five times instead of three"}),
+        );
+        assert_eq!(plan["result"]["kind"], "plan", "{plan}");
+        assert_eq!(plan["result"]["plan"]["current"], 3);
+        assert_eq!(plan["result"]["plan"]["readback"], 5);
+        assert_eq!(
+            plan["result"]["plan"]["banner"],
+            "Rehearsed on the twin. Nothing was sent to the car."
+        );
+        assert_eq!(plan["result"]["plan"]["real_car_frames_allowed"], false);
+        let mid = rpc(&state, "twin.get", json!({}));
+        assert_eq!(mid["result"]["twin"]["revision"], 1);
+        let back = rpc(&state, "twin.rollback", json!({}));
+        assert_eq!(back["result"]["rolled_back"], true);
+        let after = rpc(&state, "twin.get", json!({}));
+        assert_eq!(after["result"]["twin"], before["result"]["twin"]);
+        assert!(rpc(&state, "twin.rollback", json!({}))["error"].is_object());
+    }
+
+    #[test]
+    fn a_request_with_no_catalogue_match_yields_no_plan() {
+        let (state, _d) = state();
+        let out = rpc(
+            &state,
+            "plan.rehearse",
+            json!({"text": "disable the traction control"}),
+        );
+        assert_eq!(out["result"]["kind"], "no_match");
+        assert_eq!(
+            out["result"]["message"],
+            "Maya has no operation for that yet."
+        );
+        assert!(out["result"]["plan"].is_null());
+        let t = rpc(&state, "twin.get", json!({}));
+        assert_eq!(t["result"]["twin"]["revision"], 0);
     }
 }

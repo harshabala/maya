@@ -562,6 +562,7 @@ version = "0.1.0"
 dependencies = [
  "maya-can",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

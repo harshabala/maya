@@ -88,7 +88,17 @@ private func captureReview(_ model: AppModel, directory: String) async {
     capture(directory, "home-findings-demo")
     await model.setDemoFindings(false)
     capture(directory, "home-findings-empty")
+    model.selection = .twin
+    await model.refreshTwin()
+    capture(directory, "twin-empty")
+    await model.rehearse("Make the indicator blink five times instead of three")
+    capture(directory, "twin-plan-matched")
+    await model.rehearse("disable the traction control")
+    capture(directory, "twin-plan-no-match")
+    await model.rehearse("Make the indicator blink five times instead of three")
     NSApp.appearance = NSAppearance(named: .aqua)
+    capture(directory, "twin-plan-matched-light")
+    await model.rollbackTwin()
     model.selection = .observability
     capture(directory, "observability-light")
     await model.setDemoFindings(true)

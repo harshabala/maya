@@ -8,6 +8,7 @@ public enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
     case trips = "Trips"
     case faults = "Faults"
     case diagnostics = "Diagnostics"
+    case twin = "Twin"
     case observability = "Observability"
     case modules = "Modules"
     case maintenance = "Maintenance"
@@ -186,6 +187,10 @@ public final class AppModel {
     public var demoFindingsEnabled = false
     public var insightReport: InsightReport?
     public var insightError: String?
+    public var twinState: TwinState?
+    public var planOutcome: PlanOutcome?
+    public var planRunning = false
+    public var twinError: String?
     /// Counts completed scenario runs, so a re-run of the same scenario replays its steps.
     public private(set) var diagRunCount = 0
     /// Diagnostics screen: simulated sessions, or the dry run over the held recording.
@@ -463,6 +468,46 @@ public final class AppModel {
             insightReport = nil
             insightError = error.localizedDescription
         }
+    }
+
+    public func refreshTwin() async {
+        let core = self.core
+        do {
+            twinState = try await Task.detached { try core.twinState() }.value
+            twinError = nil
+        } catch {
+            twinError = error.localizedDescription
+        }
+    }
+
+    /// Ask for a change in plain words. The core matches it against its closed catalogue and
+    /// rehearses it on the twin. Nothing reaches the car.
+    public func rehearse(_ text: String) async {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        planRunning = true
+        defer { planRunning = false }
+        let core = self.core
+        do {
+            planOutcome = try await Task.detached { try core.rehearse(trimmed) }.value
+            twinError = nil
+        } catch {
+            planOutcome = nil
+            twinError = error.localizedDescription
+        }
+        await refreshTwin()
+    }
+
+    public func rollbackTwin() async {
+        let core = self.core
+        do {
+            try await Task.detached { try core.twinRollback() }.value
+            planOutcome = nil
+            twinError = nil
+        } catch {
+            twinError = error.localizedDescription
+        }
+        await refreshTwin()
     }
 
     public var visibleFindings: [InsightFinding] {

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "title": "Convenience operations (closed catalogue, rehearsal only)",
+  "operations": [
+    {
+      "id": "comfort.turn_signal_blink_count",
+      "title": "Comfort turn-signal blink count",
+      "verification": "unverified",
+      "needs_source": "The controller, adaptation channel and byte encoding for this setting are not stated by any source in this repository. They need a cited source (the manufacturer's documentation or an owner-supplied coding export), and then a confirming read of the car at Stage 3. Until then Maya refuses to build frames for the car.",
+      "keywords": [
+        ["blink", "blinks", "blinking", "blinker", "blinkers", "flash", "flashes", "flashing"],
+        ["indicator", "indicators", "signal", "signals", "turn", "blinker", "blinkers"]
+      ],
+      "value": { "unit": "blinks", "min": 1, "max": 5 },
+      "target": null,
+      "standin": {
+        "controller": "SYN",
+        "channel": "SYN-01",
+        "did": "0xDEAD",
+        "note": "SYNTHETIC stand-in. This channel and identifier exist only in the placeholder twin. They are not a controller, channel or identifier of the car."
+      },
+      "risk": "Low in kind: a comfort setting that is undone by writing the earlier value back. On the car it would still need a backup, the owner's approval, a read-back and two independent AI reviews (ADR-015 Stage 5).",
+      "rollback": "Write the earlier value back to the same channel, then read it back to confirm."
+    }
+  ]
+}

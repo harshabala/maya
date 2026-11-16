@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maya.local/contracts/twin/twin.schema.json",
+  "title": "Maya digital twin snapshot, version 1",
+  "description": "A versioned snapshot of one car: its controllers and their state. Any field not read from the car is the string \"unknown\". A placeholder (read_from_car false) must say so in its label and may hold values only on synthetic controllers and channels.",
+  "type": "object",
+  "required": ["schema_version", "twin_id", "label", "placeholder", "read_from_car", "revision", "vehicle", "controllers"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "twin_id": { "type": "string" },
+    "label": { "type": "string" },
+    "placeholder": { "type": "boolean" },
+    "read_from_car": { "type": "boolean" },
+    "revision": { "type": "integer", "minimum": 0 },
+    "vehicle": {
+      "type": "object",
+      "required": ["nickname", "make", "model", "generation", "model_year", "engine", "transmission", "platform"]
+    },
+    "controllers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["logical_address", "role", "address_source", "synthetic", "part_number", "software_version", "coding", "adaptations", "fault_memory"],
+        "properties": {
+          "logical_address": { "type": "string" },
+          "role": { "type": "string" },
+          "address_source": { "type": "string" },
+          "synthetic": { "type": "boolean" },
+          "part_number": { "type": "string" },
+          "software_version": { "type": "string" },
+          "coding": { "type": "string" },
+          "adaptations": {
+            "oneOf": [
+              { "const": "unknown" },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["channel", "name", "value", "unit", "min", "max", "synthetic"],
+                  "properties": {
+                    "channel": { "type": "string" },
+                    "name": { "type": "string" },
+                    "value": { "type": "integer" },
+                    "unit": { "type": "string" },
+                    "min": { "type": "integer" },
+                    "max": { "type": "integer" },
+                    "synthetic": { "type": "boolean" }
+                  }
+                }
+              }
+            ]
+          },
+          "fault_memory": { "oneOf": [{ "const": "unknown" }, { "type": "array", "items": { "type": "string" } }] }
+        }
+      }
+    }
+  }
+}

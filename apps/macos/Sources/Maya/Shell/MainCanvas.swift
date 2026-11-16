@@ -83,6 +83,8 @@ struct MainCanvas: View {
             DiagnosticsLabView()
         case .observability:
             ObservabilityView()
+        case .twin:
+            TwinView()
         case .faults:
             FaultsView()
         case .modules:

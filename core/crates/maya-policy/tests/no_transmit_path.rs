@@ -403,3 +403,41 @@ fn logs_and_storage_record_only_rx() {
         .unwrap();
     assert!(src.matches("TransmitInLog").count() >= 3);
 }
+
+/// The simulator hosts the digital twin and the rehearsal flow. It may build payload bytes
+/// for display, so it must have no route to an adapter, a serial port or a socket.
+#[test]
+fn maya_simulator_has_no_route_to_hardware() {
+    let toml = fs::read_to_string(core_dir().join("crates/maya-simulator/Cargo.toml")).unwrap();
+    let allowed = ["maya-can", "serde", "serde_json"];
+    let mut section = String::new();
+    for line in toml.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            section = t.to_string();
+            continue;
+        }
+        if section.contains("dependencies") && !t.is_empty() && !t.starts_with('#') {
+            let name = t.split(['=', '.']).next().unwrap().trim();
+            assert!(
+                allowed.contains(&name),
+                "maya-simulator depends on `{name}`; only {allowed:?} are allowed"
+            );
+        }
+    }
+    for (path, src) in production_sources() {
+        if !path.starts_with("maya-simulator/") {
+            continue;
+        }
+        let src = without_comments(&src);
+        for b in [
+            "serialport",
+            "maya_adapter",
+            "std::net",
+            "std::process",
+            "tokio",
+        ] {
+            assert!(!src.contains(b), "{path} uses `{b}`");
+        }
+    }
+}

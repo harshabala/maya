@@ -134,6 +134,7 @@ Missing:
 - **Done when:** the simulator boots from a snapshot file, and a rehearsed write changes the twin
   and can be rolled back, with tests.
 - **Needs the owner:** the first real snapshot requires Stage 3 on the car.
+- **2026-11-16 done (placeholder, coordinator decision on the owner's instruction):** snapshot format (`contracts/twin/twin.schema.json`), `maya-simulator::twin`, one placeholder twin built only from the profile (everything unknown except one SYNTHETIC controller), journalled rehearsed writes with exact rollback, `twin.get`, `twin.rollback`, a Twin screen. Verified by Rust and Swift tests and `./scripts/verify.sh`. See ADR-017. The first real snapshot still needs Stage 3 on the car.
 
 ### 6. Plain-language request to rehearsed plan (action plane, simulator only)
 - Catalogue entries for convenience settings, starting with the comfort turn-signal count.
@@ -143,6 +144,7 @@ Missing:
   value → frames → prediction → rehearsal on the twin → plan card.
 - **Done when:** scenario 3 runs end to end against the twin, and a request with no catalogue match
   produces no plan at all.
+- **2026-11-16 done on the twin (coordinator decision on the owner's instruction):** `plan.rehearse` and a plan card (matched and no-match cases). Matching is deterministic keywords; no AI call. The blink-count entry is `unverified` with empty addressing and a `needs_source` note, and uses a SYNTHETIC stand-in channel; frames for a real car are refused. Scenario 3 is therefore demonstrated against a synthetic stand-in, not the car. Needs a cited source for the real controller, channel, encoding and range.
 
 ### 7. Real-car bring-up (owner present, never automated)
 - Stage 2 dry run on the car, then Stage 3 reads, each with its gate signed in ADR-015.
