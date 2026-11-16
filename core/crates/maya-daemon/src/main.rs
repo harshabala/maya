@@ -1,4 +1,5 @@
 mod capture;
+mod observability;
 mod packs;
 mod rpc;
 mod unix_ipc;

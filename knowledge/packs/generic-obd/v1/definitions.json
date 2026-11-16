@@ -5,19 +5,31 @@
       "identifier": "PID_0C",
       "name": "Engine RPM",
       "kind": "measurement",
-      "description": "SAE J1979 PID 0x0C. Offline documentation only; Maya does not issue OBD requests in this phase."
+      "description": "SAE J1979 PID 0x0C. Offline documentation only; Maya does not issue OBD requests in this phase.",
+      "signal": "engine_rpm",
+      "retrieval": "request",
+      "source": { "kind": "obd_pid", "id": "0x0C" },
+      "verification": "unverified"
     },
     {
       "identifier": "PID_0D",
       "name": "Vehicle speed",
       "kind": "measurement",
-      "description": "SAE J1979 PID 0x0D. Offline documentation only."
+      "description": "SAE J1979 PID 0x0D. Offline documentation only.",
+      "signal": "vehicle_speed",
+      "retrieval": "request",
+      "source": { "kind": "obd_pid", "id": "0x0D" },
+      "verification": "unverified"
     },
     {
       "identifier": "PID_05",
       "name": "Coolant temperature",
       "kind": "measurement",
-      "description": "SAE J1979 PID 0x05. Offline documentation only."
+      "description": "SAE J1979 PID 0x05. Offline documentation only.",
+      "signal": "coolant_temperature",
+      "retrieval": "request",
+      "source": { "kind": "obd_pid", "id": "0x05" },
+      "verification": "unverified"
     }
   ]
 }

@@ -37,7 +37,8 @@
         "action.submit_plan",
         "diag.scenarios",
         "diag.simulate",
-        "diag.dry_run"
+        "diag.dry_run",
+        "observability.get_map"
       ]
     },
     "params": { "type": "object" }

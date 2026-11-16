@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "title": "Generic OBD-II (offline documentation)",
   "definitions_file": "definitions.json",
-  "content_sha256": "04bb2fc9f639417e57ec7f500c42db4d470e6fba3086f0cc3128bf7d144de877",
+  "content_sha256": "9e59ce89e36d2dd16e031f9373499938733e279ce8b0ecd33adf25ee60436afd",
   "provenance": {
     "source": "SAE J1979 public PID names, subset only",
     "license": "documentation",

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maya.local/contracts/rpc/v1/observability.schema.json",
+  "title": "observability.get_map result",
+  "description": "Every signal the loaded knowledge packs define, plus signals the owner needs that no pack defines, with what Maya has actually read. A value is present only for a decoded state and always names the frame it came from. Read-only: the method sends nothing.",
+  "type": "object",
+  "required": ["stage", "frames_sent", "capture", "signals", "pack_issues"],
+  "properties": {
+    "stage": {
+      "type": "object",
+      "required": ["number", "key", "name", "summary"],
+      "properties": {
+        "number": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "key": { "type": "string" },
+        "name": { "type": "string" },
+        "summary": { "type": "string" }
+      }
+    },
+    "frames_sent": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Non-rx frames in the capture held. Zero until Stage 3."
+    },
+    "capture": {
+      "type": "object",
+      "required": ["source_kind", "frame_count", "first_ns", "last_ns"],
+      "properties": {
+        "source_kind": { "type": ["string", "null"] },
+        "frame_count": { "type": "integer", "minimum": 0 },
+        "first_ns": { "type": ["integer", "null"] },
+        "last_ns": { "type": ["integer", "null"] }
+      }
+    },
+    "pack_issues": { "type": "array", "items": { "type": "string" } },
+    "signals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "key", "name", "state", "state_label", "reason", "sample_count"],
+        "properties": {
+          "id": { "type": "string" },
+          "key": { "type": "string" },
+          "name": { "type": "string" },
+          "state": {
+            "enum": [
+              "decoded_live",
+              "decoded_from_recording",
+              "needs_read_request",
+              "defined_not_seen",
+              "not_in_pack"
+            ]
+          },
+          "state_label": { "type": "string" },
+          "reason": { "type": "string" },
+          "defined_by": {
+            "type": ["object", "null"],
+            "required": ["pack_id", "pack_version", "identifier"],
+            "properties": {
+              "pack_id": { "type": "string" },
+              "pack_version": { "type": "string" },
+              "identifier": { "type": "string" },
+              "verification": { "type": ["string", "null"] }
+            }
+          },
+          "source": { "type": ["object", "null"] },
+          "retrieval": { "enum": ["broadcast", "request", null] },
+          "sensor_type": { "enum": ["direct", "inferred", null] },
+          "unit": { "type": ["string", "null"] },
+          "update_rate_hz": { "type": ["number", "null"] },
+          "last_seen_ns": { "type": ["integer", "null"] },
+          "sample_count": { "type": "integer", "minimum": 0 },
+          "value": { "type": ["number", "null"] },
+          "evidence": {
+            "type": ["object", "null"],
+            "required": ["frame_index", "timestamp_ns", "can_id", "data_hex"]
+          }
+        }
+      }
+    }
+  }
+}

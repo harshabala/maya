@@ -5,7 +5,9 @@
 //! and the evidence chain. Nothing here can reach hardware: `SimBus` is the only
 //! transport that exists.
 
-use crate::catalogue::{find, seed, Operation, Stage, ENGINE, GATEWAY};
+use crate::catalogue::{find, seed, Operation, ENGINE, GATEWAY};
+/// The build's open stage, re-exported so the daemon can report it only through `lab`.
+pub use crate::catalogue::{Stage, CURRENT_STAGE};
 use crate::client::{DiagClient, DiagError, Guard};
 /// The Stage 2 dry run, re-exported so the daemon reaches it only through `lab`.
 pub use crate::dryrun::{

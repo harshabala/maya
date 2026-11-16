@@ -150,6 +150,7 @@ const ALLOWED: &[&str] = &[
     "diag.scenarios",
     "diag.simulate",
     "diag.dry_run",
+    "observability.get_map",
 ];
 
 const FORBIDDEN: &[&str] = &[
@@ -338,6 +339,7 @@ impl AppState {
             "diag.scenarios" => diag_scenarios(req.id),
             "diag.simulate" => diag_simulate(req.id, &req.params),
             "diag.dry_run" => self.diag_dry_run(req.id),
+            "observability.get_map" => self.observability_map(req.id),
             "session.export" => self.session_export(req.id, req.params),
             "session.delete" => self.session_delete(req.id, req.params),
             "log.verify" => {
@@ -541,6 +543,32 @@ impl AppState {
                 "operations": operations,
             }),
         )
+    }
+
+    /// `observability.get_map`: every signal the packs define (and the owner needs), with
+    /// what Maya has actually read. Read-only. The map is audited against the frames before
+    /// it leaves the core, and a map that claims more than it read is an error, not a result.
+    fn observability_map(&self, id: Option<Value>) -> RpcResponse {
+        let (packs, errors) = maya_knowledge::load_all(&self.repo_root);
+        let cap = self.locked_capture();
+        let mut map =
+            crate::observability::build_map(&packs, cap.source_kind.as_deref(), &cap.frames);
+        map.pack_issues = errors
+            .iter()
+            .map(|(path, err)| format!("{}: {err}", path.display()))
+            .collect();
+        let problems = crate::observability::verify_honesty(&map, &packs, &cap.frames);
+        if !problems.is_empty() {
+            return RpcResponse::err(
+                id,
+                -32010,
+                format!(
+                    "observability map failed its honesty audit: {}",
+                    problems.join("; ")
+                ),
+            );
+        }
+        RpcResponse::ok(id, serde_json::to_value(map).unwrap())
     }
 
     fn vehicle_modules(&self, id: Option<Value>) -> RpcResponse {
@@ -1228,5 +1256,137 @@ mod tests {
         let v: Value = rpc(&state, "core.health", json!({}));
         assert_eq!(v["result"]["write_capable"], false);
         assert_eq!(v["result"]["transmitting"], false);
+    }
+
+    fn signal<'a>(map: &'a Value, id: &str) -> &'a Value {
+        map["result"]["signals"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["id"] == id)
+            .unwrap_or_else(|| panic!("no signal {id}"))
+    }
+
+    #[test]
+    fn observability_map_on_the_bundled_fixture_lists_every_pack_signal() {
+        let (state, _d) = state();
+        let empty = rpc(&state, "observability.get_map", json!({}));
+        assert!(empty["error"].is_null(), "{empty}");
+        assert_eq!(empty["result"]["stage"]["key"], "simulated");
+        assert_eq!(empty["result"]["frames_sent"], 0);
+        assert_eq!(empty["result"]["capture"]["frame_count"], 0);
+
+        let _ = rpc(
+            &state,
+            "replay.load",
+            json!({"source":"replay","path":fixture("mqb-traffic.jsonl")}),
+        );
+        let map = rpc(&state, "observability.get_map", json!({}));
+        assert!(map["error"].is_null(), "{map}");
+        assert_eq!(map["result"]["frames_sent"], 0);
+        assert_eq!(map["result"]["capture"]["source_kind"], "replay");
+        assert!(map["result"]["capture"]["frame_count"].as_u64().unwrap() > 400);
+        for id in [
+            "generic-obd:PID_05",
+            "generic-obd:PID_0C",
+            "generic-obd:PID_0D",
+        ] {
+            let s = signal(&map, id);
+            assert_eq!(s["state"], "needs_read_request");
+            assert_eq!(s["state_label"], "needs a read request (Stage 3)");
+            assert!(s["value"].is_null() && s["last_seen_ns"].is_null());
+            assert_eq!(s["defined_by"]["pack_id"], "generic-obd");
+            assert_eq!(s["source"]["kind"], "obd_pid");
+        }
+        let missing = signal(&map, "wanted:battery_voltage");
+        assert_eq!(missing["state"], "not_in_pack");
+        assert!(missing["defined_by"].is_null());
+        assert!(map["result"]["pack_issues"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn observability_map_decodes_only_what_a_pack_defines_and_cites() {
+        use std::fs;
+        let repo = tempdir().unwrap();
+        let pack_dir = repo.path().join("knowledge/packs/synthetic-test/v1");
+        fs::create_dir_all(&pack_dir).unwrap();
+        let defs = r#"{"kind":"vag-mqb","definitions":[{"identifier":"SYN_1","name":"Synthetic counter","kind":"measurement","description":"test only","signal":"synthetic_counter","retrieval":"broadcast","source":{"kind":"can_frame","can_id":134},"decode":{"start_byte":0,"length_bytes":1,"factor":1.0,"offset":0.0},"unit":"count","verification":"unverified"}]}"#;
+        fs::write(pack_dir.join("definitions.json"), defs).unwrap();
+        let manifest = json!({
+            "schema_version": 1, "pack_id": "synthetic-test", "kind": "vag-mqb",
+            "version": "0.0.0", "title": "test", "definitions_file": "definitions.json",
+            "content_sha256": maya_knowledge::sha256_bytes(defs.as_bytes()),
+            "provenance": {"source": "test", "license": "none", "retrieved_at": "2026-11-16"}
+        });
+        fs::write(pack_dir.join("manifest.json"), manifest.to_string()).unwrap();
+        let data = tempdir().unwrap();
+        let state = AppState::new(
+            ":memory:",
+            data.path().to_path_buf(),
+            repo.path().to_path_buf(),
+        )
+        .unwrap();
+
+        let before = rpc(&state, "observability.get_map", json!({}));
+        let s = signal(&before, "synthetic-test:SYN_1");
+        assert_eq!(s["state"], "defined_not_seen");
+        assert!(s["value"].is_null());
+
+        let _ = rpc(
+            &state,
+            "replay.load",
+            json!({"source":"replay","path":fixture("mqb-traffic.jsonl")}),
+        );
+        let after = rpc(&state, "observability.get_map", json!({}));
+        assert!(after["error"].is_null(), "{after}");
+        let s = signal(&after, "synthetic-test:SYN_1");
+        assert_eq!(s["state"], "decoded_from_recording");
+        assert!(s["value"].is_number());
+        assert_eq!(s["evidence"]["can_id"], "0x086");
+        assert!(s["update_rate_hz"].as_f64().unwrap() > 0.0);
+        assert_eq!(s["defined_by"]["verification"], "unverified");
+    }
+
+    #[test]
+    fn observability_map_reports_a_pack_that_fails_integrity() {
+        use std::fs;
+        let repo = tempdir().unwrap();
+        let pack_dir = repo.path().join("knowledge/packs/broken/v1");
+        fs::create_dir_all(&pack_dir).unwrap();
+        fs::write(
+            pack_dir.join("definitions.json"),
+            r#"{"kind":"vag-mqb","definitions":[]}"#,
+        )
+        .unwrap();
+        let manifest = json!({
+            "schema_version": 1, "pack_id": "broken", "kind": "vag-mqb", "version": "0",
+            "title": "t", "definitions_file": "definitions.json", "content_sha256": "00",
+            "provenance": {"source": "t", "license": "t", "retrieved_at": "t"}
+        });
+        fs::write(pack_dir.join("manifest.json"), manifest.to_string()).unwrap();
+        let data = tempdir().unwrap();
+        let state = AppState::new(
+            ":memory:",
+            data.path().to_path_buf(),
+            repo.path().to_path_buf(),
+        )
+        .unwrap();
+        let map = rpc(&state, "observability.get_map", json!({}));
+        assert_eq!(map["result"]["pack_issues"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn observability_get_map_is_read_only_and_listed_in_the_contract() {
+        assert!(ALLOWED.contains(&"observability.get_map"));
+        let contract: Value = serde_json::from_str(
+            &std::fs::read_to_string(
+                PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../../contracts/rpc/v1/requests.schema.json"),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let methods = contract["properties"]["method"]["enum"].as_array().unwrap();
+        assert!(methods.contains(&json!("observability.get_map")));
     }
 }
