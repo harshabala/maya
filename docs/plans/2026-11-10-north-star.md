@@ -88,7 +88,7 @@ Missing:
 
 ### 1. Observability map (answers "what can we see?")
 - Add one screen and one RPC that list every signal Maya knows about from the packs, with its
-  state: `decoded live`, `decoded from recording`, `needs a read request (Stage 3)`, `not in pack`.
+  state: `decoded live`, `decoded from recording`, `needs a read request (Stage 3)`, `not in pack`, and (owner decision 2026-11-16) a fifth, `defined, not seen in this capture`, for a broadcast signal a pack defines with no matching frame in the capture held.
 - Show per signal: source frame or DID, update rate, last seen, sensor type (direct or inferred),
   and the pack entry that defines it.
 - Show the open stage and a live count of transmitted frames (zero until Stage 3).
@@ -107,6 +107,7 @@ Missing:
 - New crate `maya-insight`: regime segmentation, personal bands (median, MAD, percentiles),
   expected-value residuals for coupled signals, drift detection (CUSUM/EWMA), and grouping of
   related anomalies into one finding.
+- Findings have two levels (ADR-016): `watch` when first raised, `confirmed` once the drift persists 4 further trips, dropped otherwise.
 - Deterministic and LLM-free. Personal bands only ever add "watch" or "drifting"; they never
   suppress a manufacturer fault.
 - Build a synthetic-drift fixture generator so the engine can be proven before real data exists:

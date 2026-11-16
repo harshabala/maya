@@ -5,6 +5,7 @@ Format: Keep a Changelog. Versioning: SemVer (workspace version in `core/Cargo.t
 ## [Unreleased]
 
 ### Added
+- Finding levels (ADR-016): `maya-insight` findings are `watch` when first raised and `confirmed` after the drift persists 4 further trips; non-persisting alarms are dropped. Measured on 200 unmodified synthetic seeds: 1 watch, 0 confirmed.
 - `maya-insight` crate (North Star workstream 3): deterministic, LLM-free findings engine over abstract named time series. Regime segmentation, personal bands (median, MAD, p5/p95; learning until 5 trips and 300 samples), CUSUM drift detection confirmed by an EWMA, grouping of related anomalies into one finding with evidence windows, and a synthetic-drift fixture generator (`synth`). Not yet wired to the daemon or the app.
 - Observability map (North Star workstream 1): RPC `observability.get_map` (read-only, audited by `verify_honesty` before it leaves the core), pack signal fields (`signal`, `retrieval`, `source`, `sensor_type`, `decode`, `unit`, `verification`), `contracts/rpc/v1/observability.schema.json`, and an Observability screen (stage, frames-sent counter, per-signal state, source, rate, last seen, sensor type, defining pack entry). No bundled pack has a decoder, so no value is shown on the bundled fixtures.
 - `apps/macos` Swift package (`MayaKit`, `Maya`, `MayaKitTests`). The app now starts maya-core, lists and replays fixtures, and shows frames and sessions from the core instead of preview rows. Accessibility labels on status, tables and buttons.

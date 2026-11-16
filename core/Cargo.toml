@@ -33,3 +33,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-std", "io-
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 uuid = { version = "1", features = ["v4", "serde"] }
+
+# The findings engine is numeric and its tests run hundreds of synthetic fleets.
+[profile.dev.package.maya-insight]
+opt-level = 3

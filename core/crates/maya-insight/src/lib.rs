@@ -3,7 +3,7 @@
 //!
 //! It works on abstract named time series, so it does not depend on how signals are decoded.
 //! It is deterministic: the same trips and config give the same report, with no randomness
-//! and no model. Findings only ever add a "watch" or "drifting" note. There is deliberately
+//! and no model. Findings only ever add a "watch" or "confirmed" note. There is deliberately
 //! no input for manufacturer fault state and nothing here can suppress one.
 
 pub mod synth;
@@ -99,6 +99,8 @@ pub struct Config {
     pub ewma_lambda: f64,
     pub ewma_limit: f64,
     /// Anomalies of the same regime whose alarms are within this many trips are one finding.
+    /// Trips after an alarm at which the drift must still hold to become `Confirmed`.
+    pub confirm_trips: usize,
     pub group_window_trips: usize,
     /// Signals declared related (one finding even across regimes and onset times).
     pub related: Vec<Vec<String>>,
@@ -117,6 +119,7 @@ impl Default for Config {
             clamp_sigma: 2.5,
             ewma_lambda: 0.3,
             ewma_limit: 3.0,
+            confirm_trips: 4,
             group_window_trips: 3,
             related: Vec::new(),
         }
@@ -176,20 +179,23 @@ pub struct Anomaly {
     /// Whether the EWMA is well past its limit (1.5 times) at the alarm trip. Every finding
     /// already needed the EWMA beyond its limit.
     pub ewma_corroborates: bool,
+    pub level: Level,
     pub evidence: Vec<EvidenceRef>,
 }
 
+/// `Watch` when first raised; `Confirmed` once the drift has persisted for
+/// `Config::confirm_trips` further trips. An alarm that does not persist is dropped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Severity {
+pub enum Level {
     Watch,
-    Drifting,
+    Confirmed,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Finding {
     pub id: String,
     pub title: String,
-    pub severity: Severity,
+    pub level: Level,
     pub first_trip: u32,
     pub alarm_trip: u32,
     pub anomalies: Vec<Anomaly>,
@@ -207,6 +213,8 @@ impl Finding {
 pub struct Report {
     pub bands: Vec<Band>,
     pub findings: Vec<Finding>,
+    /// Alarms that were raised as a watch and dropped because the drift did not persist.
+    pub dropped_watches: usize,
 }
 
 // ---------------------------------------------------------------- statistics
@@ -332,6 +340,7 @@ pub fn analyse(trips: &[Trip], cfg: &Config) -> Report {
     let stats = trip_stats(trips, cfg);
     let mut bands = Vec::new();
     let mut anomalies = Vec::new();
+    let mut dropped_watches = 0;
     for ((signal, regime), rows) in &stats {
         let medians: Vec<f64> = rows.iter().map(|r| r.median).collect();
         let samples: usize = rows.iter().map(|r| r.samples).sum();
@@ -366,78 +375,142 @@ pub fn analyse(trips: &[Trip], cfg: &Config) -> Report {
         if circular {
             continue;
         }
-        if let Some(a) = detect_drift(signal, *regime, rows, cfg) {
-            anomalies.push(a);
-        }
+        let (found, dropped) = detect_drift(signal, *regime, rows, cfg);
+        dropped_watches += dropped;
+        anomalies.extend(found);
     }
     Report {
         bands,
         findings: group(anomalies, cfg),
+        dropped_watches,
     }
 }
 
-fn detect_drift(signal: &str, regime: Regime, rows: &[TripStat], cfg: &Config) -> Option<Anomaly> {
+/// CUSUM and EWMA state while scanning one series.
+#[derive(Clone, Copy, Default)]
+struct Scan {
+    s_hi: f64,
+    s_lo: f64,
+    ewma: f64,
+}
+
+/// Scans one series. A CUSUM alarm backed by the EWMA raises a `Watch`. It is promoted to
+/// `Confirmed` if the same drift is still beyond the CUSUM limit and the EWMA limit
+/// `confirm_trips` trips later, and is dropped (and the scan restarted) if it is not. With
+/// fewer than `confirm_trips` trips after the alarm it stays an open `Watch`.
+/// Returns the surviving anomaly, if any, and how many raised alarms were dropped.
+fn detect_drift(
+    signal: &str,
+    regime: Regime,
+    rows: &[TripStat],
+    cfg: &Config,
+) -> (Option<Anomaly>, usize) {
     if rows.len() <= cfg.baseline_trips {
-        return None;
+        return (None, 0);
     }
     let base: Vec<f64> = rows[..cfg.baseline_trips]
         .iter()
         .map(|r| r.median)
         .collect();
-    let mu = median(&base)?;
+    let (Some(mu), Some(base_mad)) = (median(&base), mad(&base)) else {
+        return (None, 0);
+    };
     // With a dozen baseline trips the MAD alone is a noisy, often too small, scale and makes
     // CUSUM cry wolf. Taking the larger of it and the sample deviation costs little power.
     let mean = base.iter().sum::<f64>() / base.len() as f64;
     let sd =
         (base.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (base.len() - 1) as f64).sqrt();
-    let sigma = (1.4826 * mad(&base)?).max(sd).max(1e-6);
-    let (mut s_hi, mut s_lo, mut ewma) = (0.0f64, 0.0f64, 0.0f64);
-    let (mut onset_hi, mut onset_lo) = (cfg.baseline_trips, cfg.baseline_trips);
+    let sigma = (1.4826 * base_mad).max(sd).max(1e-6);
     let ewma_sd = (cfg.ewma_lambda / (2.0 - cfg.ewma_lambda)).sqrt();
-    for (i, row) in rows.iter().enumerate().skip(cfg.baseline_trips) {
+    let step = |st: &mut Scan, row: &TripStat| {
         let z = ((row.median - mu) / sigma).clamp(-cfg.clamp_sigma, cfg.clamp_sigma);
-        if s_hi == 0.0 {
+        st.s_hi = (st.s_hi + z - cfg.cusum_k).max(0.0);
+        st.s_lo = (st.s_lo - z - cfg.cusum_k).max(0.0);
+        st.ewma = cfg.ewma_lambda * z + (1.0 - cfg.ewma_lambda) * st.ewma;
+    };
+    // The direction in which the CUSUM is beyond its limit with the EWMA agreeing, if any.
+    // Two detectors must agree: a CUSUM alarm the EWMA does not back is usually a baseline
+    // that was learned a little off, not a change in the car.
+    let alarm = |st: &Scan| -> Option<Direction> {
+        if st.ewma.abs() / ewma_sd <= cfg.ewma_limit {
+            return None;
+        }
+        if st.s_hi > cfg.cusum_h && st.ewma > 0.0 {
+            Some(Direction::Up)
+        } else if st.s_lo > cfg.cusum_h && st.ewma < 0.0 {
+            Some(Direction::Down)
+        } else {
+            None
+        }
+    };
+    let (mut st, mut dropped) = (Scan::default(), 0);
+    // The onset is the first trip after the relevant sum was last at zero.
+    let (mut onset_hi, mut onset_lo) = (cfg.baseline_trips, cfg.baseline_trips);
+    let mut i = cfg.baseline_trips;
+    while i < rows.len() {
+        if st.s_hi == 0.0 {
             onset_hi = i;
         }
-        if s_lo == 0.0 {
+        if st.s_lo == 0.0 {
             onset_lo = i;
         }
-        s_hi = (s_hi + z - cfg.cusum_k).max(0.0);
-        s_lo = (s_lo - z - cfg.cusum_k).max(0.0);
-        ewma = cfg.ewma_lambda * z + (1.0 - cfg.ewma_lambda) * ewma;
-        let up = s_hi > cfg.cusum_h;
-        let level = ewma.abs() / ewma_sd;
-        // Two detectors must agree: a CUSUM alarm that the EWMA does not back is usually a
-        // baseline that was learned a little off, not a change in the car.
-        if (up || s_lo > cfg.cusum_h) && level > cfg.ewma_limit {
-            let onset = if up { onset_hi } else { onset_lo };
-            let evidence = rows[onset..=i]
-                .iter()
-                .map(|r| EvidenceRef {
-                    trip: r.trip,
-                    signal: signal.into(),
-                    regime,
-                    t_start: r.t_start,
-                    t_end: r.t_end,
-                    samples: r.samples,
-                    median: r.median,
-                })
-                .collect();
-            return Some(Anomaly {
+        step(&mut st, &rows[i]);
+        let Some(dir) = alarm(&st) else {
+            i += 1;
+            continue;
+        };
+        let onset = if dir == Direction::Up {
+            onset_hi
+        } else {
+            onset_lo
+        };
+        let alarm_idx = i;
+        let mut level = Level::Watch;
+        if alarm_idx + cfg.confirm_trips < rows.len() {
+            let mut ahead = st;
+            for row in &rows[alarm_idx + 1..=alarm_idx + cfg.confirm_trips] {
+                step(&mut ahead, row);
+            }
+            if alarm(&ahead) == Some(dir) {
+                level = Level::Confirmed;
+            } else {
+                dropped += 1;
+                st = Scan::default();
+                i = alarm_idx + 1;
+                continue;
+            }
+        }
+        let level_z = st.ewma.abs() / ewma_sd;
+        let evidence = rows[onset..=alarm_idx]
+            .iter()
+            .map(|r| EvidenceRef {
+                trip: r.trip,
                 signal: signal.into(),
                 regime,
-                direction: if up { Direction::Up } else { Direction::Down },
+                t_start: r.t_start,
+                t_end: r.t_end,
+                samples: r.samples,
+                median: r.median,
+            })
+            .collect();
+        return (
+            Some(Anomaly {
+                signal: signal.into(),
+                regime,
+                direction: dir,
                 baseline_median: mu,
                 baseline_sigma: sigma,
                 onset_trip: rows[onset].trip,
-                alarm_trip: row.trip,
-                recent_median: row.median,
-                ewma_corroborates: level > cfg.ewma_limit * 1.5,
+                alarm_trip: rows[alarm_idx].trip,
+                recent_median: rows[alarm_idx].median,
+                ewma_corroborates: level_z > cfg.ewma_limit * 1.5,
+                level,
                 evidence,
-            });
-        }
+            }),
+            dropped,
+        );
     }
-    None
+    (None, dropped)
 }
 
 fn group(mut anomalies: Vec<Anomaly>, cfg: &Config) -> Vec<Finding> {
@@ -480,7 +553,7 @@ fn group(mut anomalies: Vec<Anomaly>, cfg: &Config) -> Vec<Finding> {
         .map(|an| {
             let first_trip = an.iter().map(|a| a.onset_trip).min().unwrap_or(0);
             let alarm_trip = an.iter().map(|a| a.alarm_trip).min().unwrap_or(0);
-            let drifting = an.iter().any(|a| a.ewma_corroborates);
+            let confirmed = an.iter().any(|a| a.level == Level::Confirmed);
             let lead = &an[0];
             let dir = match lead.direction {
                 Direction::Up => "risen",
@@ -496,9 +569,10 @@ fn group(mut anomalies: Vec<Anomaly>, cfg: &Config) -> Vec<Finding> {
                 .map(|a| {
                     format!(
                         "{} in {}: CUSUM (k={}, h={}) with EWMA beyond {} sigma, on per-trip medians against a baseline median of {:.3} \
-                         (sigma {:.3}, first {} trips) crossed at trip {}; onset trip {}; latest median {:.3}",
+                         (sigma {:.3}, first {} trips) crossed at trip {}; onset trip {}; latest median {:.3}; {}",
                         a.signal, a.regime.label(), cfg.cusum_k, cfg.cusum_h, cfg.ewma_limit, a.baseline_median,
-                        a.baseline_sigma, cfg.baseline_trips, a.alarm_trip, a.onset_trip, a.recent_median
+                        a.baseline_sigma, cfg.baseline_trips, a.alarm_trip, a.onset_trip, a.recent_median,
+                        match a.level { Level::Confirmed => format!("confirmed: still beyond both limits {} trips after the alarm", cfg.confirm_trips), Level::Watch => format!("watch: not yet {} further trips to confirm", cfg.confirm_trips) }
                     )
                 })
                 .collect::<Vec<_>>()
@@ -506,7 +580,7 @@ fn group(mut anomalies: Vec<Anomaly>, cfg: &Config) -> Vec<Finding> {
             Finding {
                 id: String::new(),
                 title,
-                severity: if drifting { Severity::Drifting } else { Severity::Watch },
+                level: if confirmed { Level::Confirmed } else { Level::Watch },
                 first_trip,
                 alarm_trip,
                 anomalies: an,
@@ -607,6 +681,73 @@ mod tests {
                 }));
             }
         }
+    }
+
+    /// Measured on 200 unmodified synthetic seeds at the default sensitivity. Watch-level
+    /// false findings are accepted (the owner wants early notice); confirmed must be zero.
+    #[test]
+    fn false_rates_on_200_unmodified_seeds() {
+        let (mut raised, mut open_watch, mut confirmed, mut dropped) = (0, 0, 0, 0);
+        for seed in 1..=200 {
+            let r = analyse(&generate(seed, TRIPS, &[]), &Config::default());
+            dropped += r.dropped_watches;
+            let w = r
+                .findings
+                .iter()
+                .filter(|f| f.level == Level::Watch)
+                .count();
+            let c = r
+                .findings
+                .iter()
+                .filter(|f| f.level == Level::Confirmed)
+                .count();
+            open_watch += usize::from(w > 0);
+            confirmed += usize::from(c > 0);
+            raised += usize::from(w + c > 0 || r.dropped_watches > 0);
+        }
+        println!("FALSE RATES over 200 seeds: raised-ever {raised}, still-open watch {open_watch}, confirmed {confirmed}, dropped alarms {dropped}");
+        assert_eq!(confirmed, 0, "confirmed findings on unmodified data");
+    }
+
+    #[test]
+    fn drifts_become_confirmed_and_a_late_alarm_stays_an_open_watch() {
+        for kind in DriftKind::ALL {
+            for seed in 1..=10 {
+                let trips = generate(seed, TRIPS, &[Drift::standard(kind, ONSET)]);
+                let r = analyse(&trips, &Config::default());
+                let a = r
+                    .findings
+                    .iter()
+                    .flat_map(|f| f.anomalies.iter())
+                    .find(|a| a.signal == kind.signal())
+                    .unwrap();
+                assert_eq!(a.level, Level::Confirmed, "{kind:?} seed {seed}");
+            }
+        }
+        // End the data right after the alarm: not enough later trips to confirm, so it is a watch.
+        let cfg = Config::default();
+        let full = generate(1, TRIPS, &[Drift::standard(DriftKind::FuelTrimRise, ONSET)]);
+        let alarm = analyse(&full, &cfg).findings[0].alarm_trip;
+        let cut = analyse(&full[..=alarm as usize], &cfg);
+        assert!(cut.findings.iter().all(|f| f.level == Level::Watch));
+        assert!(!cut.findings.is_empty());
+    }
+
+    #[test]
+    fn a_drift_that_stops_is_dropped_not_confirmed() {
+        // A level shift for eight trips, then back to normal: raised as a watch, then dropped.
+        let mut trips = generate(4, TRIPS, &[]);
+        for t in &mut trips[40..48] {
+            for p in t.signals.get_mut("long_term_fuel_trim").unwrap() {
+                p.v += 3.0;
+            }
+        }
+        let r = analyse(&trips, &Config::default());
+        assert!(r.findings.iter().all(|f| f
+            .anomalies
+            .iter()
+            .all(|a| a.signal != "long_term_fuel_trim")));
+        assert!(r.dropped_watches >= 1);
     }
 
     #[test]
