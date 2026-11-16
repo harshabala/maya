@@ -1,0 +1,10 @@
+[package]
+name = "maya-insight"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Deterministic and LLM-free. No dependencies on purpose: it reads abstract named time
+# series and can reach neither the bus nor the network.
+[dependencies]

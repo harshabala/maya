@@ -113,6 +113,7 @@ Missing:
   inject a slow fuel-trim rise, a creeping clutch engagement point, a longer warm-up.
 - **Done when:** each injected drift is detected within a stated number of trips, with zero
   findings on the unmodified fixtures, and each finding links to its evidence frames.
+- **2026-11-16 done (engine only):** `maya-insight` with tests: each of three injected drifts (fuel trim +0.25 %/trip, clutch point +6 rpm/trip, warm-up +12 s/trip) is found within 12 trips of onset on 20 seeds each (baseline 25 trips); zero findings on 40 unmodified seeds (measured over 200 seeds: 1 false finding); evidence windows recompute. Not done: expected-value residual models for coupled signals, a t-digest (exact percentiles are used), wiring to RPC/app, and evidence links to raw frames (needs Workstream 2 decoding; evidence is trip and time windows). Drift magnitudes are my choice, not measured from the car.
 
 ### 4. Ask Maya (analysis plane only)
 - Connect the assistant with the owner's keys. It receives findings, readings and library text,

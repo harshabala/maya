@@ -10,6 +10,7 @@ members = [
     "crates/maya-knowledge",
     "crates/maya-daemon",
     "crates/maya-diag",
+    "crates/maya-insight",
 ]
 
 [workspace.package]
