@@ -8,6 +8,7 @@ public enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
     case trips = "Trips"
     case faults = "Faults"
     case diagnostics = "Diagnostics"
+    case observability = "Observability"
     case modules = "Modules"
     case maintenance = "Maintenance"
     case library = "Library"
@@ -177,6 +178,8 @@ public final class AppModel {
     public var diagSelectedScenario: String = "normal"
     public var diagRunning: Bool = false
     public var dryRun: DryRunReport?
+    /// `observability.get_map`, as last fetched. Nil until the core answers.
+    public var observabilityMap: ObservabilityMap?
     /// Counts completed scenario runs, so a re-run of the same scenario replays its steps.
     public private(set) var diagRunCount = 0
     /// Diagnostics screen: simulated sessions, or the dry run over the held recording.
@@ -418,6 +421,19 @@ public final class AppModel {
         }
     }
 
+    /// Fetches the observability map. A map that fails the honesty check is dropped, not shown.
+    public func refreshObservability() async {
+        let core = self.core
+        do {
+            let map = try await Task.detached { try core.observabilityMap() }.value
+            observabilityMap = map.honestyViolations.isEmpty ? map : nil
+            lastError = map.honestyViolations.first
+        } catch {
+            observabilityMap = nil
+            lastError = error.localizedDescription
+        }
+    }
+
     /// Stage 2 analysis over the frames the core holds now. Sends nothing.
     public func runDryRun() async {
         let core = self.core
@@ -532,6 +548,7 @@ public final class AppModel {
                 bitrateBps: bitrate.flatMap { $0 > 0 ? UInt64($0) : nil }
             )
             await refresh()
+            await refreshObservability()
         } catch {
             lastError = error.localizedDescription
             ipcState = core.state

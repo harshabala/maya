@@ -94,6 +94,7 @@ Missing:
 - Show the open stage and a live count of transmitted frames (zero until Stage 3).
 - **Done when:** on the bundled fixture, the screen lists every pack signal with a correct state,
   and a test fails if a signal is displayed with a value it did not read.
+- **2026-11-16 done:** `observability.get_map` + Observability screen. Verified by `./scripts/verify.sh` (Rust, Swift, no-literals) including honesty tests in Rust (`honesty_audit_fails_when_a_signal_shows_a_value_it_did_not_read`) and Swift (`aValueNeverReachesTheScreenUnlessTheCoreReadIt`). On the bundled fixtures all three pack signals are `needs a read request (Stage 3)`; the rest are `not in pack`. Decoded states are exercised only by synthetic test packs. The screen was built and tested but not viewed visually.
 
 ### 2. Signal decoding from broadcast traffic
 - Extend the `vag-mqb` pack with broadcast signal definitions and decode them in the core.

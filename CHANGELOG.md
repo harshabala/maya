@@ -5,6 +5,7 @@ Format: Keep a Changelog. Versioning: SemVer (workspace version in `core/Cargo.t
 ## [Unreleased]
 
 ### Added
+- Observability map (North Star workstream 1): RPC `observability.get_map` (read-only, audited by `verify_honesty` before it leaves the core), pack signal fields (`signal`, `retrieval`, `source`, `sensor_type`, `decode`, `unit`, `verification`), `contracts/rpc/v1/observability.schema.json`, and an Observability screen (stage, frames-sent counter, per-signal state, source, rate, last seen, sensor type, defining pack entry). No bundled pack has a decoder, so no value is shown on the bundled fixtures.
 - `apps/macos` Swift package (`MayaKit`, `Maya`, `MayaKitTests`). The app now starts maya-core, lists and replays fixtures, and shows frames and sessions from the core instead of preview rows. Accessibility labels on status, tables and buttons.
 - Swift tests that drive the real daemon; golden replay test against `fixtures/expected/mqb-idle.summary.json`; `phase1_smoke.sh` asserts every response; `verify.sh` runs smoke and Swift.
 - `maya-policy`: service-ID classification (deny by default), `transmit` compile-time tripwire feature, `TRANSMIT_ENABLED = false`.
