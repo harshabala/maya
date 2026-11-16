@@ -19,6 +19,28 @@ public enum ObservabilityState: String, Decodable, Sendable, CaseIterable {
     }
 
     public var isDecoded: Bool { self == .decodedLive || self == .decodedFromRecording }
+
+    /// An SF Symbol per state, so a state is never told apart by colour alone.
+    public var glyph: String {
+        switch self {
+        case .decodedLive: return "waveform.path.ecg"
+        case .decodedFromRecording: return "play.rectangle"
+        case .needsReadRequest: return "hourglass"
+        case .definedNotSeen: return "eye.slash"
+        case .notInPack: return "questionmark.circle"
+        }
+    }
+
+    /// One sentence on what the state means, for the legend and hover help.
+    public var explanation: String {
+        switch self {
+        case .decodedLive: return "Decoded from a live listen-only capture of the car."
+        case .decodedFromRecording: return "Decoded from a recording or simulator run, not read live from the car."
+        case .needsReadRequest: return "A pack defines it, but it exists only as the answer to a request. Maya sends none before Stage 3."
+        case .definedNotSeen: return "A pack defines this broadcast signal, but no matching frame is in the capture held."
+        case .notInPack: return "Maya needs it, but no loaded pack defines it, so Maya does not guess where it is."
+        }
+    }
 }
 
 public struct ObservabilityStage: Decodable, Equatable, Sendable {
@@ -151,6 +173,10 @@ public struct ObservabilityMap: Decodable, Equatable, Sendable {
     }
 
     public var honestyViolations: [String] { signals.flatMap(\.honestyViolations) }
+
+    public func count(of state: ObservabilityState) -> Int {
+        signals.filter { $0.state == state }.count
+    }
 }
 
 extension CoreClient {

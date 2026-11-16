@@ -71,6 +71,34 @@ private func captureReview(_ model: AppModel, directory: String) async {
         model.selection = item
         capture(directory, "screen-\(item.rawValue.replacingOccurrences(of: " ", with: "-").lowercased())")
     }
+    if let traffic = model.fixtures.first(where: { $0.hasSuffix("mqb-traffic.jsonl") }) {
+        await model.loadFixture(traffic)
+    }
+    model.selection = .observability
+    await model.refreshObservability()
+    capture(directory, "observability-dark")
+    let savedMap = model.observabilityMap
+    model.observabilityMap = nil
+    model.observabilityError = "maya-core did not answer. Check that the service is running."
+    capture(directory, "observability-error")
+    model.observabilityError = nil
+    model.observabilityMap = savedMap
+    await model.setDemoFindings(true)
+    model.selection = .overview
+    capture(directory, "home-findings-demo")
+    await model.setDemoFindings(false)
+    capture(directory, "home-findings-empty")
+    NSApp.appearance = NSAppearance(named: .aqua)
+    model.selection = .observability
+    capture(directory, "observability-light")
+    await model.setDemoFindings(true)
+    model.selection = .overview
+    capture(directory, "home-findings-demo-light")
+    await model.setDemoFindings(false)
+    NSApp.appearance = dark
+    if let idle = model.fixtures.first(where: { $0.hasSuffix("mqb-idle.jsonl") }) ?? model.fixtures.first {
+        await model.loadFixture(idle)
+    }
     model.selection = .diagnostics
     await model.runDiagnostics("normal")
     capture(directory, "diagnostics-normal")

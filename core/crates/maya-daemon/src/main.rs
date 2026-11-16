@@ -1,4 +1,5 @@
 mod capture;
+mod insight;
 mod observability;
 mod packs;
 mod rpc;

@@ -38,7 +38,8 @@
         "diag.scenarios",
         "diag.simulate",
         "diag.dry_run",
-        "observability.get_map"
+        "observability.get_map",
+        "insight.find"
       ]
     },
     "params": { "type": "object" }

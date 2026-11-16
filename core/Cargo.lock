@@ -502,6 +502,7 @@ dependencies = [
  "maya-adapter",
  "maya-can",
  "maya-diag",
+ "maya-insight",
  "maya-knowledge",
  "maya-policy",
  "maya-rpc",

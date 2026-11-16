@@ -11,6 +11,7 @@ maya-adapter = { path = "../maya-adapter" }
 maya-can = { path = "../maya-can" }
 # ADR-015 Stage 1: simulator-only sessions for the Diagnostics lab. maya-diag has no hardware transport.
 maya-diag = { path = "../maya-diag" }
+maya-insight = { path = "../maya-insight" }
 maya-knowledge = { path = "../maya-knowledge" }
 maya-policy = { path = "../maya-policy" }
 maya-rpc = { path = "../maya-rpc" }

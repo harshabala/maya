@@ -151,6 +151,7 @@ const ALLOWED: &[&str] = &[
     "diag.simulate",
     "diag.dry_run",
     "observability.get_map",
+    "insight.find",
 ];
 
 const FORBIDDEN: &[&str] = &[
@@ -340,6 +341,10 @@ impl AppState {
             "diag.simulate" => diag_simulate(req.id, &req.params),
             "diag.dry_run" => self.diag_dry_run(req.id),
             "observability.get_map" => self.observability_map(req.id),
+            "insight.find" => match crate::insight::find(&req.params) {
+                Ok(v) => RpcResponse::ok(req.id, v),
+                Err(e) => RpcResponse::err(req.id, -32602, e),
+            },
             "session.export" => self.session_export(req.id, req.params),
             "session.delete" => self.session_delete(req.id, req.params),
             "log.verify" => {
@@ -1388,5 +1393,14 @@ mod tests {
         .unwrap();
         let methods = contract["properties"]["method"]["enum"].as_array().unwrap();
         assert!(methods.contains(&json!("observability.get_map")));
+    }
+
+    #[test]
+    fn insight_find_is_allowed_and_labels_demo_data() {
+        let (state, _d) = state();
+        let v = rpc(&state, "insight.find", json!({"demo": true}));
+        assert_eq!(v["result"]["synthetic"], true);
+        let bad = rpc(&state, "insight.find", json!({}));
+        assert_eq!(bad["error"]["code"], -32602);
     }
 }

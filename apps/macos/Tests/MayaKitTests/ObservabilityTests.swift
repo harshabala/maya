@@ -147,3 +147,26 @@ struct ObservabilityCoreTests {
         #expect((after?.capture.frameCount ?? 0) > 400)
     }
 }
+
+@Test func everyStateHasItsOwnGlyphLabelAndExplanation() {
+    let states = ObservabilityState.allCases
+    #expect(Set(states.map(\.glyph)).count == states.count, "no two states share a glyph")
+    #expect(Set(states.map(\.label)).count == states.count)
+    #expect(states.allSatisfy { !$0.explanation.isEmpty })
+}
+
+@Test func countsPerStateAddUpToTheSignalList() {
+    let map = ObservabilityMap(
+        stage: ObservabilityStage(number: 1, key: "simulated", name: "Simulated", summary: "s"),
+        framesSent: 0,
+        capture: ObservabilityCapture(sourceKind: nil, frameCount: 0, firstNs: nil, lastNs: nil),
+        signals: [
+            signal(id: "a", state: .needsReadRequest), signal(id: "b", state: .needsReadRequest),
+            signal(id: "c", state: .notInPack),
+        ],
+        packIssues: []
+    )
+    #expect(map.count(of: .needsReadRequest) == 2)
+    #expect(map.count(of: .notInPack) == 1)
+    #expect(ObservabilityState.allCases.reduce(0) { $0 + map.count(of: $1) } == map.signals.count)
+}

@@ -14,6 +14,7 @@ struct HomeView: View {
                 GreetingBand()
                 // The car and what you can do with it come before the evidence about it.
                 VehicleSection()
+                FindingsSection()
                 BusActivityHero()
                 HStack(alignment: .top, spacing: MayaSpace.s32) {
                     PendingSignalsCard()

@@ -180,6 +180,12 @@ public final class AppModel {
     public var dryRun: DryRunReport?
     /// `observability.get_map`, as last fetched. Nil until the core answers.
     public var observabilityMap: ObservabilityMap?
+    public var observabilityLoading = false
+    public var observabilityError: String?
+    /// Demo findings from synthetic trips. Off until the owner asks; never presented as the car's.
+    public var demoFindingsEnabled = false
+    public var insightReport: InsightReport?
+    public var insightError: String?
     /// Counts completed scenario runs, so a re-run of the same scenario replays its steps.
     public private(set) var diagRunCount = 0
     /// Diagnostics screen: simulated sessions, or the dry run over the held recording.
@@ -424,14 +430,43 @@ public final class AppModel {
     /// Fetches the observability map. A map that fails the honesty check is dropped, not shown.
     public func refreshObservability() async {
         let core = self.core
+        observabilityLoading = true
+        defer { observabilityLoading = false }
         do {
             let map = try await Task.detached { try core.observabilityMap() }.value
-            observabilityMap = map.honestyViolations.isEmpty ? map : nil
-            lastError = map.honestyViolations.first
+            if let problem = map.honestyViolations.first {
+                observabilityMap = nil
+                observabilityError = "The map was withheld because it claimed a reading it did not make: \(problem)"
+            } else {
+                observabilityMap = map
+                observabilityError = nil
+            }
         } catch {
             observabilityMap = nil
-            lastError = error.localizedDescription
+            observabilityError = error.localizedDescription
         }
+    }
+
+    /// Switch the synthetic demo findings on or off. Off clears them.
+    public func setDemoFindings(_ on: Bool) async {
+        demoFindingsEnabled = on
+        guard on else {
+            insightReport = nil
+            insightError = nil
+            return
+        }
+        let core = self.core
+        do {
+            insightReport = try await Task.detached { try core.insightDemo() }.value
+            insightError = nil
+        } catch {
+            insightReport = nil
+            insightError = error.localizedDescription
+        }
+    }
+
+    public var visibleFindings: [InsightFinding] {
+        FindingsPresentation.visible(report: insightReport, demoEnabled: demoFindingsEnabled)
     }
 
     /// Stage 2 analysis over the frames the core holds now. Sends nothing.

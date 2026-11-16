@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maya.local/contracts/rpc/v1/insight.schema.json",
+  "title": "insight.find result",
+  "description": "Findings for a set of trips. `synthetic` is true only for the demo trips Maya generates itself; the app must label every such finding as demo data. Findings are `watch` when first raised and `confirmed` after the drift persists (ADR-016).",
+  "type": "object",
+  "required": ["synthetic", "source_label", "trips_analysed", "dropped_watches", "findings"],
+  "properties": {
+    "synthetic": { "type": "boolean" },
+    "source_label": { "type": "string" },
+    "trips_analysed": { "type": "integer", "minimum": 0 },
+    "dropped_watches": { "type": "integer", "minimum": 0 },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "level", "sentence", "rule", "anomalies"],
+        "properties": {
+          "id": { "type": "string" },
+          "level": { "enum": ["watch", "confirmed"] },
+          "sentence": { "type": "string" },
+          "rule": { "type": "string" },
+          "anomalies": { "type": "array", "minItems": 1 }
+        }
+      }
+    }
+  }
+}

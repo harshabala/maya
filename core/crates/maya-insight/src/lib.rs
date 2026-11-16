@@ -173,6 +173,9 @@ pub struct Anomaly {
     pub direction: Direction,
     pub baseline_median: f64,
     pub baseline_sigma: f64,
+    /// The personal band the signal left: 5th and 95th percentile of the baseline trips.
+    pub baseline_p5: f64,
+    pub baseline_p95: f64,
     pub onset_trip: u32,
     pub alarm_trip: u32,
     pub recent_median: f64,
@@ -500,6 +503,8 @@ fn detect_drift(
                 direction: dir,
                 baseline_median: mu,
                 baseline_sigma: sigma,
+                baseline_p5: percentile(&base, 5.0).unwrap_or(mu),
+                baseline_p95: percentile(&base, 95.0).unwrap_or(mu),
                 onset_trip: rows[onset].trip,
                 alarm_trip: rows[alarm_idx].trip,
                 recent_median: rows[alarm_idx].median,
