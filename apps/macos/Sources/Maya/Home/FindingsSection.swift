@@ -120,21 +120,19 @@ private struct FindingRow: View {
     }
 
     private func bandLine(_ a: InsightAnomaly, _ palette: MayaPalette) -> some View {
-        let f = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
-        return Text("\(a.signalName), \(a.regime): usual range \(a.band.p5.formatted(f)) to \(a.band.p95.formatted(f)), now \(a.recentMedian.formatted(f)).")
+        Text(a.bandText)
             .font(MayaType.caption)
             .foregroundStyle(palette.faint)
     }
 
     private func evidence(_ palette: MayaPalette) -> some View {
-        let f = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
-        return VStack(alignment: .leading, spacing: MayaSpace.s8) {
+        VStack(alignment: .leading, spacing: MayaSpace.s8) {
             Text("Evidence: the trips where it left the usual range")
                 .font(MayaType.legend)
                 .foregroundStyle(palette.muted)
             ForEach(finding.anomalies) { a in
                 ForEach(a.evidence) { e in
-                    Text("Trip \(e.trip), \(a.signalName), \(e.regime): window \(e.tStartS.formatted(f)) to \(e.tEndS.formatted(f)) seconds, \(e.samples) samples, median \(e.median.formatted(f))")
+                    Text("\(a.signalName). \(a.evidenceText(e))")
                         .font(MayaType.caption)
                         .foregroundStyle(palette.faint)
                 }

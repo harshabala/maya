@@ -33,6 +33,8 @@ public struct InsightEvidence: Decodable, Equatable, Identifiable, Sendable {
 public struct InsightAnomaly: Decodable, Equatable, Identifiable, Sendable {
     public var signal: String
     public var signalName: String
+    public var unit: String?
+    public var unitKnown: Bool
     public var regime: String
     public var direction: String
     public var level: InsightLevel
@@ -42,6 +44,24 @@ public struct InsightAnomaly: Decodable, Equatable, Identifiable, Sendable {
     public var alarmTrip: Int
     public var evidence: [InsightEvidence]
     public var id: String { "\(signal)-\(regime)" }
+
+    /// A value in this signal's unit through the app's `Reading` formatting. A value whose unit
+    /// is unknown says so; it is never a bare number.
+    public func formatted(_ value: Double) -> String {
+        guard unitKnown, let unit, !unit.isEmpty else {
+            return "\(value.formatted(.number.precision(.fractionLength(1)))) (unit unknown)"
+        }
+        return Reading(value: value, unit: unit, provenance: .replay).displayText
+    }
+
+    public var bandText: String {
+        "\(signalName), \(regime): usual range \(formatted(band.p5)) to \(formatted(band.p95)), now \(formatted(recentMedian))."
+    }
+
+    public func evidenceText(_ e: InsightEvidence) -> String {
+        let t = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
+        return "Trip \(e.trip), \(regime): window \(e.tStartS.formatted(t)) s to \(e.tEndS.formatted(t)) s, \(e.samples) samples, median \(formatted(e.median))"
+    }
 }
 
 public struct InsightFinding: Decodable, Equatable, Identifiable, Sendable {

@@ -102,11 +102,30 @@ fn parse_trips(v: &Value) -> Result<Vec<Trip>, String> {
     Ok(out)
 }
 
-fn fmt(x: f64) -> String {
-    format!("{x:.1}")
+/// Units of the abstract synthetic demo series. These are part of the demo data's own
+/// definition. A series outside this table has no known unit unless the caller supplies one.
+fn demo_unit(key: &str) -> Option<&'static str> {
+    match key {
+        "long_term_fuel_trim" => Some("%"),
+        "clutch_engagement_point" | "engine_rpm" => Some("rpm"),
+        "warmup_duration_s" => Some("s"),
+        "coolant_temperature" => Some("\u{b0}C"),
+        "vehicle_speed" => Some("km/h"),
+        _ => None,
+    }
 }
 
-fn finding_json(f: &Finding, cfg: &Config) -> Value {
+/// A value with its unit, or an explicit "unit unknown". Never a bare number.
+fn fmt(x: f64, unit: Option<&str>) -> String {
+    match unit {
+        Some("%") => format!("{x:.1}%"),
+        Some(u) => format!("{x:.1} {u}"),
+        None => format!("{x:.1} (unit unknown)"),
+    }
+}
+
+fn finding_json(f: &Finding, cfg: &Config, units: &BTreeMap<String, String>) -> Value {
+    let unit_of = |k: &str| units.get(k).map(String::as_str);
     let lead = &f.anomalies[0];
     let verb = match lead.direction {
         Direction::Up => "risen",
@@ -118,15 +137,18 @@ fn finding_json(f: &Finding, cfg: &Config) -> Value {
             display_name(&lead.signal),
             lead.regime.label(),
             verb,
-            fmt(lead.baseline_median),
-            fmt(lead.recent_median)
+            fmt(lead.baseline_median, unit_of(&lead.signal)),
+            fmt(lead.recent_median, unit_of(&lead.signal))
         )
     } else if f.anomalies.iter().all(|a| a.signal == lead.signal) {
         format!(
-            "{} has {} from its usual range in {} operating conditions.",
+            "{} has {} its usual range in more than one operating condition.",
             display_name(&lead.signal),
-            verb,
-            f.anomalies.len()
+            if verb == "risen" {
+                "risen above"
+            } else {
+                "fallen below"
+            }
         )
     } else {
         let names: Vec<String> = {
@@ -159,6 +181,8 @@ fn finding_json(f: &Finding, cfg: &Config) -> Value {
         "anomalies": f.anomalies.iter().map(|a| json!({
             "signal": a.signal,
             "signal_name": display_name(&a.signal),
+            "unit": unit_of(&a.signal),
+            "unit_known": unit_of(&a.signal).is_some(),
             "regime": a.regime.label(),
             "direction": match a.direction { Direction::Up => "up", Direction::Down => "down" },
             "level": match a.level { Level::Watch => "watch", Level::Confirmed => "confirmed" },
@@ -178,7 +202,7 @@ fn finding_json(f: &Finding, cfg: &Config) -> Value {
     })
 }
 
-/// `params`: `{ "demo": true }` or `{ "trips": [{ "id", "signals": {name: [[t, v], ...]}, "metrics": {} }] }`.
+/// `params`: `{ "demo": true }` or `{ "trips": [{ "id", "signals": {name: [[t, v], ...]}, "metrics": {} }], "units": {name: unit} }`.
 pub fn find(params: &Value) -> Result<Value, String> {
     let demo = params.get("demo").and_then(Value::as_bool).unwrap_or(false);
     let trips = if demo {
@@ -191,12 +215,28 @@ pub fn find(params: &Value) -> Result<Value, String> {
     };
     let cfg = Config::default();
     let report = analyse(&trips, &cfg);
+    let mut units: BTreeMap<String, String> = BTreeMap::new();
+    if demo {
+        for t in &trips {
+            for k in t.signals.keys().chain(t.metrics.keys()) {
+                if let Some(u) = demo_unit(k) {
+                    units.insert(k.clone(), u.to_string());
+                }
+            }
+        }
+    } else if let Some(m) = params.get("units").and_then(Value::as_object) {
+        for (k, v) in m {
+            if let Some(u) = v.as_str() {
+                units.insert(k.clone(), u.to_string());
+            }
+        }
+    }
     Ok(json!({
         "synthetic": demo,
         "source_label": if demo { DEMO_LABEL } else { "Trips supplied by the caller." },
         "trips_analysed": trips.len(),
         "dropped_watches": report.dropped_watches,
-        "findings": report.findings.iter().map(|f| finding_json(f, &cfg)).collect::<Vec<_>>(),
+        "findings": report.findings.iter().map(|f| finding_json(f, &cfg, &units)).collect::<Vec<_>>(),
     }))
 }
 
@@ -215,6 +255,56 @@ mod tests {
             assert_eq!(x["level"], "confirmed");
             assert!(!x["anomalies"][0]["evidence"].as_array().unwrap().is_empty());
             assert!(x["sentence"].as_str().unwrap().ends_with('.'));
+            assert!(x["anomalies"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|a| a["unit_known"] == true));
+        }
+    }
+
+    /// Removes every `<number><unit>` the formatter can emit, leaving any bare number behind.
+    fn strip_measured(sentence: &str) -> String {
+        let units = ["%", " rpm", " s", " \u{b0}C", " km/h", " (unit unknown)"];
+        let b: Vec<char> = sentence.chars().collect();
+        let (mut out, mut i) = (String::new(), 0);
+        while i < b.len() {
+            if b[i].is_ascii_digit() {
+                let mut j = i;
+                while j < b.len() && (b[j].is_ascii_digit() || b[j] == '.') {
+                    j += 1;
+                }
+                let tail: String = b[j..].iter().collect();
+                if let Some(u) = units.iter().find(|u| tail.starts_with(**u)) {
+                    i = j + u.chars().count();
+                    continue;
+                }
+            }
+            out.push(b[i]);
+            i += 1;
+        }
+        out
+    }
+
+    #[test]
+    fn a_sentence_never_holds_a_bare_number() {
+        let v = find(&json!({"demo": true})).unwrap();
+        for f in v["findings"].as_array().unwrap() {
+            let sentence = f["sentence"].as_str().unwrap();
+            // Strip every "<number><unit>" and "<number> (unit unknown)" the formatter can emit.
+            let rest = strip_measured(sentence);
+            assert!(
+                !rest.chars().any(|c| c.is_ascii_digit()),
+                "bare number left in: {sentence} -> {rest}"
+            );
+        }
+        // With an unknown unit the sentence says so.
+        let t: Vec<Value> = demo_trips().iter().map(|t| json!({"id": t.id, "signals": t.signals.iter().map(|(k, v)| (k.clone(), Value::Array(v.iter().map(|p| json!([p.t, p.v])).collect()))).collect::<serde_json::Map<_,_>>()})).collect();
+        let v = find(&json!({"trips": t})).unwrap();
+        for f in v["findings"].as_array().unwrap() {
+            for a in f["anomalies"].as_array().unwrap() {
+                assert_eq!(a["unit_known"], false);
+            }
         }
     }
 
