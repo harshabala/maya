@@ -6,7 +6,6 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-chrono.workspace = true
 maya-adapter = { path = "../maya-adapter" }
 maya-can = { path = "../maya-can" }
 # ADR-015 Stage 1: simulator-only sessions for the Diagnostics lab. maya-diag has no hardware transport.

@@ -5,6 +5,7 @@ Format: Keep a Changelog. Versioning: SemVer (workspace version in `core/Cargo.t
 ## [Unreleased]
 
 ### Added
+- Rehearsal state persists across daemon restarts in `<data_dir>/twin/rehearsal.json`. A file is loaded only if its journal rolls back to the shipped snapshot; corrupt or dishonest files are ignored. The shipped snapshot is not written. Still simulator-only (ADR-017).
 - Digital twin (workstream 5) and rehearsed requests (workstream 6), simulator only (ADR-017): twin snapshot schema, one placeholder twin built from the profile, `twin.get`, `plan.rehearse`, `twin.rollback`, a closed convenience catalogue with deterministic matching, and a Twin screen with a plan card. The blink-count entry is unverified with a synthetic stand-in; no frames are built for a real car.
 - Findings now show every value with its unit, or say the unit is unknown.
 - `insight.find` RPC and a Findings section on Home. Findings show only from labelled synthetic demo trips the owner switches on (every card marked "Demo data"); otherwise Home says no findings because there are no decoded signals from the car. Observability screen redesigned: per-state counts, filter and legend, grouped by state, distinct glyph and label per state, loading, empty and error states.
@@ -21,6 +22,7 @@ Format: Keep a Changelog. Versioning: SemVer (workspace version in `core/Cargo.t
 - `scripts/verify.sh`, `just verify`, `core/deny.toml`; CI jobs for fmt, MSRV, audit and deny.
 
 ### Fixed
+- Dropped the `chrono` dependency. cargo-deny rejects it as unmaintained (RUSTSEC-2026-0543) and there is no upgrade. Session timestamps are formatted in the daemon; the string shape is unchanged (`YYYY-MM-DDTHH:MM:SS[.fraction]+00:00`).
 - macOS `CoreClient` hung on every call (`readData(ofLength:)` waits for 64 KiB or EOF on a pipe) and never drained the daemon's stderr.
 - `log.verify` hashed any local file; it now accepts only logs under `<data dir>/logs`.
 - `core.health` reported `database: ok` without checking; it now pings SQLite.

@@ -1,5 +1,6 @@
-//! The digital twin: a versioned snapshot of one car's controllers and settings, and an
-//! in-memory state that reads and rehearsed writes run against. Nothing here touches a bus.
+//! The digital twin: a versioned snapshot of one car's controllers and settings, and the
+//! state that reads and rehearsed writes run against. Nothing here touches a bus. The daemon
+//! may persist that state under its data directory; this module never writes the shipped snapshot.
 //!
 //! The only snapshot that ships is a placeholder built from the seed profile. Every field
 //! the repository does not state is `unknown`, never a guess. A snapshot read from the car
@@ -224,7 +225,7 @@ impl Twin {
 }
 
 /// One applied change, enough to undo it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Change {
     pub controller: String,
     pub channel: String,
@@ -235,10 +236,18 @@ pub struct Change {
 }
 
 /// The twin plus its change journal. Reads and rehearsed writes happen here.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TwinState {
     pub twin: Twin,
     pub journal: Vec<Change>,
+}
+
+/// On-disk rehearsal. `schema_version` is the file's, not the twin's.
+#[derive(Debug, Serialize, Deserialize)]
+struct PersistedRehearsal {
+    schema_version: u32,
+    twin: Twin,
+    journal: Vec<Change>,
 }
 
 impl TwinState {
@@ -335,6 +344,72 @@ impl TwinState {
         self.journal.pop();
         Ok(last)
     }
+
+    /// JSON for `<data_dir>/twin/rehearsal.json`. Not a car snapshot and not evidence.
+    pub fn persisted_json(&self) -> Result<String, TwinError> {
+        let file = PersistedRehearsal {
+            schema_version: SCHEMA_VERSION,
+            twin: self.twin.clone(),
+            journal: self.journal.clone(),
+        };
+        serde_json::to_string_pretty(&file).map_err(|e| TwinError::Invalid(e.to_string()))
+    }
+
+    /// Load a rehearsal only if rolling its journal back restores `base` exactly.
+    /// A file that invents a value, claims a car read, or will not undo is refused.
+    pub fn from_persisted_json(text: &str, base: &Twin) -> Result<Self, TwinError> {
+        let file: PersistedRehearsal =
+            serde_json::from_str(text).map_err(|e| TwinError::Invalid(e.to_string()))?;
+        if file.schema_version != SCHEMA_VERSION {
+            return Err(TwinError::Invalid(
+                "unsupported rehearsal schema_version".into(),
+            ));
+        }
+        file.twin.validate()?;
+        if file.twin.twin_id != base.twin_id || file.twin.placeholder != base.placeholder {
+            return Err(TwinError::Invalid(
+                "rehearsal is not for this twin snapshot".into(),
+            ));
+        }
+        let current = TwinState {
+            twin: file.twin,
+            journal: file.journal,
+        };
+        let mut probe = current.clone();
+        while !probe.journal.is_empty() {
+            probe.rollback_last().map_err(|e| {
+                TwinError::Invalid(format!("rehearsal journal does not roll back: {e}"))
+            })?;
+        }
+        if probe.twin != *base {
+            return Err(TwinError::Invalid(
+                "rehearsal journal does not restore the shipped snapshot".into(),
+            ));
+        }
+        Ok(current)
+    }
+}
+
+/// Write the rehearsal atomically. The shipped snapshot is never this path.
+pub fn save_rehearsal(path: &std::path::Path, state: &TwinState) -> Result<(), TwinError> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| TwinError::Invalid("rehearsal path has no directory".into()))?;
+    std::fs::create_dir_all(parent).map_err(|e| TwinError::Invalid(e.to_string()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
+    }
+    let text = state.persisted_json()?;
+    let tmp = path.with_file_name("rehearsal.json.tmp");
+    std::fs::write(&tmp, text).map_err(|e| TwinError::Invalid(e.to_string()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
+    }
+    std::fs::rename(&tmp, path).map_err(|e| TwinError::Invalid(e.to_string()))
 }
 
 #[cfg(test)]
@@ -430,6 +505,34 @@ mod tests {
             "a refused write changes nothing"
         );
         assert!(s.journal.is_empty());
+    }
+
+    #[test]
+    fn a_rehearsal_file_loads_only_if_it_rolls_back_to_the_shipped_snapshot() {
+        let base = Twin::placeholder();
+        let mut s = TwinState::new(base.clone());
+        s.apply("SYN", "SYN-01", 5).unwrap();
+        let loaded = TwinState::from_persisted_json(&s.persisted_json().unwrap(), &base).unwrap();
+        assert_eq!(loaded, s);
+
+        assert!(TwinState::from_persisted_json("{}", &base).is_err());
+        assert!(TwinState::from_persisted_json("not json", &base).is_err());
+
+        let mut invented = s.clone();
+        invented.twin.read_from_car = true;
+        invented.twin.placeholder = false;
+        invented.twin.label = "read from the car".into();
+        assert!(
+            TwinState::from_persisted_json(&invented.persisted_json().unwrap(), &base).is_err(),
+            "a rehearsal file may not claim the car was read"
+        );
+
+        let mut drifted = s.clone();
+        drifted.journal.clear();
+        assert!(
+            TwinState::from_persisted_json(&drifted.persisted_json().unwrap(), &base).is_err(),
+            "a changed twin with an empty journal is not a rehearsal of the snapshot"
+        );
     }
 
     #[test]

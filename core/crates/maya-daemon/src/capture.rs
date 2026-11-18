@@ -126,7 +126,7 @@ pub fn start_capture(
         write_log(&log_path, &collected).map_err(|e| e.to_string())?
     };
 
-    let now = chrono::Utc::now().to_rfc3339();
+    let now = utc_now_rfc3339();
     let vehicle_id = params
         .vehicle_id
         .clone()
@@ -207,4 +207,65 @@ pub fn list_fixtures(root: &Path) -> Vec<String> {
     }
     out.sort();
     out
+}
+
+/// UTC timestamp for session rows. Replaces `chrono`, which cargo-deny rejects as
+/// unmaintained (RUSTSEC-2026-0543) with no upgrade. Format matches `to_rfc3339` on UTC.
+fn utc_now_rfc3339() -> String {
+    let dur = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    format_unix_rfc3339(dur.as_secs(), dur.subsec_nanos())
+}
+
+fn format_unix_rfc3339(secs: u64, nanos: u32) -> String {
+    let days = (secs / 86_400) as i64;
+    let tod = secs % 86_400;
+    let hour = tod / 3600;
+    let min = (tod % 3600) / 60;
+    let sec = tod % 60;
+    let (year, month, day) = civil_from_unix_days(days);
+    if nanos == 0 {
+        format!("{year:04}-{month:02}-{day:02}T{hour:02}:{min:02}:{sec:02}+00:00")
+    } else {
+        format!("{year:04}-{month:02}-{day:02}T{hour:02}:{min:02}:{sec:02}.{nanos:09}+00:00")
+    }
+}
+
+/// Howard Hinnant's civil-from-days, days since 1970-01-01.
+fn civil_from_unix_days(days: i64) -> (i32, u32, u32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let month = (if mp < 10 { mp + 3 } else { mp - 9 }) as u32;
+    let year = (if month <= 2 { y + 1 } else { y }) as i32;
+    (year, month, day)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unix_timestamps_format_as_utc_rfc3339() {
+        assert_eq!(format_unix_rfc3339(0, 0), "1970-01-01T00:00:00+00:00");
+        assert_eq!(format_unix_rfc3339(86_400, 0), "1970-01-02T00:00:00+00:00");
+        assert_eq!(
+            format_unix_rfc3339(1_700_000_000, 0),
+            "2023-11-14T22:13:20+00:00"
+        );
+        assert_eq!(
+            format_unix_rfc3339(1_763_456_789, 0),
+            "2025-11-18T09:06:29+00:00"
+        );
+        assert_eq!(
+            format_unix_rfc3339(1, 1),
+            "1970-01-01T00:00:01.000000001+00:00"
+        );
+    }
 }

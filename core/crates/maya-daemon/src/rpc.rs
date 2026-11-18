@@ -169,6 +169,26 @@ const FORBIDDEN: &[&str] = &[
     "agent.executeUDS",
 ];
 
+fn rehearsal_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("twin").join("rehearsal.json")
+}
+
+/// The shipped placeholder, plus a rehearsal file if it still undoes to that snapshot.
+/// A missing, corrupt or dishonest file is ignored. The shipped file is never written.
+fn load_rehearsal(data_dir: &Path, repo_root: &Path) -> maya_simulator::twin::TwinState {
+    let base = std::fs::read_to_string(repo_root.join("fixtures/twin/placeholder-maya.twin.json"))
+        .ok()
+        .and_then(|t| maya_simulator::twin::Twin::from_json(&t).ok())
+        .unwrap_or_else(maya_simulator::twin::Twin::placeholder);
+    let path = rehearsal_path(data_dir);
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        if let Ok(state) = maya_simulator::twin::TwinState::from_persisted_json(&text, &base) {
+            return state;
+        }
+    }
+    maya_simulator::twin::TwinState::new(base)
+}
+
 pub struct AppState {
     twin: Mutex<maya_simulator::twin::TwinState>,
     catalogue: Option<maya_simulator::plan::Catalogue>,
@@ -191,17 +211,13 @@ impl AppState {
         let _ = import_available_packs(&store, &repo_root);
         // The shipped placeholder twin and catalogue. If either file is missing or invalid the
         // twin falls back to the built-in placeholder and the catalogue is empty: no plans.
-        let twin =
-            std::fs::read_to_string(repo_root.join("fixtures/twin/placeholder-maya.twin.json"))
-                .ok()
-                .and_then(|t| maya_simulator::twin::Twin::from_json(&t).ok())
-                .unwrap_or_else(maya_simulator::twin::Twin::placeholder);
+        let twin = load_rehearsal(&data_dir, &repo_root);
         let catalogue =
             std::fs::read_to_string(repo_root.join("knowledge/catalogue/convenience.v1.json"))
                 .ok()
                 .and_then(|t| maya_simulator::plan::Catalogue::from_json(&t).ok());
         Ok(Self {
-            twin: Mutex::new(maya_simulator::twin::TwinState::new(twin)),
+            twin: Mutex::new(twin),
             catalogue,
             store: Mutex::new(store),
             shutdown: AtomicBool::new(false),
@@ -601,6 +617,23 @@ impl AppState {
         self.twin.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    fn rehearsal_path(&self) -> PathBuf {
+        rehearsal_path(&self.data_dir)
+    }
+
+    /// Keep the in-memory twin only if the rehearsal file now matches it.
+    /// A failed save restores the previous twin, so a restart cannot diverge.
+    fn commit_twin(
+        &self,
+        twin: &mut maya_simulator::twin::TwinState,
+        previous: maya_simulator::twin::TwinState,
+    ) -> Result<(), String> {
+        maya_simulator::twin::save_rehearsal(&self.rehearsal_path(), twin).map_err(|e| {
+            *twin = previous;
+            format!("rehearsal was not saved: {e}")
+        })
+    }
+
     /// `twin.get`: the twin, its journal, and the labels the app must show.
     fn twin_get(&self, id: Option<Value>) -> RpcResponse {
         let t = self.locked_twin();
@@ -628,13 +661,24 @@ impl AppState {
             return RpcResponse::err(id, -32011, "the operation catalogue is not loaded");
         };
         let mut t = self.locked_twin();
+        let previous = t.clone();
         let out = maya_simulator::plan::rehearse(text, cat, &mut t);
+        if *t != previous {
+            if let Err(message) = self.commit_twin(&mut t, previous) {
+                return RpcResponse::err(id, -32013, message);
+            }
+        }
         RpcResponse::ok(id, serde_json::to_value(out).unwrap())
     }
 
     fn twin_rollback(&self, id: Option<Value>) -> RpcResponse {
-        match self.locked_twin().rollback_last() {
-            Ok(change) => RpcResponse::ok(id, json!({ "rolled_back": true, "change": change })),
+        let mut t = self.locked_twin();
+        let previous = t.clone();
+        match t.rollback_last() {
+            Ok(change) => match self.commit_twin(&mut t, previous) {
+                Ok(()) => RpcResponse::ok(id, json!({ "rolled_back": true, "change": change })),
+                Err(message) => RpcResponse::err(id, -32013, message),
+            },
             Err(e) => RpcResponse::err(id, -32012, e.to_string()),
         }
     }
@@ -1514,5 +1558,95 @@ mod tests {
         assert!(out["result"]["plan"].is_null());
         let t = rpc(&state, "twin.get", json!({}));
         assert_eq!(t["result"]["twin"]["revision"], 0);
+    }
+
+    fn syn_blink_count(twin_get: &Value) -> i64 {
+        twin_get["result"]["twin"]["controllers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["logical_address"] == "SYN")
+            .unwrap()["adaptations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["channel"] == "SYN-01")
+            .unwrap()["value"]
+            .as_i64()
+            .unwrap()
+    }
+
+    #[test]
+    fn rehearsal_survives_a_daemon_restart_and_rollback_does_too() {
+        let dir = tempdir().unwrap();
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../..")
+            .canonicalize()
+            .unwrap();
+        let fixture = repo.join("fixtures/twin/placeholder-maya.twin.json");
+        let fixture_before = std::fs::read(&fixture).unwrap();
+
+        let state = AppState::new(":memory:", dir.path().to_path_buf(), repo.clone()).unwrap();
+        let plan = rpc(
+            &state,
+            "plan.rehearse",
+            json!({"text": "make the indicator blink five times instead of three"}),
+        );
+        assert_eq!(plan["result"]["kind"], "plan", "{plan}");
+        drop(state);
+
+        let restarted = AppState::new(":memory:", dir.path().to_path_buf(), repo.clone()).unwrap();
+        let mid = rpc(&restarted, "twin.get", json!({}));
+        assert_eq!(mid["result"]["twin"]["revision"], 1, "{mid}");
+        assert_eq!(syn_blink_count(&mid), 5);
+        assert_eq!(mid["result"]["journal"].as_array().unwrap().len(), 1);
+        assert_eq!(mid["result"]["can_roll_back"], true);
+        assert_eq!(
+            mid["result"]["twin"]["label"],
+            "Placeholder, not read from the car"
+        );
+        let back = rpc(&restarted, "twin.rollback", json!({}));
+        assert_eq!(back["result"]["rolled_back"], true, "{back}");
+        drop(restarted);
+
+        let after = AppState::new(":memory:", dir.path().to_path_buf(), repo).unwrap();
+        let done = rpc(&after, "twin.get", json!({}));
+        assert_eq!(done["result"]["twin"]["revision"], 0, "{done}");
+        assert_eq!(syn_blink_count(&done), 3);
+        assert!(done["result"]["journal"].as_array().unwrap().is_empty());
+        assert_eq!(
+            std::fs::read(&fixture).unwrap(),
+            fixture_before,
+            "rehearsal must not rewrite the shipped snapshot"
+        );
+    }
+
+    #[test]
+    fn a_corrupt_or_dishonest_rehearsal_file_is_ignored() {
+        let dir = tempdir().unwrap();
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../..")
+            .canonicalize()
+            .unwrap();
+        let path = dir.path().join("twin").join("rehearsal.json");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "not json").unwrap();
+        let state = AppState::new(":memory:", dir.path().to_path_buf(), repo.clone()).unwrap();
+        let got = rpc(&state, "twin.get", json!({}));
+        assert_eq!(got["result"]["twin"]["revision"], 0);
+        assert_eq!(got["result"]["twin"]["read_from_car"], false);
+        drop(state);
+
+        std::fs::write(
+            &path,
+            r#"{"schema_version":1,"journal":[],"twin":{"schema_version":1,"twin_id":"placeholder-maya","label":"read from the car","placeholder":false,"read_from_car":true,"revision":9,"vehicle":{"nickname":"Maya","make":"Skoda","model":"Octavia","generation":"III / 5E","model_year":2018,"engine":"1.8 TSI","transmission":"7-speed DSG / DQ200 family","platform":"MQB"},"controllers":[]}}"#,
+        )
+        .unwrap();
+        let state = AppState::new(":memory:", dir.path().to_path_buf(), repo).unwrap();
+        let got = rpc(&state, "twin.get", json!({}));
+        assert_eq!(got["result"]["twin"]["revision"], 0, "{got}");
+        assert_eq!(got["result"]["twin"]["placeholder"], true);
+        assert_eq!(got["result"]["twin"]["read_from_car"], false);
+        assert!(got["result"]["journal"].as_array().unwrap().is_empty());
     }
 }

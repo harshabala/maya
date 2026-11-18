@@ -145,6 +145,7 @@ Missing:
 - **Done when:** scenario 3 runs end to end against the twin, and a request with no catalogue match
   produces no plan at all.
 - **2026-11-16 done on the twin (coordinator decision on the owner's instruction):** `plan.rehearse` and a plan card (matched and no-match cases). Matching is deterministic keywords; no AI call. The blink-count entry is `unverified` with empty addressing and a `needs_source` note, and uses a SYNTHETIC stand-in channel; frames for a real car are refused. Scenario 3 is therefore demonstrated against a synthetic stand-in, not the car. Needs a cited source for the real controller, channel, encoding and range.
+- **2026-11-18 done (persistence only):** the daemon writes the rehearsal and its journal to `<data_dir>/twin/rehearsal.json` and reloads it on the next start. A file loads only if rolling the journal back restores the shipped snapshot; otherwise it is ignored. Verified by `rehearsal_survives_a_daemon_restart_and_rollback_does_too` and `a_corrupt_or_dishonest_rehearsal_file_is_ignored`. The shipped fixture is not modified. Not a new scoring point.
 
 ### 7. Real-car bring-up (owner present, never automated)
 - Stage 2 dry run on the car, then Stage 3 reads, each with its gate signed in ADR-015.
