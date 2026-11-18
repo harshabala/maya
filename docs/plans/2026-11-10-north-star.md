@@ -161,6 +161,7 @@ Missing:
   clickable through to its evidence. The stage indicator and the transmit counter are always on
   screen.
 - **Done when:** a screen recording of scenarios 1 to 3 has been reviewed and accepted by the owner.
+- **2026-11-18 done (footer only):** the always-on footer names the open stage and frames sent when `observability.get_map` has been read, and says "not read" otherwise. Not read is not Stage 1 and not zero. Disconnect clears the map. Not done: an owner-accepted recording of scenarios 1 to 3. Not a new scoring point.
 
 ## Rules for agents
 

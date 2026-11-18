@@ -22,6 +22,24 @@ private func signal(
 
 private let evidence = ObservabilityEvidence(frameIndex: 3, timestampNs: 10, canId: "0x086", dataHex: "01")
 
+@Test func planeChromeNamesTheStageAndTheSentCountOnlyWhenTheMapWasRead() {
+    let unread = PlaneChrome(map: nil)
+    #expect(unread.stage == "Stage not read")
+    #expect(unread.framesSent == "Frames sent: not read")
+
+    let map = ObservabilityMap(
+        stage: ObservabilityStage(number: 1, key: "simulated", name: "Simulated", summary: "Nothing reaches the car."),
+        framesSent: 0,
+        capture: ObservabilityCapture(sourceKind: nil, frameCount: 0, firstNs: nil, lastNs: nil),
+        signals: [],
+        packIssues: []
+    )
+    let read = PlaneChrome(map: map)
+    #expect(read.stage == "Stage 1, Simulated")
+    #expect(read.framesSent == "Frames sent: 0")
+    #expect(read.stageHelp == "Nothing reaches the car.")
+}
+
 @Test func stateLabelsAreTheFourRequiredPhrasesPlusOneHonestGap() {
     #expect(ObservabilityState.decodedLive.label == "decoded live")
     #expect(ObservabilityState.decodedFromRecording.label == "decoded from recording")

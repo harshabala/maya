@@ -93,7 +93,15 @@ import Testing
         logSha256: nil
     )
     model.applyReplay(status: status, views: views, name: "mqb-idle.jsonl", bitrateBps: 500_000)
+    model.observabilityMap = ObservabilityMap(
+        stage: ObservabilityStage(number: 1, key: "simulated", name: "Simulated", summary: "s"),
+        framesSent: 0,
+        capture: ObservabilityCapture(sourceKind: "replay", frameCount: 2, firstNs: 0, lastNs: 1),
+        signals: [],
+        packIssues: []
+    )
     model.disconnect()
+    #expect(model.observabilityMap == nil)
     #expect(model.sourceLabel == "Not connected")
     #expect(model.frames.isEmpty)
     #expect(!model.rxRate.isAvailable)

@@ -4,6 +4,16 @@ The coordinator reads this. Newest entry last.
 
 ## 2026-11-18, Grok (grok-4.7)
 
+Workstream: 9 Feel (always-on stage and transmit counter only; not a scoring point)
+Done: The footer shows the open stage and frames sent whenever the observability map has been read. If the map has not been read, or the service is disconnected, both lines say not read. They never invent Stage 1 or a zero count. Disconnect clears the map.
+Verified: RED: swift test --filter planeChromeNamesTheStageAndTheSentCountOnlyWhenTheMapWasRead failed to compile because PlaneChrome was not in scope. GREEN: that test and disconnectClearsSourceAndTraffic passed (2 tests, 0 failed) with SDKROOT set to MacOSX26.sdk, the same SDK verify.sh uses. Then ./scripts/verify.sh exited 0. Rust: 224 passed, 0 failed (daemon 49, policy tripwire 12, insight 13). Transmit feature rejected at compile time. cargo deny advisories ok. Phase 1 smoke passed. Swift: MayaUI 4 passed, MayaKit 87 passed, 0 failed. check_no_literals OK.
+Commits: recorded in the following docs commit
+Not verified: no screen was viewed. Snapshots were not captured. The owner has not accepted a recording of scenarios 1 to 3.
+Needs the owner: a screen recording of scenarios 1 to 3, reviewed and accepted. This step does not need the owner.
+Plan score: about 5 -> about 5. Workstream 9 is not finished.
+
+## 2026-11-18, Grok (grok-4.7)
+
 Workstream: 4 Ask Maya (analysis-plane gate only; not a scoring point)
 Done: A provider may receive only an AssistantContext of findings, readings, and library text. That type has no frame, arbitration id, or payload field. The app rejects a car sentence that does not cite a finding or an available reading from that context, a citation of an id that was not supplied, a number the cited text does not contain, and a library citation used as a car claim. The rejected sentence is not shown. An unmeasured question is answered "I can't know that yet, because…" with no digit. The only provider in this build is a local stand-in. It does not call a network. The owner's keys are not connected, so the composer still says it needs Claude and Gemini.
 Verified: RED: swift test --filter AskMaya failed to compile because AssistantContext and AssistantProvider were not in scope. GREEN: same filter, 11 passed, including askMayaEvalSetPasses (25 questions). Then ./scripts/verify.sh exited 0. Rust tests passed, including the transmit tripwire (12) and cargo deny advisories ok. Transmit feature rejected at compile time. Swift: MayaUI 4 passed, MayaKit 86 passed, 0 failed. check_no_literals OK. Phase 1 smoke passed.

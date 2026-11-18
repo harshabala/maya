@@ -5,6 +5,7 @@ Format: Keep a Changelog. Versioning: SemVer (workspace version in `core/Cargo.t
 ## [Unreleased]
 
 ### Added
+- The always-on footer names the open stage and the frames-sent count when the observability map has been read, and says they are not read otherwise. Not read is not zero. Workstream 9 is not finished: the owner has not accepted a screen recording.
 - Ask Maya analysis-plane gate (workstream 4, no keys): a provider may receive only findings, readings and library text. The app rejects a car sentence that does not cite a finding or an available reading from that context, and does not show the rejected sentence. The only provider in this build is a local stand-in; it does not call a network. An eval set of 25 questions passes. The owner's API keys are not connected.
 - Rehearsal state persists across daemon restarts in `<data_dir>/twin/rehearsal.json`. A file is loaded only if its journal rolls back to the shipped snapshot; corrupt or dishonest files are ignored. The shipped snapshot is not written. Still simulator-only (ADR-017).
 - Digital twin (workstream 5) and rehearsed requests (workstream 6), simulator only (ADR-017): twin snapshot schema, one placeholder twin built from the profile, `twin.get`, `plan.rehearse`, `twin.rollback`, a closed convenience catalogue with deterministic matching, and a Twin screen with a plan card. The blink-count entry is unverified with a synthetic stand-in; no frames are built for a real car.

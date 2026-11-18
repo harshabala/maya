@@ -174,8 +174,35 @@ public struct ObservabilityMap: Decodable, Equatable, Sendable {
 
     public var honestyViolations: [String] { signals.flatMap(\.honestyViolations) }
 
+    /// Stage and transmit lines for the always-on footer. A missing map stays unread;
+    /// it never becomes Stage 1 or zero frames.
+    public var planeChrome: PlaneChrome { PlaneChrome(map: self) }
+
     public func count(of state: ObservabilityState) -> Int {
         signals.filter { $0.state == state }.count
+    }
+}
+
+/// What the footer may say about the open stage and frames Maya sent.
+/// Words only. A number appears only when `observability.get_map` supplied it.
+public struct PlaneChrome: Equatable, Sendable {
+    public var stage: String
+    public var stageHelp: String
+    public var framesSent: String
+    public var framesSentHelp: String
+
+    public init(map: ObservabilityMap?) {
+        guard let map else {
+            stage = "Stage not read"
+            stageHelp = "Maya has not read the open stage from its service."
+            framesSent = "Frames sent: not read"
+            framesSentHelp = "Maya has not counted frames it sent. Not read is not zero."
+            return
+        }
+        stage = "Stage \(map.stage.number), \(map.stage.name)"
+        stageHelp = map.stage.summary
+        framesSent = "Frames sent: \(map.framesSent)"
+        framesSentHelp = "Frames in the capture that Maya did not receive. Counted from the capture, not assumed."
     }
 }
 

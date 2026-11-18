@@ -599,6 +599,7 @@ public final class AppModel {
             connectedSubtitle = "Service online"
             record(.coreConnected, detail: "Version \(hello.coreVersion)")
             await refresh()
+            await refreshObservability()
         } catch {
             core.stop()
             ipcState = .error(error.localizedDescription)
@@ -611,6 +612,8 @@ public final class AppModel {
         ipcState = .disconnected
         record(.coreDisconnected, detail: nil)
         moduleMap = nil
+        observabilityMap = nil
+        observabilityError = nil
         applyVehicle(nil)
         frames = []
         frameCount = 0
