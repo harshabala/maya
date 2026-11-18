@@ -7,7 +7,7 @@ The coordinator reads this. Newest entry last.
 Workstream: 9 Feel (always-on stage and transmit counter only; not a scoring point)
 Done: The footer shows the open stage and frames sent whenever the observability map has been read. If the map has not been read, or the service is disconnected, both lines say not read. They never invent Stage 1 or a zero count. Disconnect clears the map.
 Verified: RED: swift test --filter planeChromeNamesTheStageAndTheSentCountOnlyWhenTheMapWasRead failed to compile because PlaneChrome was not in scope. GREEN: that test and disconnectClearsSourceAndTraffic passed (2 tests, 0 failed) with SDKROOT set to MacOSX26.sdk, the same SDK verify.sh uses. Then ./scripts/verify.sh exited 0. Rust: 224 passed, 0 failed (daemon 49, policy tripwire 12, insight 13). Transmit feature rejected at compile time. cargo deny advisories ok. Phase 1 smoke passed. Swift: MayaUI 4 passed, MayaKit 87 passed, 0 failed. check_no_literals OK.
-Commits: recorded in the following docs commit
+Commits: cb9c56eb70d49d13bc5a1233cdda3ddf08feae6a
 Not verified: no screen was viewed. Snapshots were not captured. The owner has not accepted a recording of scenarios 1 to 3.
 Needs the owner: a screen recording of scenarios 1 to 3, reviewed and accepted. This step does not need the owner.
 Plan score: about 5 -> about 5. Workstream 9 is not finished.
