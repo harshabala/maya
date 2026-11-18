@@ -1,6 +1,6 @@
 # Privacy
 
-Maya is local-first. It has no accounts, no telemetry, no analytics and makes no outbound network calls.
+Maya is local-first. It has no accounts, no telemetry, no analytics and makes no outbound network calls. Ask Maya's provider, when one is attached, receives findings, readings and library text only, never a raw frame. This build does not attach a cloud provider and does not send that text anywhere.
 
 ## What is stored (on this Mac only)
 

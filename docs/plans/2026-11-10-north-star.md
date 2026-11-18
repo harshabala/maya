@@ -124,6 +124,7 @@ Missing:
 - **Done when:** a question about a fixture finding gets a cited answer; a question about
   something unmeasured gets "I can't know that yet, because…"; an eval set of at least 20
   questions passes.
+- **2026-11-18 done (gate only, no keys):** the provider protocol takes findings, readings and library text, never a frame (ADR-006). The app rejects a car sentence that does not cite a finding or an available reading in that context, a citation of an id that was not supplied, a number the citation does not contain, and a library citation used as a car claim. Tested only with a fake provider. Eval set of 25 questions passes, including things Maya cannot know. Not done: the owner's API keys, a live model, streaming, evidence chips. Not a new scoring point.
 
 ### 5. Digital twin of this car
 - Define a twin snapshot: controller list, part and software numbers, coding, adaptation values,

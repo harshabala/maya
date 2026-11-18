@@ -234,9 +234,45 @@ public final class AppModel {
             copilotMessages.removeFirst(copilotMessages.count - 200)
         }
         copilotInputText = ""
-        copilotMessages.append(CopilotMessage(sender: "maya", text: Self.honestAssistantReply, timestamp: "Now"))
+        let reply: String
+        if let assistantProvider {
+            let context = assistantContext()
+            let raw = assistantProvider.answer(question: trimmed, context: context)
+            reply = CitationGate.review(raw, context: context).shown
+        } else {
+            reply = Self.honestAssistantReply
+        }
+        copilotMessages.append(CopilotMessage(sender: "maya", text: reply, timestamp: "Now"))
     }
 
+    /// Findings, readings, and no library yet. Frames are not copied in (ADR-006).
+    public func assistantContext() -> AssistantContext {
+        let findings = visibleFindings.map {
+            AssistantFinding(id: $0.id, sentence: $0.sentence, rule: $0.rule)
+        }
+        let slots: [(String, String, Reading)] = [
+            ("reading:battery-voltage", "battery voltage", batteryVoltage),
+            ("reading:coolant-temp", "coolant temperature", coolantTemp),
+            ("reading:oil-temp", "oil temperature", oilTemp),
+            ("reading:active-dtcs", "active fault codes", activeDtcs),
+            ("reading:rx-rate", "receive rate", rxRate),
+            ("reading:bus-load", "bus load", busLoad),
+            ("reading:session-bitrate", "session bitrate", sessionBitrate),
+        ]
+        let readings = slots.map { id, name, reading in
+            AssistantReading(
+                id: id,
+                name: name,
+                text: reading.isAvailable ? reading.displayText : nil,
+                unavailableReason: reading.unavailableReason
+            )
+        }
+        return AssistantContext(findings: findings, readings: readings, library: [])
+    }
+
+    /// Set only in tests, with a fake provider. Nil until the owner's keys exist,
+    /// so Ask Maya stays on the honest reply. Never a network client.
+    @ObservationIgnored public var assistantProvider: (any AssistantProvider)?
     @ObservationIgnored public let core: CoreClient
 
     public init(core: CoreClient = CoreClient()) {
