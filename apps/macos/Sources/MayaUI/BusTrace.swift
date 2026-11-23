@@ -87,7 +87,9 @@ public struct BusTrace: View {
         .opacity(dimmed ? 0.45 : 1)
         .contentShape(Rectangle())
         .onHover { inside in
-            withAnimation(MayaMotion.hover) { hovered = inside ? lane.id : (hovered == lane.id ? nil : hovered) }
+            withAnimation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion)) {
+                hovered = inside ? lane.id : (hovered == lane.id ? nil : hovered)
+            }
         }
     }
 

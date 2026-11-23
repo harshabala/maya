@@ -2,7 +2,7 @@ import MayaKit
 import MayaUI
 import SwiftUI
 
-/// Quiet footer: source, traffic, the open stage, frames sent, and the listen-only lock.
+/// Quiet footer: source, traffic, the open stage, frames not received, and the listen-only lock.
 struct StatusBar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
@@ -10,10 +10,10 @@ struct StatusBar: View {
     var body: some View {
         let palette = MayaPalette(colorScheme)
         HStack(spacing: MayaSpace.s16) {
-            item("Source", model.loadedFixtureName ?? model.connectionPillLabel)
+            item("Source", model.footerSource)
             item("RX", model.rxRate.isAvailable ? model.rxRate.displayText : Reading.placeholder)
             item("Load", model.busLoad.isAvailable ? model.busLoad.displayText : Reading.placeholder)
-            stageAndTransmit(palette)
+            stageAndNotReceived(palette)
             Spacer(minLength: MayaSpace.s8)
             HStack(spacing: 5) {
                 Image(systemName: "lock.fill")
@@ -35,7 +35,7 @@ struct StatusBar: View {
         }
     }
 
-    private func stageAndTransmit(_ palette: MayaPalette) -> some View {
+    private func stageAndNotReceived(_ palette: MayaPalette) -> some View {
         let chrome = PlaneChrome(map: model.isConnected ? model.observabilityMap : nil)
         return HStack(spacing: MayaSpace.s16) {
             Text(chrome.stage)

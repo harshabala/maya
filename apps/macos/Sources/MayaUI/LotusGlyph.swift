@@ -67,7 +67,7 @@ public struct LotusGlyph: View {
             .onAppear {
                 if drawsIn, !reduceMotion, moment.map(MomentLedger.claim) ?? true {
                     trim = 0
-                    withAnimation(.easeInOut(duration: 0.9)) { trim = 1 }
+                    withAnimation(MayaMotion.curve(0.9)) { trim = 1 }
                 }
                 updateBreath()
             }

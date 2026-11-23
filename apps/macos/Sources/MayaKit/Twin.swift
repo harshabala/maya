@@ -74,6 +74,15 @@ public struct PlanFrame: Decodable, Equatable, Identifiable, Sendable {
     public var id: String { purpose + payloadHex }
 }
 
+/// Verified is Ok. Anything else is Info, the unknown token. The two must not share Watch.
+public enum VerificationTone: String, Equatable, Sendable {
+    case ok, info, watch, fault
+
+    public static func mark(_ verification: String) -> VerificationTone {
+        verification == "verified" ? .ok : .info
+    }
+}
+
 public struct RehearsedPlan: Decodable, Equatable, Sendable {
     public var requestText: String
     public var operationId: String

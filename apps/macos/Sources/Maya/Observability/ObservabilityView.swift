@@ -33,6 +33,16 @@ struct ObservabilityView: View {
 
     // MARK: Header
 
+    /// Info, never Ok. A not-received count is not a healthy transmit.
+    private var notReceivedColor: Color {
+        switch PlaneChrome.notReceivedTone {
+        case "ok": return MayaPalette.ok
+        case "watch": return MayaPalette.watch
+        case "fault": return MayaPalette.fault
+        default: return MayaPalette.info
+        }
+    }
+
     private func header(_ palette: MayaPalette) -> some View {
         VStack(alignment: .leading, spacing: MayaSpace.s8) {
             HStack(alignment: .firstTextBaseline) {
@@ -41,12 +51,13 @@ struct ObservabilityView: View {
                     .foregroundStyle(palette.text)
                 Spacer(minLength: MayaSpace.s16)
                 if let map = model.observabilityMap {
+                    let chrome = PlaneChrome(map: map)
                     StatusCapsule("Stage \(map.stage.number), \(map.stage.name)", color: MayaPalette.watch)
                         .fixedSize()
                         .help(map.stage.summary)
-                    StatusCapsule("Frames sent: \(map.framesSent)", color: MayaPalette.ok)
+                    StatusCapsule(chrome.framesSent, color: notReceivedColor)
                         .fixedSize()
-                        .help("Frames in the capture that Maya did not receive. Counted from the capture, not assumed.")
+                        .help(chrome.framesSentHelp)
                 }
             }
             Text("Every signal the knowledge packs define, and what has actually been read. A dash means nothing was read.")
@@ -173,7 +184,6 @@ private struct StateStrip: View {
             .contentShape(Capsule())
         }
         .buttonStyle(PressableButtonStyle())
-        .focusEffectDisabled()
         .help(state?.explanation ?? "Show every signal, grouped by state.")
         .accessibilityLabel("\(label), \(count)")
         .accessibilityAddTraits(selected ? .isSelected : [])

@@ -1,5 +1,10 @@
 import Foundation
 
+/// Opening Diagnostics lists scenarios. It does not start a simulated session.
+public enum DiagnosticsPresentation {
+    public static let startsSessionOnAppear = false
+}
+
 /// One scripted Stage 1 session the core can run against its simulator (ADR-015).
 public struct DiagScenario: Decodable, Equatable, Identifiable, Sendable {
     public var key: String

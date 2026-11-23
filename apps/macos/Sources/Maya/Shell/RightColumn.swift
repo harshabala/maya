@@ -310,7 +310,7 @@ struct AskColumn: View {
             RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous)
                 .strokeBorder(focused ? palette.lotus.opacity(0.55) : palette.hairlineStrong, lineWidth: 1)
         )
-        .animation(MayaMotion.hover, value: focused)
+        .animation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion), value: focused)
         .padding(MayaSpace.s12)
     }
 

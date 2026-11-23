@@ -84,8 +84,15 @@ struct LiveDataView: View {
                 .padding(.horizontal, MayaSpace.s12)
                 .frame(width: 260, height: 28)
                 .mayaControlChrome()
-                SegmentedPill(["ALL", "RX", "TX"], selection: $model.liveDataDirectionFilter) { $0 == "ALL" ? "All" : $0 }
-                    .frame(width: 150)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("Direction in the recording")
+                        .font(MayaType.legend)
+                        .foregroundStyle(palette.faint)
+                    SegmentedPill(RecordingDirection.options, selection: $model.liveDataDirectionFilter, title: RecordingDirection.label)
+                        .frame(width: 292)
+                        .help(RecordingDirection.help)
+                        .accessibilityLabel("Direction in the recording")
+                }
             }
             content(frames, palette)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -155,12 +162,13 @@ private struct FrameTable: View {
                     .foregroundStyle(palette.text)
             }
             .width(min: 180, ideal: 240)
-            TableColumn("Dir") { row in
-                Text(row.direction.uppercased())
+            TableColumn("In recording") { row in
+                Text(RecordingDirection.label(row.direction))
                     .font(MayaType.code)
                     .foregroundStyle(palette.faint)
+                    .help(RecordingDirection.help)
             }
-            .width(min: 36, ideal: 44)
+            .width(min: 88, ideal: 110)
         }
         .scrollContentBackground(.hidden)
         .background(palette.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous))

@@ -22,10 +22,35 @@ private func signal(
 
 private let evidence = ObservabilityEvidence(frameIndex: 3, timestampNs: 10, canId: "0x086", dataHex: "01")
 
-@Test func planeChromeNamesTheStageAndTheSentCountOnlyWhenTheMapWasRead() {
+@Test func recordingDirectionNamesTheFileNotATransmit() {
+    #expect(RecordingDirection.options == ["ALL", "RX", "TX"])
+    #expect(RecordingDirection.label("ALL") == "All")
+    #expect(RecordingDirection.label("RX") == "Recorded RX")
+    #expect(RecordingDirection.label("TX") == "Recorded TX")
+    #expect(RecordingDirection.help.contains("recording"))
+    #expect(!RecordingDirection.label("TX").localizedCaseInsensitiveContains("sent"))
+}
+
+@Test func verifiedAndUnverifiedDoNotShareWatch() {
+    #expect(VerificationTone.mark("verified") == .ok)
+    #expect(VerificationTone.mark("unverified") == .info)
+    #expect(VerificationTone.mark("verified") != VerificationTone.mark("unverified"))
+    #expect(VerificationTone.mark("verified") != .watch)
+    #expect(VerificationTone.mark("unverified") != .watch)
+}
+
+@Test func openingDiagnosticsDoesNotStartASession() {
+    #expect(DiagnosticsPresentation.startsSessionOnAppear == false)
+}
+
+@Test func planeChromeNamesTheStageAndTheNotReceivedCountOnlyWhenTheMapWasRead() {
     let unread = PlaneChrome(map: nil)
     #expect(unread.stage == "Stage not read")
-    #expect(unread.framesSent == "Frames sent: not read")
+    #expect(unread.framesSent == "Not received: not read")
+    #expect(!unread.framesSent.localizedCaseInsensitiveContains("sent"))
+    #expect(!unread.framesSentHelp.localizedCaseInsensitiveContains("sent"))
+    #expect(PlaneChrome.notReceivedTone == "info")
+    #expect(PlaneChrome.notReceivedTone != "ok")
 
     let map = ObservabilityMap(
         stage: ObservabilityStage(number: 1, key: "simulated", name: "Simulated", summary: "Nothing reaches the car."),
@@ -36,7 +61,9 @@ private let evidence = ObservabilityEvidence(frameIndex: 3, timestampNs: 10, can
     )
     let read = PlaneChrome(map: map)
     #expect(read.stage == "Stage 1, Simulated")
-    #expect(read.framesSent == "Frames sent: 0")
+    #expect(read.framesSent == "Not received: 0")
+    #expect(read.framesSentHelp.contains("did not receive"))
+    #expect(!read.framesSent.localizedCaseInsensitiveContains("sent"))
     #expect(read.stageHelp == "Nothing reaches the car.")
 }
 

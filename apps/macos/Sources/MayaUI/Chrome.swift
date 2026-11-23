@@ -50,6 +50,7 @@ struct HoverWash: ViewModifier {
     @State private var hovering = false
     @State private var cursorPushed = false
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let palette = MayaPalette(colorScheme)
@@ -58,7 +59,7 @@ struct HoverWash: ViewModifier {
                 hovering ? palette.wash : Color.clear,
                 in: RoundedRectangle(cornerRadius: radius, style: .continuous)
             )
-            .animation(MayaMotion.hover, value: hovering)
+            .animation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion), value: hovering)
             .onHover { inside in
                 hovering = inside
                 setCursor(inside)
@@ -98,6 +99,7 @@ public extension View {
 public struct QuietButtonStyle: ButtonStyle {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init() {}
 
@@ -111,8 +113,8 @@ public struct QuietButtonStyle: ButtonStyle {
             .padding(.vertical, 5)
             .background(configuration.isPressed ? palette.hover : palette.raised.opacity(isEnabled ? 1 : 0.5), in: shape)
             .overlay(shape.strokeBorder(palette.hairline, lineWidth: 1))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(MayaMotion.hover, value: configuration.isPressed)
+            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.97 : 1))
+            .animation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }
 
@@ -120,6 +122,7 @@ public struct QuietButtonStyle: ButtonStyle {
 public struct LotusButtonStyle: ButtonStyle {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init() {}
 
@@ -133,8 +136,8 @@ public struct LotusButtonStyle: ButtonStyle {
             .padding(.vertical, 5)
             .background(configuration.isPressed ? palette.lotus.opacity(0.2) : palette.lotusSoft, in: shape)
             .overlay(shape.strokeBorder(palette.lotus.opacity(isEnabled ? 0.45 : 0.15), lineWidth: 1))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(MayaMotion.hover, value: configuration.isPressed)
+            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.97 : 1))
+            .animation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }
 

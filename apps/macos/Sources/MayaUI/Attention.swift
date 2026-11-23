@@ -65,11 +65,13 @@ public extension View {
 /// A plain button that confirms a press: scale 0.97 over 150 ms, matching the
 /// Quiet and Lotus styles. For bespoke buttons that draw their own chrome.
 public struct PressableButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(MayaMotion.hover, value: configuration.isPressed)
+            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.97 : 1))
+            .animation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }

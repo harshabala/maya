@@ -31,7 +31,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .animation(MayaMotion.fade, value: model.palettePresented)
+        .animation(MayaMotion.choose(MayaMotion.palette, reduceMotion: reduceMotion), value: model.palettePresented)
         // The Inspector opens however it is triggered: a click on any value, ⌥⌘I, Ask.
         .animation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion), value: model.rightColumnVisible)
         .background(palette.background.ignoresSafeArea())

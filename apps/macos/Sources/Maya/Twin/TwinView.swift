@@ -110,7 +110,10 @@ private struct PlanCard: View {
                         StatusCapsule("Synthetic stand-in channel", color: MayaPalette.info).fixedSize()
                             .help(plan.syntheticNote)
                     }
-                    StatusCapsule(plan.verification == "verified" ? "Verified" : "Unverified", color: MayaPalette.watch).fixedSize()
+                    StatusCapsule(
+                        plan.verification == "verified" ? "Verified" : "Unverified",
+                        color: verificationColor(plan.verification)
+                    ).fixedSize()
                 }
                 HStack(alignment: .top, spacing: MayaSpace.s32) {
                     fact("Current value", plan.value(plan.current), palette)
@@ -142,6 +145,15 @@ private struct PlanCard: View {
                 }
             }
             .padding(MayaSpace.s20)
+        }
+    }
+
+    private func verificationColor(_ verification: String) -> Color {
+        switch VerificationTone.mark(verification) {
+        case .ok: return MayaPalette.ok
+        case .watch: return MayaPalette.watch
+        case .fault: return MayaPalette.fault
+        case .info: return MayaPalette.info
         }
     }
 

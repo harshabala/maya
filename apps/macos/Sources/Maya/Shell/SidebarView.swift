@@ -86,7 +86,6 @@ struct SidebarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .focusEffectDisabled()
         .mayaHover()
         .accessibilityLabel(item.displayLabel)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -123,7 +122,6 @@ struct SidebarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .focusEffectDisabled()
         .padding(MayaSpace.s12)
         .accessibilityElement(children: .combine)
     }

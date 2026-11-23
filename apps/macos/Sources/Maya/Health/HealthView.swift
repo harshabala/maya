@@ -109,7 +109,6 @@ struct HealthView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .focusEffectDisabled()
                 .mayaHover()
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }

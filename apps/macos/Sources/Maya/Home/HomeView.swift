@@ -38,6 +38,7 @@ struct HomeView: View {
 struct GreetingBand: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
@@ -56,7 +57,7 @@ struct GreetingBand: View {
                     .frame(maxWidth: 640, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.opacity)
-                    .animation(MayaMotion.fade, value: model.statusLine)
+                    .animation(MayaMotion.choose(MayaMotion.fade, reduceMotion: reduceMotion), value: model.statusLine)
             }
         }
         .accessibilityElement(children: .combine)
@@ -207,7 +208,6 @@ struct VehicleSection: View {
                         .foregroundStyle(model.nicknameReading.isAvailable ? palette.text : palette.muted)
                 }
                 .buttonStyle(.plain)
-                .focusEffectDisabled()
                 if let line = identityLine {
                     Text(line)
                         .font(MayaType.body)

@@ -157,6 +157,8 @@ public final class AppModel {
     public var sessionBitrate: Reading = .unavailable("Bitrate is not in the session config", unit: "kbps")
     /// Last path component of the loaded fixture. Nil until a replay is loaded.
     public var loadedFixtureName: String?
+    /// True when the loaded file is a shipped synthetic fixture, not a capture from this car.
+    public private(set) var loadedFixtureSynthetic = false
     public var moduleMap: ModuleMap?
     /// Selected vehicle from `vehicle.get_profile`. Nil until the core answers.
     public private(set) var vehicle: VehicleRecord?
@@ -327,7 +329,10 @@ public final class AppModel {
             let ids = distinctIdsCount
             let frameWord = frames.count == 1 ? "frame" : "frames"
             let idWord = ids == 1 ? "ID" : "IDs"
-            return "I'm listening to a replay of \(name): \(frames.count) \(frameWord) from \(ids) \(idWord). I can't decode signals until I have a signal pack."
+            let source = syntheticReplay
+                ? "a synthetic replay of \(name), not from this car"
+                : "a replay of \(name)"
+            return "I'm listening to \(source): \(frames.count) \(frameWord) from \(ids) \(idWord). I can't decode signals until I have a signal pack."
         }
     }
 
@@ -362,6 +367,27 @@ public final class AppModel {
             if let loadedFixtureName { return "Replay of \(loadedFixtureName)" }
             return "Not connected"
         }
+    }
+
+    /// A shipped fixture is synthetic. The status must say so, and that it is not this car.
+    public var syntheticReplay: Bool {
+        guard let name = loadedFixtureName else { return false }
+        return loadedFixtureSynthetic || ReplaySource.isSyntheticFixture(name)
+    }
+
+    /// Toolbar and connection capsule. Neutral, not Maya's voice.
+    public var sourceStatus: String {
+        guard let name = loadedFixtureName else { return connectionPillLabel }
+        if syntheticReplay {
+            return "Synthetic replay of \(name), not from this car"
+        }
+        return "Replay of \(name)"
+    }
+
+    /// Footer source. Shorter than the capsule, still names a synthetic file.
+    public var footerSource: String {
+        guard let name = loadedFixtureName else { return connectionPillLabel }
+        return syntheticReplay ? "\(name), synthetic, not this car" : name
     }
 
     public var nicknameReading: Reading { profileText(vehicle?.nickname) }
@@ -446,6 +472,18 @@ public final class AppModel {
             source: ReadingSource(definition: "vehicle.get_profile"),
             state: .inactive
         )
+    }
+
+    /// Lists Stage 1 scenarios. Does not start a simulated session.
+    public func refreshDiagScenarios() async {
+        let core = self.core
+        do {
+            let list = try await Task.detached { try core.diagScenarios() }.value
+            diagScenarios = list.scenarios
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+        }
     }
 
     /// Runs one simulated diagnostic session in the core. It cannot reach the car.
@@ -618,6 +656,7 @@ public final class AppModel {
         frames = []
         frameCount = 0
         loadedFixtureName = nil
+        loadedFixtureSynthetic = false
         sessionBitrateBps = nil
         connection = .adapterDisconnected
         recomputeTrafficReadings()
@@ -664,7 +703,8 @@ public final class AppModel {
                 status: status,
                 views: views,
                 name: URL(fileURLWithPath: path).lastPathComponent,
-                bitrateBps: bitrate.flatMap { $0 > 0 ? UInt64($0) : nil }
+                bitrateBps: bitrate.flatMap { $0 > 0 ? UInt64($0) : nil },
+                sourcePath: path
             )
             await refresh()
             await refreshObservability()
@@ -674,7 +714,7 @@ public final class AppModel {
         }
     }
 
-    public func applyReplay(status: CaptureStatus, views: [FrameView], name: String, bitrateBps: UInt64? = nil) {
+    public func applyReplay(status: CaptureStatus, views: [FrameView], name: String, bitrateBps: UInt64? = nil, sourcePath: String? = nil) {
         frameCount = status.frameCount
         frames = views.enumerated().map { index, frame in
             FrameRow(
@@ -690,6 +730,7 @@ public final class AppModel {
         connectedSubtitle = "Replay"
         lastSessionSummary = "Replay \(name): \(status.frameCount) RX frames • listen-only"
         loadedFixtureName = name
+        loadedFixtureSynthetic = ReplaySource.isSyntheticFixture(sourcePath ?? name) || ReplaySource.isSyntheticFixture(name)
         sessionBitrateBps = bitrateBps
         let frameWord = status.frameCount == 1 ? "frame" : "frames"
         // One event per replay. The core also logs it as a session, but nothing was

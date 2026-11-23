@@ -54,7 +54,7 @@ struct MainCanvas: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(MayaMotion.nav, value: model.selection)
+            .animation(MayaMotion.choose(MayaMotion.nav, reduceMotion: reduceMotion), value: model.selection)
             .animation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion), value: model.showsFloatingAskBar)
             .animation(MayaMotion.fade, value: model.coreOffline)
             .animation(MayaMotion.fade, value: model.showsNotConnected)

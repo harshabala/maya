@@ -86,6 +86,19 @@ struct CoreClientTests {
         #expect(profile.transmission?.isEmpty == false)
     }
 
+    @Test func listingScenariosDoesNotStartASession() async throws {
+        let (client, dir) = try startedClient()
+        defer { client.shutdown(); try? FileManager.default.removeItem(at: dir) }
+        let model = await AppModel(core: client)
+        await model.refreshDiagScenarios()
+        let report = await model.diagReport
+        let runs = await model.diagRunCount
+        let scenarios = await model.diagScenarios
+        #expect(report == nil)
+        #expect(runs == 0)
+        #expect(scenarios.count == 8)
+    }
+
     @Test func diagnosticsLabRunsOnlyAgainstTheSimulator() throws {
         let (client, dir) = try startedClient()
         defer { client.shutdown(); try? FileManager.default.removeItem(at: dir) }

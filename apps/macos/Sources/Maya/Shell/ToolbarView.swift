@@ -30,7 +30,7 @@ struct ShellToolbar: ToolbarContent {
                 .fill(color)
                 .frame(width: 6, height: 6)
                 .shadow(color: color.opacity(0.7), radius: 3)
-            Text(replay.map { "Replay of \($0)" } ?? model.connectionPillLabel)
+            Text(model.sourceStatus)
                 .font(MayaType.caption)
                 .foregroundStyle(replay != nil ? color : palette.muted)
                 .lineLimit(1)

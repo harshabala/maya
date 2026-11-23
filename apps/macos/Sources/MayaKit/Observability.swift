@@ -174,7 +174,7 @@ public struct ObservabilityMap: Decodable, Equatable, Sendable {
 
     public var honestyViolations: [String] { signals.flatMap(\.honestyViolations) }
 
-    /// Stage and transmit lines for the always-on footer. A missing map stays unread;
+    /// Stage and not-received lines for the always-on footer. A missing map stays unread;
     /// it never becomes Stage 1 or zero frames.
     public var planeChrome: PlaneChrome { PlaneChrome(map: self) }
 
@@ -183,9 +183,13 @@ public struct ObservabilityMap: Decodable, Equatable, Sendable {
     }
 }
 
-/// What the footer may say about the open stage and frames Maya sent.
-/// Words only. A number appears only when `observability.get_map` supplied it.
+/// What the footer may say about the open stage and frames in the capture that
+/// Maya did not receive. Words only. A number appears only when
+/// `observability.get_map` supplied it. This is not a transmit count.
 public struct PlaneChrome: Equatable, Sendable {
+    /// The not-received count is not a healthy transmit, so it is never Ok.
+    public static let notReceivedTone = "info"
+
     public var stage: String
     public var stageHelp: String
     public var framesSent: String
@@ -195,13 +199,13 @@ public struct PlaneChrome: Equatable, Sendable {
         guard let map else {
             stage = "Stage not read"
             stageHelp = "Maya has not read the open stage from its service."
-            framesSent = "Frames sent: not read"
-            framesSentHelp = "Maya has not counted frames it sent. Not read is not zero."
+            framesSent = "Not received: not read"
+            framesSentHelp = "Maya has not counted frames in the capture that it did not receive. Not read is not zero."
             return
         }
         stage = "Stage \(map.stage.number), \(map.stage.name)"
         stageHelp = map.stage.summary
-        framesSent = "Frames sent: \(map.framesSent)"
+        framesSent = "Not received: \(map.framesSent)"
         framesSentHelp = "Frames in the capture that Maya did not receive. Counted from the capture, not assumed."
     }
 }

@@ -7,6 +7,7 @@ import SwiftUI
 struct AskBar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -37,7 +38,7 @@ struct AskBar: View {
             )
         )
         .shadow(color: focused ? palette.lotus.opacity(0.18) : .black.opacity(colorScheme == .dark ? 0.4 : 0.08), radius: focused ? 14 : 18, y: 6)
-        .animation(MayaMotion.hover, value: focused)
+        .animation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion), value: focused)
         .padding(.bottom, MayaSpace.s16)
         .frame(maxWidth: .infinity)
     }
@@ -54,6 +55,7 @@ struct SendButton: View {
     var enabled: Bool
     var action: () -> Void
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
@@ -68,6 +70,6 @@ struct SendButton: View {
         .buttonStyle(PressableButtonStyle())
         .disabled(!enabled)
         .accessibilityLabel("Send")
-        .animation(MayaMotion.hover, value: enabled)
+        .animation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion), value: enabled)
     }
 }

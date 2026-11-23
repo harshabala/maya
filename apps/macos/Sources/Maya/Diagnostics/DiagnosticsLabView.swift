@@ -36,7 +36,9 @@ struct DiagnosticsLabView: View {
                             .id(model.diagRunCount)
                             EvidenceTimeline(report: report)
                         } else if model.isConnected {
-                            SkeletonBlock(height: 120, radius: MayaRadius.card)
+                            Card {
+                                EmptyState(reason: "No simulated session yet. Choose a scenario. Maya does not start one until you ask.")
+                            }
                         } else {
                             Card { EmptyState(reason: "Maya's service is not running, so there is nothing to simulate.") }
                         }
@@ -52,8 +54,11 @@ struct DiagnosticsLabView: View {
         .animation(MayaMotion.fade, value: model.diagReport)
         .animation(MayaMotion.fade, value: model.diagShowsDryRun)
         .task(id: model.isConnected) {
-            if model.isConnected, model.diagReport == nil {
+            guard model.isConnected else { return }
+            if DiagnosticsPresentation.startsSessionOnAppear, model.diagReport == nil {
                 await model.runDiagnostics()
+            } else {
+                await model.refreshDiagScenarios()
             }
         }
     }
@@ -91,7 +96,7 @@ private struct ScenarioBar: View {
                 .font(MayaType.caption)
                 .foregroundStyle(palette.faint)
             FlowChips(items: model.diagScenarios) { scenario in
-                let selected = model.diagSelectedScenario == scenario.key
+                let selected = model.diagSelectedScenario == scenario.key && (model.diagReport != nil || model.diagRunning)
                 Button {
                     Task { await model.runDiagnostics(scenario.key) }
                 } label: {
@@ -114,7 +119,6 @@ private struct ScenarioBar: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(PressableButtonStyle())
-                .focusEffectDisabled()
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }

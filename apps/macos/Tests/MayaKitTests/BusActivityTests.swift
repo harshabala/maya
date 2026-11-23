@@ -68,7 +68,16 @@ private func frame(_ id: Int, _ ts: UInt64, _ arb: String) -> FrameRow {
     #expect(model.statusLine.contains("not connected to a car or a recording"))
     model.loadedFixtureName = "mqb-idle.jsonl"
     model.frames = [frame(0, 0, "0x100"), frame(1, 1, "0x200")]
-    #expect(model.statusLine == "I'm listening to a replay of mqb-idle.jsonl: 2 frames from 2 IDs. I can't decode signals until I have a signal pack.")
+    #expect(model.statusLine == "I'm listening to a synthetic replay of mqb-idle.jsonl, not from this car: 2 frames from 2 IDs. I can't decode signals until I have a signal pack.")
+    #expect(model.statusLine.contains("synthetic"))
+    #expect(model.statusLine.contains("not from this car"))
+    #expect(model.sourceStatus == "Synthetic replay of mqb-idle.jsonl, not from this car")
+    #expect(model.footerSource.contains("synthetic"))
+    #expect(model.footerSource.contains("not this car"))
+    model.loadedFixtureName = "drive.jsonl"
+    #expect(!model.statusLine.contains("synthetic"))
+    #expect(model.statusLine.contains("replay of drive.jsonl"))
+    model.loadedFixtureName = "mqb-idle.jsonl"
     model.frames = [frame(0, 0, "0x100")]
     #expect(model.statusLine.contains("1 frame from 1 ID."))
 }
