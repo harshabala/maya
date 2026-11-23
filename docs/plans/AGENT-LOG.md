@@ -2,6 +2,16 @@
 
 The coordinator reads this. Newest entry last.
 
+## 2026-11-23, Grok (grok-4.7)
+
+Workstream: Impeccable honesty and motion fixes (not a scoring point)
+Done: The observability count is labelled "Not received", in Info, never Ok. It is frames in the capture that Maya did not receive, not a transmit count. The CAN monitor keeps the RX/TX filter and names both as direction in the recording. The auto-loaded fixture stays; Home, the toolbar, and the footer say a shipped fixture is synthetic and not from this car. Opening Diagnostics lists scenarios and does not start a simulated session. Keyboard focus rings are restored on the sidebar, Health, Diagnostics, Observability, and Home. Nav, palette, greeting, Ask focus, and hover go through MayaMotion, so Reduce Motion gets the short fade. Verified is Ok and Unverified is Info. They no longer share Watch.
+Verified: RED: swift test --filter planeChromeNamesTheStageAndTheNotReceivedCountOnlyWhenTheMapWasRead failed to compile because RecordingDirection, VerificationTone, DiagnosticsPresentation, and PlaneChrome.notReceivedTone were not in scope. GREEN: that filter plus statusLineOnlyStatesWhatTheModelHolds, recordingDirectionNamesTheFileNotATransmit, verifiedAndUnverifiedDoNotShareWatch, openingDiagnosticsDoesNotStartASession, and listingScenariosDoesNotStartASession passed (6 tests, 0 failed). Then ./scripts/verify.sh exited 0. Rust: 224 passed, 0 failed (daemon 49, policy tripwire 12, insight 13). Transmit feature rejected at compile time. cargo deny advisories ok. Phase 1 smoke passed. Swift: MayaUI 4 passed, MayaKit 91 passed, 0 failed. check_no_literals OK. The transmit tripwire, dependency allowlist, and scripts/check_no_literals.sh were not weakened. No transmit path was added.
+Commits: f9a3f99881e8188c533e5915118494ba5e446797
+Not verified: no screen was viewed. Snapshots were not captured.
+Needs the owner: none for this step. The Diagnostics lab summary still says "Frames sent" for frames the simulated session exchanged. That cell is not the green observability count, and the screen already says the session cannot reach the car. Left as the lab's own count. The app still loads mqb-idle.jsonl on launch, so the empty state still does not appear until that load is removed; the status now says the file is synthetic and not from this car. The fixture was not removed.
+Plan score: about 5 -> about 5. These fixes are not a scoring point.
+
 ## 2026-11-18, Grok (grok-4.7)
 
 Workstream: 9 Feel (always-on stage and transmit counter only; not a scoring point)
