@@ -1,0 +1,86 @@
+{
+ "product": "Maya",
+ "slug": "maya",
+ "roles": {
+  "bg": "MayaPalette.background",
+  "surface": "MayaPalette.surface",
+  "ink": "MayaPalette.ink",
+  "muted": "MayaPalette.muted",
+  "accent": "MayaPalette.lotus",
+  "border": "MayaPalette.hairlineStrong",
+  "danger": "MayaPalette.fault",
+  "success": "MayaPalette.ok"
+ },
+ "screens": [
+  {
+   "title": "Home",
+   "path": "docs/agents/screenshots/maya-voice/home.png"
+  },
+  {
+   "title": "Home (light)",
+   "path": "docs/agents/screenshots/maya-voice/home-light.png"
+  },
+  {
+   "title": "Ask",
+   "path": "docs/agents/screenshots/maya-voice/ask.png"
+  },
+  {
+   "title": "Faults",
+   "path": "docs/agents/screenshots/maya-voice/faults.png"
+  },
+  {
+   "title": "Live data",
+   "path": "docs/agents/screenshots/p0-shell/live.png"
+  },
+  {
+   "title": "Health",
+   "path": "docs/agents/screenshots/p0-shell/health.png"
+  },
+  {
+   "title": "Modules",
+   "path": "docs/agents/screenshots/p0-shell/modules.png"
+  },
+  {
+   "title": "Trips",
+   "path": "docs/agents/screenshots/p0-shell/trips.png"
+  },
+  {
+   "title": "Settings",
+   "path": "docs/agents/screenshots/p0-home-monitor/settings.png"
+  },
+  {
+   "title": "Inspector",
+   "path": "docs/agents/screenshots/p0-shell/inspector-live-key.png"
+  },
+  {
+   "title": "Design-system gallery",
+   "path": "docs/agents/screenshots/p0-design-system/gallery.png"
+  },
+  {
+   "title": "Command palette",
+   "path": "docs/agents/screenshots/p0-shell/palette.png"
+  }
+ ],
+ "states": [
+  {
+   "title": "Core offline",
+   "path": "docs/agents/screenshots/p0-home-monitor/core-offline.png"
+  },
+  {
+   "title": "Disconnected overview",
+   "path": "docs/agents/screenshots/p0-honesty/disconnected-overview.png"
+  },
+  {
+   "title": "Replay overview",
+   "path": "docs/agents/screenshots/p0-honesty/replay-overview.png"
+  },
+  {
+   "title": "Inspector unavailable",
+   "path": "docs/agents/screenshots/p0-shell/inspector-unavailable.png"
+  },
+  {
+   "title": "Diagnostics: endless pending",
+   "path": "docs/agents/screenshots/diagnostics-lab/endless-pending.png"
+  }
+ ]
+}
