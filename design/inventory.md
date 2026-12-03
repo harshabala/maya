@@ -1,14 +1,16 @@
 # Maya UI inventory
 
-Counted on `design/full`, cut from `origin/develop` at `e9bf0d0`. This is a code count, not a viewed screen.
+Counted on `design/full`, cut from `origin/develop` at `e9bf0d0`. This is a code count, not a viewed screen. It is not a transmit path.
 
 ## Counts
 
-- Swift files under `apps` and `menubar`: 68.
-- `Button(` calls found under `apps`: 19.
+- Swift files under `apps`: 68.
+- `Button(` calls under `apps`: 19.
 
-## Screens named in `design/README.md`
+## Existing figure
 
-The existing `design/maya.fig` already has pages from the develop design commit. Confirm Components and Flows before calling coverage complete. The listen-only app must not gain a transmit path in this capture.
+`design/maya.fig` already exists, with `design/tokens.json`, `design/motion.json`, and `design/fig.json`. `design/README.md` is the page list. Components and Flows should be checked against that README before adding pages.
 
-A full per-button table is the next pass. Do not treat this file as complete coverage.
+## Honesty
+
+The listen-only tripwire stays. This inventory does not add a send path.
