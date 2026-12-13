@@ -32,9 +32,11 @@ Format: Keep a Changelog. Versioning: SemVer (workspace version in `core/Cargo.t
 - SLCAN parser could panic on non-ASCII input; IDs and logged frames are now validated.
 - Poisoned locks no longer abort the daemon; panic hook withholds payloads.
 - Clippy (1.94) and rustfmt clean.
+- Clippy 1.100 `explicit_counter_loop` in the simulator's flow-control replay.
+- Upgraded tokio to 1.54.2 (RUSTSEC-2026-0386), rustix to 1.1.6 (RUSTSEC-2026-0486) and pin-project-lite to 0.2.19 (0.2.17 was yanked); the tokio advisory is no longer ignored in `deny.toml`.
 
 ### Changed
-- Declared MSRV corrected to 1.88 (dependencies require it).
+- MSRV raised to 1.89: every rusqlite release from 0.41 (needed for RUSTSEC-2026-0459) requires rustc 1.89.
 
 ## [0.1.0]
 - Phase 0-2 observer foundations: SLCAN listen-only capture, simulator, SQLite storage, knowledge packs, JSON-RPC daemon, SwiftUI shell.
