@@ -5,10 +5,7 @@ all-features = false
 [advisories]
 version = 2
 yanked = "deny"
-ignore = [
-    # tokio AsyncFd I/O safety advisory (not used in maya)
-    "RUSTSEC-2026-0386",
-]
+ignore = []
 
 [licenses]
 version = 2
