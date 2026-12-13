@@ -34,6 +34,7 @@ Format: Keep a Changelog. Versioning: SemVer (workspace version in `core/Cargo.t
 - Clippy (1.94) and rustfmt clean.
 - Clippy 1.100 `explicit_counter_loop` in the simulator's flow-control replay.
 - Upgraded tokio to 1.54.2 (RUSTSEC-2026-0386), rustix to 1.1.6 (RUSTSEC-2026-0486) and pin-project-lite to 0.2.19 (0.2.17 was yanked); the tokio advisory is no longer ignored in `deny.toml`.
+- Upgraded serde_json to 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659) and serde to 1.0.230 (1.0.229 was yanked).
 
 ### Changed
 - MSRV raised to 1.89: every rusqlite release from 0.41 (needed for RUSTSEC-2026-0459) requires rustc 1.89.
