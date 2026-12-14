@@ -18,7 +18,7 @@ edition = "2021"
 license = "MIT"
 publish = false
 version = "0.1.0"
-rust-version = "1.88"
+rust-version = "1.89"
 
 [workspace.dependencies]
 rusqlite = { version = "0.41", features = ["bundled"] }

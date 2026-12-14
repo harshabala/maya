@@ -257,10 +257,8 @@ impl DiagTransport for SimBus {
         self.sent.push((self.now_ms, can_id, frame));
         if isotp::is_flow_control(&frame) {
             if let Some((response_id, rest, _)) = self.held.remove(&can_id) {
-                let mut t = self.now_ms + 1;
-                for f in rest {
+                for (t, f) in (self.now_ms + 1..).zip(rest) {
                     self.schedule(t, response_id, f);
-                    t += 1;
                 }
             }
             return Ok(());

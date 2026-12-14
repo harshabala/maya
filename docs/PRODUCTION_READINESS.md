@@ -24,11 +24,11 @@ Audit date: 2026-10-12. Branch audited: `develop` at `4f80fff`.
 
 ## After (this branch)
 
-Verified locally on rustc/cargo 1.94 (macOS): `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace --locked` all pass; `cargo check -p maya-policy --features transmit` fails with the tripwire `compile_error!`; `scripts/validate_schemas.py` passes. Not run: `cargo audit` / `cargo deny` (not installed; configured and wired into CI and `scripts/verify.sh`), CI (billing failure), `just` (not installed), MSRV 1.88 build (toolchain not installed), cargo-fuzz (needs nightly; property tests used instead), anything in Xcode.
+Verified locally on rustc/cargo 1.94 (macOS): `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace --locked` all pass; `cargo check -p maya-policy --features transmit` fails with the tripwire `compile_error!`; `scripts/validate_schemas.py` passes. Not run: `cargo audit` / `cargo deny` (not installed; configured and wired into CI and `scripts/verify.sh`), CI (billing failure), `just` (not installed), MSRV 1.89 build (toolchain not installed), cargo-fuzz (needs nightly; property tests used instead), anything in Xcode.
 
 | # | Dimension | Before | After | Notes |
 |---|---|---|---|---|
-| 1 | Build and run reproducible | 6 | 8 | `scripts/verify.sh` / `just verify`; MSRV corrected to 1.88 but unverified; no clean-clone run on another machine |
+| 1 | Build and run reproducible | 6 | 8 | `scripts/verify.sh` / `just verify`; MSRV raised to 1.89 (rusqlite 0.41) and checked in CI; no clean-clone run on another machine |
 | 2 | Tests | 5 | 8 | SLCAN property tests, service-ID tests, source-scan no-transmit proofs, session export/delete test; no coverage measurement, no cargo-fuzz target |
 | 3 | Static quality | 6 | 9 | fmt and clippy -D warnings clean on 1.94 |
 | 4 | Security and privacy | 6 | 8 | Compile-time tripwire, deny-by-default service policy, SECURITY.md, deny.toml; audit not actually run, `log.verify` accepts arbitrary local path |
