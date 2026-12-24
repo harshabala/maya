@@ -30,9 +30,14 @@ pub enum DriftKind {
     ClutchCreep,
     /// A longer warm-up.
     LongerWarmup,
+    /// The coolant sensor reading lower and lower while the engine stays as warm as ever.
+    CoolantSensorAgeing,
+    /// Air leaking in after the throttle: fuel trim and manifold pressure rise together.
+    InletAirLeak,
 }
 
 impl DriftKind {
+    /// The drifts of a single signal.
     pub const ALL: [DriftKind; 3] = [
         DriftKind::FuelTrimRise,
         DriftKind::ClutchCreep,
@@ -45,6 +50,8 @@ impl DriftKind {
             DriftKind::FuelTrimRise => "long_term_fuel_trim",
             DriftKind::ClutchCreep => "clutch_engagement_point",
             DriftKind::LongerWarmup => "warmup_duration_s",
+            DriftKind::CoolantSensorAgeing => "coolant_temperature",
+            DriftKind::InletAirLeak => "long_term_fuel_trim",
         }
     }
 }
@@ -61,12 +68,15 @@ pub struct Drift {
 
 impl Drift {
     /// Magnitudes the detection bound in the tests is stated for: fuel trim +0.25 %/trip,
-    /// clutch point +6 rpm/trip, warm-up +12 s/trip.
+    /// clutch point +6 rpm/trip, warm-up +12 s/trip. The two slow ones take months: coolant
+    /// sensor -0.03 degrees/trip, air leak +0.03 %/trip of fuel trim.
     pub fn standard(kind: DriftKind, onset: u32) -> Self {
         let per_trip = match kind {
             DriftKind::FuelTrimRise => 0.25,
             DriftKind::ClutchCreep => 6.0,
             DriftKind::LongerWarmup => 12.0,
+            DriftKind::CoolantSensorAgeing => -0.03,
+            DriftKind::InletAirLeak => 0.03,
         };
         Drift {
             kind,
@@ -89,6 +99,9 @@ const TRIP_SECONDS: u32 = 1300;
 
 /// `trips` consecutive drives (ids 0..trips) at 1 Hz. Each trip: a cold start, a drive with
 /// one stop, and a warm idle at the end. With no drifts the series are stationary.
+///
+/// `coolant_temperature` is what the sensor says. `radiator_outlet_temperature` follows the
+/// real coolant, so an ageing sensor leaves it alone.
 pub fn generate(seed: u64, trips: u32, drifts: &[Drift]) -> Vec<Trip> {
     let mut rng = Rng(seed.wrapping_mul(0xD134_2543_DE82_EF95).wrapping_add(1));
     (0..trips)
@@ -103,12 +116,21 @@ pub fn generate(seed: u64, trips: u32, drifts: &[Drift]) -> Vec<Trip> {
             let warm_up_s = 420.0 + rng.normal(10.0) + add(DriftKind::LongerWarmup);
             let trim_offset = rng.normal(0.3);
             let clutch_offset = rng.normal(8.0);
+            // A separate stream, so these signals do not change the numbers drawn for the rest.
+            let mut extra =
+                Rng(seed.rotate_left(32) ^ u64::from(id).wrapping_mul(0xA076_1D64_78BD_642F));
+            let coolant_offset = extra.normal(0.5);
+            let sensor_error = add(DriftKind::CoolantSensorAgeing);
+            let leak = add(DriftKind::InletAirLeak);
+            let radiator_offset = extra.normal(0.9);
+            let manifold_offset = extra.normal(0.4);
             let mut trip = Trip {
                 id,
                 ..Trip::default()
             };
             let (mut coolant, mut rpm, mut speed) = (vec![], vec![], vec![]);
             let (mut trim, mut clutch) = (vec![], vec![]);
+            let (mut radiator, mut manifold) = (vec![], vec![]);
             for s in 0..TRIP_SECONDS {
                 let t = f64::from(s);
                 let driving = (60..1000).contains(&s) && !(600..660).contains(&s);
@@ -121,14 +143,28 @@ pub fn generate(seed: u64, trips: u32, drifts: &[Drift]) -> Vec<Trip> {
                 } else {
                     850.0 + rng.normal(20.0)
                 };
-                coolant.push(Point { t, v: c });
+                coolant.push(Point {
+                    t,
+                    v: c + coolant_offset + sensor_error,
+                });
                 speed.push(Point { t, v });
                 rpm.push(Point { t, v: r });
                 trim.push(Point {
                     t,
-                    v: 1.5 + trim_offset + rng.normal(0.4) + add(DriftKind::FuelTrimRise),
+                    v: 1.5 + trim_offset + rng.normal(0.4) + add(DriftKind::FuelTrimRise) + leak,
                 });
                 if s % 10 == 0 {
+                    // The thermostat holds the radiator cool until the engine is nearly warm.
+                    let open = ((c - 80.0) / 8.0).clamp(0.0, 1.0);
+                    radiator.push(Point {
+                        t,
+                        v: 24.0 + 36.0 * open + radiator_offset + extra.normal(0.8),
+                    });
+                    let pressure = if driving { 60.0 } else { 34.0 };
+                    manifold.push(Point {
+                        t,
+                        v: pressure + manifold_offset + leak * 1.5 + extra.normal(0.6),
+                    });
                     clutch.push(Point {
                         t,
                         v: 1050.0 + clutch_offset + rng.normal(15.0) + add(DriftKind::ClutchCreep),
@@ -141,6 +177,10 @@ pub fn generate(seed: u64, trips: u32, drifts: &[Drift]) -> Vec<Trip> {
             trip.signals.insert("long_term_fuel_trim".into(), trim);
             trip.signals
                 .insert("clutch_engagement_point".into(), clutch);
+            trip.signals
+                .insert("radiator_outlet_temperature".into(), radiator);
+            trip.signals
+                .insert("intake_manifold_pressure".into(), manifold);
             trip.metrics.insert("warmup_duration_s".into(), warm_up_s);
             trip
         })

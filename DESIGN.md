@@ -164,7 +164,7 @@ A warm, near-monochrome cabin with a single gold accent and four state colours t
 ### Neutral
 - **Piano Black** (`{colors.piano-black}`): the window floor, behind everything.
 - **Cabin Shadow** (`{colors.cabin-shadow}`): the sidebar and right column, one step off the floor.
-- **Walnut** (`{colors.walnut}`): the one raised object on a page (Home's bus instrument, a Diagnostics step, the selected Health system). Taken from the L&K cabin's dark brown trim.
+- **Walnut** (`{colors.walnut}`): the one raised object on a page (Home's bus instrument, a Diagnostics step, the car on Health). Taken from the L&K cabin's dark brown trim.
 - **Walnut Raised** (`{colors.walnut-raised}`) and **Walnut Hover** (`{colors.walnut-hover}`): quiet buttons and pressed or hovered controls.
 - **Instrument White** (`{colors.instrument-white}`): primary text and readouts.
 - **Ash** (`{colors.ash}`): secondary text, labels, unselected sidebar rows.
@@ -211,6 +211,8 @@ A warm, near-monochrome cabin with a single gold accent and four state colours t
 ## Layout
 
 A native macOS window: a 200–260 px sidebar and a fluid main canvas. A 320 px right column, the Inspector or Ask Maya, slides in when a value is clicked or a question is asked, and is closed otherwise. The unified toolbar says where the data comes from on the left, and holds the "Search or ask Maya" field (⌘K) and the Inspector button on the right. A 28 px status bar closes the canvas; it never truncates, because it carries the safety words.
+
+Health is the car itself (ADR-019). The body is glass: edges facing away are drawn stronger, so its shape reads without paint. Gold marks one route at a time, from the sensor in hand to the socket. Sensor dots keep one size on screen, and the nearest one within 22 px answers the pointer. The camera follows its target on one critically damped spring, so any move can be interrupted, and it never moves unasked.
 
 Every page uses one frame (`Page`): 32 px gutters, 24 px top and bottom, content capped at 1080 px, a title with an optional status at its end, and one or two sentences on what the page shows. Sections are spaced 32 px apart on Home and 24 px elsewhere. The smallest window, 1100 by 700 with the right column open, must fit every page. Density rises with purpose: Home is airy, Health and Faults are medium, and Live and Diagnostics are dense.
 

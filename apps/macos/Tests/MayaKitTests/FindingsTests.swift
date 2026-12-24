@@ -77,7 +77,7 @@ struct FindingsUnitTests {
         let report = try client.insightDemo()
         #expect(!report.findings.isEmpty)
         // A number must be followed by a unit: %, a space and a unit word, or "(unit unknown)".
-        let suffixes = ["%", " rpm", " min", " s", " \u{b0}C", " km/h", " (unit unknown)", " seconds", " samples"]
+        let suffixes = ["%", " rpm", " min", " s", " \u{b0}C", " km/h", " kPa", " (unit unknown)", " seconds", " samples"]
         for f in report.findings {
             var lines = [f.sentence]
             for a in f.anomalies {

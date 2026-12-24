@@ -252,6 +252,15 @@ private struct SensorDetail: View {
                     .fixedSize()
                     .help("Hides it from Home. It comes back if I become surer of it.")
                 }
+                if let place = CarSensor.behind(sensor.id).first {
+                    Button { model.showOnCar(place.code) } label: {
+                        HStack(spacing: 6) {
+                            Icon(.cube, size: MayaIconSize.small)
+                            Text("Show it on the car")
+                        }
+                    }
+                    .buttonStyle(QuietButtonStyle())
+                }
                 Spacer(minLength: 0)
             }
         }
@@ -266,12 +275,14 @@ private struct SensorDetail: View {
     private func play() {
         let (first, last) = (trace.points.first?.trip ?? 0, trace.lastTrip)
         let start = trip == last ? first : trip
+        // The whole history in about nine seconds, however long it is.
+        let pace = min(110, max(9_000 / max(last - start, 1), 16))
         replay = Task {
             for next in start...last {
                 show(next)
                 // Slower where something happens, so a turning point can be read.
                 let turning = trace.events.contains { $0.trip == next && $0.kind != .onset }
-                try? await Task.sleep(for: .milliseconds(turning ? 1400 : 110))
+                try? await Task.sleep(for: .milliseconds(turning ? 1400 : pace))
                 if Task.isCancelled { return }
             }
             replay = nil

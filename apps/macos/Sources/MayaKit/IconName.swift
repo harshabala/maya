@@ -14,6 +14,7 @@ public enum IconName: String, CaseIterable, Sendable {
     case broadcast
     case carBattery = "car-battery"
     case caretRight = "caret-right"
+    case chartLineUp = "chart-line-up"
     case check
     case checkCircle = "check-circle"
     case circuitry
@@ -22,6 +23,7 @@ public enum IconName: String, CaseIterable, Sendable {
     case cursorClick = "cursor-click"
     case copy
     case diamond
+    case engine
     case eye
     case eyeSlash = "eye-slash"
     case filmStrip = "film-strip"
@@ -53,6 +55,7 @@ public enum IconName: String, CaseIterable, Sendable {
     case signpost
     case stethoscope
     case thermometerSimple = "thermometer-simple"
+    case tire
     case warning
     case warningCircle = "warning-circle"
     case waveform

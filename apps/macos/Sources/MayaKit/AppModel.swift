@@ -187,9 +187,18 @@ public final class AppModel {
     public var insightSensor: String?
     /// The trip Insights is looking back from. `nil` is the newest.
     public var insightTrip: Int?
-    /// Findings the owner has set aside, with why. Kept until Maya quits: with only demo
-    /// findings to act on there is nothing worth storing yet.
-    public private(set) var setAside: [String: SetAsideReason] = [:]
+    /// Findings the owner has set aside, with why. Remembered between launches, and kept apart
+    /// for demo data so it can never hide a real finding.
+    public private(set) var setAside: [String: SetAsideReason] =
+        (UserDefaults.standard.dictionary(forKey: AppModel.setAsideStore) as? [String: String] ?? [:])
+            .compactMapValues(SetAsideReason.init) {
+        didSet { UserDefaults.standard.set(setAside.mapValues(\.rawValue), forKey: Self.setAsideStore) }
+    }
+    static let setAsideStore = "maya.setAside"
+    /// The sensor held open on the car. `nil` shows the whole car.
+    public var carSensor: String?
+    /// Whether the car is drawn painted, or see-through.
+    public var carPainted = false
     public var twinState: TwinState?
     public var planOutcome: PlanOutcome?
     public var planRunning = false
@@ -513,7 +522,6 @@ public final class AppModel {
     public func setDemoFindings(_ on: Bool) async {
         demoFindingsEnabled = on
         guard on else {
-            setAside = [:]
             insightTrip = nil
             insightReport = nil
             insightError = nil
@@ -591,7 +599,25 @@ public final class AppModel {
 
     /// The verdict is part of the key, so a watch that is later confirmed comes back.
     private static func setAsideKey(_ sensor: Sensor) -> String {
-        "\(sensor.id):\(sensor.latest.rawValue)"
+        // Only synthetic trips exist today. Real ones must use another prefix.
+        "demo:\(sensor.id):\(sensor.latest.rawValue)"
+    }
+
+    /// What Maya makes of a sensor on the car: the series that come from it, worst first.
+    public func watched(_ sensor: CarSensor) -> [Sensor] {
+        sensors.filter { sensor.signals.contains($0.id) }
+    }
+
+    /// The worst verdict on a car sensor, leaving out what the owner set aside.
+    public func verdict(_ sensor: CarSensor) -> SensorVerdict? {
+        let watched = watched(sensor)
+        return watched.isEmpty ? nil : watched.filter { setAsideReason($0) == nil }.map(\.latest).max() ?? .steady
+    }
+
+    /// Opens Health with one sensor picked out on the car.
+    public func showOnCar(_ code: String) {
+        carSensor = code
+        selection = .health
     }
 
     public func openInsight(_ signal: String?) {
