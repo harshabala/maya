@@ -56,6 +56,7 @@ public struct SessionSummary: Decodable, Equatable, Identifiable, Sendable {
     public var frameCount: UInt64
     public var listenOnly: Bool
     public var transmitting: Bool
+    public var rawLogPath: String?
     public var rawLogSha256: String?
     /// Bitrate stored with the session, in bit/s. Absent when the core did not record one.
     public var bitrate: Int64?

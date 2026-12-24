@@ -285,9 +285,11 @@ public final class AppModel {
     /// so Ask Maya stays on the honest reply. Never a network client.
     @ObservationIgnored public var assistantProvider: (any AssistantProvider)?
     @ObservationIgnored public let core: CoreClient
+    public let backup: BackupModel
 
-    public init(core: CoreClient = CoreClient()) {
+    public init(core: CoreClient = CoreClient(), backup: BackupModel? = nil) {
         self.core = core
+        self.backup = backup ?? BackupModel()
     }
 
     public var isConnected: Bool { ipcState == .connected }
@@ -721,6 +723,8 @@ public final class AppModel {
             self.moduleMap = moduleMap
             applyVehicle(vehicle)
             lastError = nil
+            let backup = self.backup
+            Task { await backup.update(sessions) }
         } catch {
             lastError = error.localizedDescription
             ipcState = core.state

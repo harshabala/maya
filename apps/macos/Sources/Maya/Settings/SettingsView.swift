@@ -10,7 +10,7 @@ struct SettingsView: View {
     var body: some View {
         let palette = MayaPalette(colorScheme)
         @Bindable var model = model
-        Page(item: .settings, subtitle: "Kept on this Mac only. The car's name and details come from its vehicle profile.") {
+        Page(item: .settings, subtitle: "The car's name and details come from its vehicle profile.") {
             VStack(spacing: 0) {
                 row("Your name", "Used in the greeting on Home.", palette) {
                     TextField("Name", text: $model.ownerName)
@@ -33,6 +33,8 @@ struct SettingsView: View {
                 }
             }
             .frame(maxWidth: 640)
+            BackupSettings()
+                .frame(maxWidth: 640)
         }
     }
 

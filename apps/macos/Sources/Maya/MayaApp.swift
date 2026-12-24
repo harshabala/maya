@@ -269,6 +269,17 @@ private func captureCar(_ model: AppModel, _ directory: String) async {
     model.carSensor = nil
     model.openInsight("coolant_temperature")
     capture(directory, "car-insight", height: 1250)
+    model.selection = .settings
+    model.backup.pose(account: nil, words: nil, kept: false, inDrive: 0, note: nil)
+    await pause()
+    capture(directory, "drive-off")
+    model.backup.pose(account: "you@example.com", words: RecoveryKey.words(RecoveryKey.make()), kept: false, inDrive: 0, note: nil)
+    await pause()
+    capture(directory, "drive-key")
+    model.backup.pose(account: "you@example.com", words: nil, kept: true, inDrive: 12, note: "It works. A test file went to Drive, came back the same, and was removed.")
+    await pause()
+    capture(directory, "drive-on")
+    model.backup.pose(account: nil, words: nil, kept: false, inDrive: 0, note: nil)
     await model.setDemoFindings(false)
 }
 
