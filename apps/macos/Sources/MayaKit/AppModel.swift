@@ -5,21 +5,13 @@ public enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
     case overview = "Overview"
     case health = "Health"
     case liveData = "Live Data"
-    case trips = "Trips"
     case faults = "Faults"
     case diagnostics = "Diagnostics"
     case twin = "Twin"
     case observability = "Observability"
     case modules = "Modules"
-    case maintenance = "Maintenance"
-    case library = "Library"
-    case insights = "Insights"
-    /// Hidden until write recipes exist. Not shown in the sidebar.
-    case features = "Features"
-    /// Hidden until write recipes exist. Not shown in the sidebar.
-    case changes = "Changes"
-    /// Hidden. This is not Insights.
-    case research = "Research"
+    /// What Maya will do once its data exists. One page instead of several empty ones.
+    case planned = "Planned"
     case replay = "Replay Lab"
     case settings = "Settings"
 
@@ -164,7 +156,8 @@ public final class AppModel {
     public private(set) var vehicle: VehicleRecord?
     public var inspected: InspectedReading?
     public var rightColumnMode: RightColumnMode = .inspector
-    public var rightColumnVisible: Bool = true
+    /// The Inspector and Ask Maya. Closed until a value is clicked or a question is asked.
+    public var rightColumnVisible: Bool = false
     public var palettePresented: Bool = false
     /// Text the command palette opens with. Empty shows every command.
     public var paletteQuery: String = ""
@@ -215,7 +208,6 @@ public final class AppModel {
     ]
     public var copilotInputText: String = ""
     public var omnibarQuery: String = ""
-    public var copilotTab: String = "assistant"
 
     /// Fixture file name when a replay is loaded, otherwise "Not connected".
     public var sourceLabel: String {
@@ -279,17 +271,6 @@ public final class AppModel {
 
     public init(core: CoreClient = CoreClient()) {
         self.core = core
-    }
-
-    public var connectionLabel: String { connection.rawValue }
-
-    public var ipcLabel: String {
-        switch ipcState {
-        case .disconnected: return "Service disconnected"
-        case .connecting: return "Connecting to Maya's service…"
-        case .connected: return "Maya's service connected (stdio)"
-        case .error(let msg): return "Service error: \(msg)"
-        }
     }
 
     public var isConnected: Bool { ipcState == .connected }
@@ -375,19 +356,13 @@ public final class AppModel {
         return loadedFixtureSynthetic || ReplaySource.isSyntheticFixture(name)
     }
 
-    /// Toolbar and connection capsule. Neutral, not Maya's voice.
+    /// The toolbar's source line, on every page. Neutral, not Maya's voice.
     public var sourceStatus: String {
         guard let name = loadedFixtureName else { return connectionPillLabel }
         if syntheticReplay {
             return "Synthetic replay of \(name), not from this car"
         }
         return "Replay of \(name)"
-    }
-
-    /// Footer source. Shorter than the capsule, still names a synthetic file.
-    public var footerSource: String {
-        guard let name = loadedFixtureName else { return connectionPillLabel }
-        return syntheticReplay ? "\(name), synthetic, not this car" : name
     }
 
     public var nicknameReading: Reading { profileText(vehicle?.nickname) }
@@ -836,3 +811,11 @@ public func formatHexPayload(_ hex: String) -> String {
     return chunks.joined(separator: " ")
 }
 
+/// Request and response bytes, one pair at a time: "22 F1 87".
+public func spacedBytes(_ hex: String) -> String {
+    stride(from: 0, to: hex.count, by: 2).map { offset in
+        let start = hex.index(hex.startIndex, offsetBy: offset)
+        return String(hex[start..<hex.index(start, offsetBy: min(2, hex.count - offset))])
+    }
+    .joined(separator: " ")
+}

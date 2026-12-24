@@ -74,7 +74,7 @@ struct Card_Previews: PreviewProvider {
 struct SectionHeader_Previews: PreviewProvider {
     static var previews: some View {
         Group {
-            PreviewFrame(scheme: .dark) { SectionHeader("Hardware specification", systemImage: "list.bullet") }
+            PreviewFrame(scheme: .dark) { SectionHeader("Hardware specification") }
             PreviewFrame(scheme: .light) { SectionHeader("Controller topology") }
         }
     }
@@ -178,7 +178,7 @@ public struct ComponentGallery: View {
             ValueView(reading: PreviewSamples.reference, label: "Reference")
             ValueView(reading: PreviewSamples.unavailable, label: "Unavailable")
             Card { ValueView(reading: PreviewSamples.live, label: "Card").padding(MayaSpace.s16) }
-            SectionHeader("Section header", subtitle: "Sentence case", systemImage: "leaf")
+            SectionHeader("Section header", subtitle: "Sentence case")
             RangeBar(
                 reading: PreviewSamples.live,
                 label: "Range with bands",

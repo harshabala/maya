@@ -1,6 +1,6 @@
 import Foundation
 
-/// One sidebar row, in the order PRD §5.1 specifies.
+/// One sidebar row.
 public struct SidebarEntry: Equatable, Identifiable, Sendable {
     public var section: String
     public var item: SidebarItem
@@ -14,22 +14,19 @@ public struct SidebarEntry: Equatable, Identifiable, Sendable {
 }
 
 extension SidebarItem {
-    /// Destinations the sidebar and the command palette may show.
-    /// Features, Changes and Research stay on the enum and stay hidden.
+    /// Destinations the sidebar and the command palette may show. Every one has something
+    /// real on it; work that has no data yet is listed once, on Planned.
     public static func sidebarEntries(developerMode: Bool) -> [SidebarEntry] {
         var entries: [SidebarEntry] = [
             SidebarEntry(section: "", item: .overview),
             SidebarEntry(section: "Understand", item: .health),
             SidebarEntry(section: "Understand", item: .liveData),
             SidebarEntry(section: "Understand", item: .observability),
-            SidebarEntry(section: "Understand", item: .trips),
             SidebarEntry(section: "Diagnose", item: .faults),
             SidebarEntry(section: "Diagnose", item: .diagnostics),
             SidebarEntry(section: "Diagnose", item: .twin),
             SidebarEntry(section: "Diagnose", item: .modules),
-            SidebarEntry(section: "Care", item: .maintenance),
-            SidebarEntry(section: "Care", item: .library),
-            SidebarEntry(section: "Intelligence", item: .insights),
+            SidebarEntry(section: "", item: .planned),
             SidebarEntry(section: "", item: .settings),
         ]
         if developerMode {
@@ -38,47 +35,35 @@ extension SidebarItem {
         return entries
     }
 
-    public var iconName: String {
+    public var icon: IconName {
         switch self {
-        case .overview: return "house.fill"
-        case .health: return "heart.fill"
-        case .liveData: return "waveform.path.ecg"
-        case .trips: return "road.lanes"
-        case .faults: return "stethoscope"
-        case .diagnostics: return "point.3.connected.trianglepath.dotted"
-        case .observability: return "binoculars"
-        case .twin: return "cube.transparent"
-        case .modules: return "cpu"
-        case .maintenance: return "wrench.and.screwdriver.fill"
-        case .library: return "books.vertical"
-        case .insights: return "eye"
-        case .features: return "slider.horizontal.3"
-        case .changes: return "clock.arrow.circlepath"
-        case .research: return "lightbulb.fill"
-        case .replay: return "play.rectangle.fill"
-        case .settings: return "gearshape.fill"
+        case .overview: return .house
+        case .health: return .heartbeat
+        case .liveData: return .waveform
+        case .observability: return .binoculars
+        case .faults: return .stethoscope
+        case .diagnostics: return .flask
+        case .twin: return .cube
+        case .modules: return .circuitry
+        case .planned: return .signpost
+        case .replay: return .filmStrip
+        case .settings: return .gearSix
         }
     }
 
-    /// Sentence-case sidebar label. Faults is not Diagnostics. Insights is not Research.
+    /// Sentence-case sidebar label, which is also the page's title. Faults is not Diagnostics.
     public var displayLabel: String {
         switch self {
         case .overview: return "Home"
         case .health: return "Health"
         case .liveData: return "Live"
-        case .trips: return "Trips"
+        case .observability: return "Observability"
         case .faults: return "Faults"
         case .diagnostics: return "Diagnostics"
-        case .observability: return "Observability"
         case .twin: return "Twin"
         case .modules: return "Modules"
-        case .maintenance: return "Maintenance"
-        case .library: return "Library"
-        case .insights: return "Insights"
-        case .features: return "Features"
-        case .changes: return "Changes"
-        case .research: return "Research"
-        case .replay: return "Replay Lab"
+        case .planned: return "Planned"
+        case .replay: return "Replay lab"
         case .settings: return "Settings"
         }
     }

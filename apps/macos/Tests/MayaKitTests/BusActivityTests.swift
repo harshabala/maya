@@ -72,8 +72,6 @@ private func frame(_ id: Int, _ ts: UInt64, _ arb: String) -> FrameRow {
     #expect(model.statusLine.contains("synthetic"))
     #expect(model.statusLine.contains("not from this car"))
     #expect(model.sourceStatus == "Synthetic replay of mqb-idle.jsonl, not from this car")
-    #expect(model.footerSource.contains("synthetic"))
-    #expect(model.footerSource.contains("not this car"))
     model.loadedFixtureName = "drive.jsonl"
     #expect(!model.statusLine.contains("synthetic"))
     #expect(model.statusLine.contains("replay of drive.jsonl"))

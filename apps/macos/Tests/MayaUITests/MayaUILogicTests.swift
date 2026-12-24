@@ -38,3 +38,20 @@ import Testing
     #expect(RangeGeometry.fraction(value: 30, low: 10, high: 20) == 1)
     #expect(RangeGeometry.fraction(value: 12, low: 12, high: 12) == nil)
 }
+
+@Test func everyIconHasBothDrawings() {
+    for name in IconName.allCases {
+        for bold in [false, true] {
+            let box = PhosphorCache.path(name, bold: bold).boundingRect
+            #expect(box.width > 40 || box.height > 40, "\(name.rawValue) is empty")
+            #expect(CGRect(x: 0, y: 0, width: 256, height: 256).insetBy(dx: -1, dy: -1).contains(box), "\(name.rawValue) leaves its square")
+        }
+    }
+}
+
+@Test func iconPathsReadEverySegmentKind() {
+    let path = PhosphorCache.parse("M10 20L30 20C30 30 20 40 10 40Z")
+    #expect(path.boundingRect.minX == 10)
+    #expect(path.contains(CGPoint(x: 15, y: 30)))
+    #expect(!path.contains(CGPoint(x: 5, y: 30)))
+}

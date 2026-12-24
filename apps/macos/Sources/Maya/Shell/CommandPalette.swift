@@ -26,15 +26,17 @@ struct CommandPalette: View {
         let palette = MayaPalette(colorScheme)
         let rows = commands
         ZStack(alignment: .top) {
-            Color.black.opacity(colorScheme == .dark ? 0.45 : 0.18)
+            palette.scrim
                 .ignoresSafeArea()
                 .onTapGesture { model.palettePresented = false }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: MayaSpace.s12) {
-                    LotusGlyph(size: 16)
+                    Icon(.magnifyingGlass)
+                        .foregroundStyle(palette.muted)
+                        .frame(width: 20)
                     TextField("Search destinations, recordings, or ask Maya", text: $query)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 15))
+                        .font(MayaType.field)
                         .foregroundStyle(palette.text)
                         .focused($focused)
                         .accessibilityLabel("Command palette search")
@@ -42,9 +44,9 @@ struct CommandPalette: View {
                         .font(MayaType.caption)
                         .foregroundStyle(palette.faint)
                 }
-                .padding(.horizontal, MayaSpace.s16)
+                .padding(.horizontal, MayaSpace.s20)
                 .frame(height: 52)
-                Rectangle().fill(palette.hairline).frame(height: 1)
+                Rule()
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 1) {
@@ -62,7 +64,7 @@ struct CommandPalette: View {
                         proxy.scrollTo(rows[newValue].id, anchor: .center)
                     }
                 }
-                Rectangle().fill(palette.hairline).frame(height: 1)
+                Rule()
                 HStack(spacing: MayaSpace.s16) {
                     hint("↑↓", "move")
                     hint("↩", "open")
@@ -75,8 +77,7 @@ struct CommandPalette: View {
                 .frame(height: 32)
             }
             .frame(width: 600)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: MayaRadius.hero, style: .continuous))
-            .background(palette.surface.opacity(0.85), in: RoundedRectangle(cornerRadius: MayaRadius.hero, style: .continuous))
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: MayaRadius.hero, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: MayaRadius.hero, style: .continuous)
                     .strokeBorder(
@@ -84,8 +85,8 @@ struct CommandPalette: View {
                         lineWidth: 1
                     )
             )
-            .shadow(color: .black.opacity(colorScheme == .dark ? 0.55 : 0.18), radius: 40, y: 20)
-            .scaleEffect(shown || reduceMotion ? 1 : 0.98)
+            .shadow(color: palette.floatingShadow.color, radius: palette.floatingShadow.radius, y: palette.floatingShadow.y)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.96, anchor: .top)
             .opacity(shown ? 1 : 0)
             .padding(.top, 96)
             .accessibilityElement(children: .contain)
@@ -111,12 +112,12 @@ struct CommandPalette: View {
         }
     }
 
-    private func icon(_ command: PaletteCommand) -> String {
+    private func icon(_ command: PaletteCommand) -> IconName {
         switch command.action {
-        case .go(let item): return item.iconName
-        case .loadFixture: return "play.circle"
-        case .pauseStream: return model.isStreamPaused ? "play.fill" : "pause.fill"
-        case .ask: return "bubble.left"
+        case .go(let item): return item.icon
+        case .loadFixture: return .filmStrip
+        case .pauseStream: return model.isStreamPaused ? .play : .pause
+        case .ask: return .cursorClick
         }
     }
 
@@ -133,8 +134,7 @@ struct CommandPalette: View {
                     if isAsk {
                         LotusGlyph(size: 14)
                     } else {
-                        Image(systemName: icon(command))
-                            .font(.system(size: 13))
+                        Icon(icon(command))
                             .foregroundStyle(selected ? palette.lotus : palette.muted)
                     }
                 }
@@ -150,8 +150,7 @@ struct CommandPalette: View {
                         .foregroundStyle(palette.faint)
                 }
                 if selected {
-                    Image(systemName: "return")
-                        .font(.system(size: 10, weight: .semibold))
+                    Icon(.arrowElbowDownLeft, size: MayaIconSize.small)
                         .foregroundStyle(palette.faint)
                 }
             }

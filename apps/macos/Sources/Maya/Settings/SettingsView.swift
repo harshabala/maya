@@ -5,52 +5,51 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
         @Bindable var model = model
-        ScrollView {
-            VStack(alignment: .leading, spacing: MayaSpace.s16) {
-                Text("Settings")
-                    .font(MayaType.title)
-                    .foregroundStyle(palette.text)
-                Card {
-                    VStack(alignment: .leading, spacing: MayaSpace.s12) {
-                        SectionHeader("You", subtitle: "Used in the Home greeting. Stored on this Mac only.", systemImage: "person")
-                        TextField("Your name", text: $model.ownerName)
-                            .textFieldStyle(.plain)
-                            .font(MayaType.body)
-                            .foregroundStyle(palette.text)
-                            .padding(.horizontal, MayaSpace.s12)
-                            .padding(.vertical, 7)
-                            .mayaControlChrome()
-                            .frame(maxWidth: 320)
-                            .accessibilityLabel("Your name")
-                    }
-                    .padding(MayaSpace.s16)
+        Page(item: .settings, subtitle: "Kept on this Mac only. The car's name and details come from its vehicle profile.") {
+            VStack(spacing: 0) {
+                row("Your name", "Used in the greeting on Home.", palette) {
+                    TextField("Name", text: $model.ownerName)
+                        .textFieldStyle(.plain)
+                        .font(MayaType.body)
+                        .foregroundStyle(palette.text)
+                        .focused($nameFocused)
+                        .padding(.horizontal, MayaSpace.s12)
+                        .frame(width: 220, height: 28)
+                        .mayaControlChrome(focused: nameFocused)
+                        .accessibilityLabel("Your name")
                 }
-                Card {
-                    VStack(alignment: .leading, spacing: MayaSpace.s12) {
-                        SectionHeader("Developer")
-                            .padding(.horizontal, MayaSpace.s12)
-                            .padding(.top, MayaSpace.s12)
-                        Toggle("Developer mode", isOn: $model.developerMode)
-                            .font(MayaType.body)
-                            .foregroundStyle(palette.text)
-                            .padding(.horizontal, MayaSpace.s12)
-                            .accessibilityHint("Shows Replay Lab in the sidebar")
-                        Text("Developer mode shows Replay Lab. It does not enable a write path.")
-                            .font(MayaType.caption)
-                            .foregroundStyle(palette.faint)
-                            .padding(.horizontal, MayaSpace.s12)
-                            .padding(.bottom, MayaSpace.s12)
-                    }
-                }
-                Card {
-                    EmptyState(reason: "Vehicle nickname, units, appearance and backup are not editable in this phase. The vehicle name comes from the vehicle profile.")
+                Rule()
+                row("Developer mode", "Adds Replay lab to the sidebar. It does not enable a write path.", palette) {
+                    Toggle("Developer mode", isOn: $model.developerMode)
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .tint(palette.lotus)
+                        .accessibilityHint("Shows Replay lab in the sidebar")
                 }
             }
-            .padding(MayaSpace.s16)
+            .frame(maxWidth: 640)
         }
+    }
+
+    private func row(_ title: String, _ detail: String, _ palette: MayaPalette, @ViewBuilder control: () -> some View) -> some View {
+        HStack(spacing: MayaSpace.s24) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(MayaType.bodyEmphasis)
+                    .foregroundStyle(palette.text)
+                Text(detail)
+                    .font(MayaType.caption)
+                    .foregroundStyle(palette.faint)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            control()
+        }
+        .padding(.vertical, MayaSpace.s16)
     }
 }

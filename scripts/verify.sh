@@ -54,4 +54,7 @@ fi
 echo "== no-literals"
 ./scripts/check_no_literals.sh
 
+echo "== design"
+python3 scripts/check_design.py
+
 echo "verify: OK"

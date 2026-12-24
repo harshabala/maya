@@ -9,24 +9,32 @@ struct RootView: View {
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
-        let visibility = Binding<NavigationSplitViewVisibility>(
-            get: { model.rightColumnVisible ? .all : .doubleColumn },
-            set: { model.rightColumnVisible = ($0 != .doubleColumn) }
-        )
         ZStack {
-            NavigationSplitView(columnVisibility: visibility) {
+            NavigationSplitView {
                 SidebarView()
-                    .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 260)
-            } content: {
-                MainCanvas()
+                    .navigationSplitViewColumnWidth(min: 200, ideal: 212, max: 260)
             } detail: {
-                RightColumn()
-                    .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 420)
+                // Closed until a value is clicked, so the page has the whole window. A plain
+                // stack, not `.inspector`: that one pushes past the window instead of
+                // narrowing the page.
+                HStack(spacing: 0) {
+                    MainCanvas()
+                    if model.rightColumnVisible {
+                        RightColumn()
+                            .frame(width: 320)
+                            .overlay(alignment: .leading) { Rule(.vertical) }
+                            .transition(reduceMotion ? .opacity : .move(edge: .trailing))
+                    }
+                }
+                .clipped()
+                .background(palette.background.ignoresSafeArea())
+                .toolbar { ShellToolbar() }
+                .toolbarBackground(palette.chrome, for: .windowToolbar)
+                .navigationTitle("")
             }
-            .navigationSplitViewStyle(.balanced)
             if model.palettePresented {
                 // Esc, a click outside, or running a command all fade it out. Its entrance
-                // is the palette's own short scale-and-fade.
+                // is the palette's own short spring.
                 CommandPalette()
                     .transition(.opacity)
             }

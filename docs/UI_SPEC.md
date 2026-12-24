@@ -2,7 +2,7 @@
 
 Design language: native Apple, quiet, technical, premium.
 
-Sidebar: Overview, Health, Live Data, Faults, Modules, Features, Changes, Research, Maintenance, Settings.
+Sidebar: Home, Health, Live, Observability, Faults, Diagnostics, Twin, Modules, Planned, Settings. Replay lab appears in Developer mode. Look and behaviour are in `DESIGN.md`.
 
 Phase 1 Overview shows connection kind, `write_capable: false`, `transmitting: false`.
 

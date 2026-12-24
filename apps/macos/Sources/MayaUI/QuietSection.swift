@@ -32,10 +32,7 @@ public struct QuietSection<Accessory: View, Content: View>: View {
                         .font(MayaType.headline)
                         .foregroundStyle(palette.text)
                         .fixedSize()
-                    Rectangle()
-                        .fill(palette.hairline)
-                        .frame(height: 1)
-                        .frame(maxWidth: .infinity)
+                    Rule()
                     accessory
                 }
                 if let subtitle {

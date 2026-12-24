@@ -63,7 +63,7 @@ public struct KVRow: View {
                 .buttonStyle(.plain)
                 .padding(.horizontal, MayaSpace.s4)
                 .padding(.vertical, 2)
-                .mayaHover(radius: 6)
+                .mayaHover()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(reading.accessibilityText(label: label))
                 .accessibilityHint("Opens the inspector")

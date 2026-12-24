@@ -4,7 +4,7 @@ import SwiftUI
 
 /// What Maya can see right now: every signal the packs define, and what is known about each.
 /// A number appears only through `ObservabilitySignal.reading`, so an unread signal shows a dash.
-/// States are told apart by a glyph and a label, with colour as a hint only.
+/// States are told apart by an icon and words, never by colour.
 struct ObservabilityView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
@@ -13,16 +13,11 @@ struct ObservabilityView: View {
     @State private var filter: ObservabilityState?
 
     var body: some View {
-        let palette = MayaPalette(colorScheme)
-        ScrollView {
-            VStack(alignment: .leading, spacing: MayaSpace.s20) {
-                header(palette)
-                content(palette)
-            }
-            .padding(.horizontal, MayaSpace.s24)
-            .padding(.vertical, MayaSpace.s20)
-            .frame(maxWidth: 1080, alignment: .leading)
-            .frame(maxWidth: .infinity)
+        Page(
+            item: .observability,
+            subtitle: "Every signal the knowledge packs define, and what has actually been read. A dash means nothing was read."
+        ) {
+            content(MayaPalette(colorScheme))
         }
         .animation(MayaMotion.choose(MayaMotion.fade, reduceMotion: reduceMotion), value: filter)
         .animation(MayaMotion.choose(MayaMotion.fade, reduceMotion: reduceMotion), value: model.observabilityMap)
@@ -30,44 +25,6 @@ struct ObservabilityView: View {
             if model.isConnected { await model.refreshObservability() }
         }
     }
-
-    // MARK: Header
-
-    /// Info, never Ok. A not-received count is not a healthy transmit.
-    private var notReceivedColor: Color {
-        switch PlaneChrome.notReceivedTone {
-        case "ok": return MayaPalette.ok
-        case "watch": return MayaPalette.watch
-        case "fault": return MayaPalette.fault
-        default: return MayaPalette.info
-        }
-    }
-
-    private func header(_ palette: MayaPalette) -> some View {
-        VStack(alignment: .leading, spacing: MayaSpace.s8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Observability")
-                    .font(MayaType.title)
-                    .foregroundStyle(palette.text)
-                Spacer(minLength: MayaSpace.s16)
-                if let map = model.observabilityMap {
-                    let chrome = PlaneChrome(map: map)
-                    StatusCapsule("Stage \(map.stage.number), \(map.stage.name)", color: MayaPalette.watch)
-                        .fixedSize()
-                        .help(map.stage.summary)
-                    StatusCapsule(chrome.framesSent, color: notReceivedColor)
-                        .fixedSize()
-                        .help(chrome.framesSentHelp)
-                }
-            }
-            Text("Every signal the knowledge packs define, and what has actually been read. A dash means nothing was read.")
-                .font(MayaType.body)
-                .foregroundStyle(palette.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    // MARK: Body states
 
     @ViewBuilder
     private func content(_ palette: MayaPalette) -> some View {
@@ -84,23 +41,26 @@ struct ObservabilityView: View {
                     Button("Try again") { Task { await model.refreshObservability() } }
                         .buttonStyle(LotusButtonStyle())
                 }
-                .padding(MayaSpace.s16)
+                .padding(MayaSpace.s20)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         } else if let map = model.observabilityMap {
-            StateStrip(map: map, filter: $filter)
-            Text(filter.map(\.explanation) ?? "All five states. Select one to see only those signals.")
-                .font(MayaType.caption)
-                .foregroundStyle(palette.faint)
-            captureLine(map, palette)
-            ForEach(map.packIssues, id: \.self) { issue in
-                Text("Pack not loaded: \(issue)").font(MayaType.caption).foregroundStyle(MayaPalette.fault)
+            VStack(alignment: .leading, spacing: MayaSpace.s12) {
+                choices(map)
+                Text(captureLine(map))
+                    .font(MayaType.caption)
+                    .foregroundStyle(palette.faint)
+                ForEach(map.packIssues, id: \.self) { issue in
+                    Text("Pack not loaded: \(issue)")
+                        .font(MayaType.caption)
+                        .foregroundStyle(palette.fault)
+                }
             }
-            list(map, palette)
+            groups(map, palette)
         } else if model.isConnected {
             VStack(spacing: MayaSpace.s8) {
-                SkeletonBlock(height: 44, radius: MayaRadius.control)
-                ForEach(0..<4, id: \.self) { _ in SkeletonBlock(height: 76, radius: MayaRadius.control) }
+                SkeletonBlock(height: 28)
+                ForEach(0..<4, id: \.self) { _ in SkeletonBlock(height: 52) }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Loading the observability map")
@@ -109,199 +69,142 @@ struct ObservabilityView: View {
         }
     }
 
-    private func captureLine(_ map: ObservabilityMap, _ palette: MayaPalette) -> some View {
-        let text: String
-        if let kind = map.capture.sourceKind {
-            text = "Capture held: \(kind), \(map.capture.frameCount) frames."
-        } else {
-            text = "No capture is loaded, so no signal can have been seen."
+    /// Counts, filter and legend in one.
+    private func choices(_ map: ObservabilityMap) -> some View {
+        FlowRow {
+            ChoiceChip("All", icon: .listBullets, count: map.signals.count, selected: filter == nil) { filter = nil }
+                .help("Show every signal, grouped by state.")
+            ForEach(ObservabilityState.allCases, id: \.self) { state in
+                ChoiceChip(state.title, icon: state.icon, count: map.count(of: state), selected: filter == state) { filter = state }
+                    .help(state.explanation)
+            }
         }
-        return Text(text).font(MayaType.caption).foregroundStyle(palette.faint)
+    }
+
+    private func captureLine(_ map: ObservabilityMap) -> String {
+        guard let kind = map.capture.sourceKind else {
+            return "No capture is loaded, so no signal can have been seen."
+        }
+        return "Capture held: \(kind), \(map.capture.frameCount) frames."
     }
 
     @ViewBuilder
-    private func list(_ map: ObservabilityMap, _ palette: MayaPalette) -> some View {
+    private func groups(_ map: ObservabilityMap, _ palette: MayaPalette) -> some View {
         let states = filter.map { [$0] } ?? ObservabilityState.allCases
-        let groups = states.map { state in (state, map.signals.filter { $0.state == state }) }
-        let shown = groups.filter { !$0.1.isEmpty }
-        if shown.isEmpty {
-            Card { EmptyState(reason: "No signal is in this state.") }
-        } else {
-            Card {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(shown.enumerated()), id: \.element.0) { gi, group in
-                        if filter == nil {
-                            GroupHeader(state: group.0, count: group.1.count)
-                        }
-                        ForEach(Array(group.1.enumerated()), id: \.element.id) { index, signal in
-                            SignalRow(signal: signal, capture: map.capture)
-                            if index < group.1.count - 1 || gi < shown.count - 1 {
-                                Rectangle().fill(palette.hairline).frame(height: 1)
-                            }
-                        }
-                    }
+        ForEach(states, id: \.self) { state in
+            let signals = map.signals.filter { $0.state == state }
+            if !signals.isEmpty {
+                SignalGroup(state: state, signals: signals, capture: map.capture)
+            } else if filter != nil {
+                Text("No signal is in this state.")
+                    .font(MayaType.body)
+                    .foregroundStyle(palette.muted)
+            }
+        }
+    }
+}
+
+/// Signals in one state. What they share, the state and often the reason, is said once.
+private struct SignalGroup: View {
+    let state: ObservabilityState
+    let signals: [ObservabilitySignal]
+    let capture: ObservabilityCapture
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = MayaPalette(colorScheme)
+        let reasons = Set(signals.map(\.reason))
+        // A signal no pack defines has no source, rate or sighting, so those columns would be all dashes.
+        let hasFacts = signals.contains { $0.source != nil || $0.definedBy != nil }
+        QuietSection(state.title, subtitle: reasons.count == 1 ? reasons.first : state.explanation) {
+            VStack(spacing: 0) {
+                if hasFacts {
+                    SignalColumns(signal: Text("Signal"), source: Text("Source"), rate: Text("Rate"), seen: Text("Last seen"), reading: Text("Reading"))
+                        .font(MayaType.legend)
+                        .foregroundStyle(palette.faint)
+                        .padding(.vertical, MayaSpace.s8)
+                    Rule()
+                }
+                RuledRows(signals) { signal in
+                    SignalRow(signal: signal, capture: capture, hasFacts: hasFacts, reason: reasons.count > 1 ? signal.reason : nil)
                 }
             }
         }
     }
 }
 
-// MARK: - State strip (counts, filter and legend in one)
-
-private struct StateStrip: View {
-    let map: ObservabilityMap
-    @Binding var filter: ObservabilityState?
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let palette = MayaPalette(colorScheme)
-        FlowRow(spacing: MayaSpace.s8) {
-            chip(nil, glyph: "list.bullet", label: "All", count: map.signals.count, palette)
-            ForEach(ObservabilityState.allCases, id: \.self) { state in
-                chip(state, glyph: state.glyph, label: state.label, count: map.count(of: state), palette)
-            }
-        }
-    }
-
-    private func chip(_ state: ObservabilityState?, glyph: String, label: String, count: Int, _ palette: MayaPalette) -> some View {
-        let selected = filter == state
-        return Button {
-            filter = state
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: glyph).font(.system(size: 11))
-                Text(label).font(selected ? MayaType.bodyEmphasis : MayaType.body)
-                Text("\(count)")
-                    .font(MayaType.value(12))
-                    .foregroundStyle(palette.faint)
-                    .contentTransition(.numericText())
-            }
-            .foregroundStyle(selected ? palette.text : palette.muted)
-            .padding(.horizontal, MayaSpace.s12)
-            .frame(height: 28)
-            .background(selected ? palette.lotusSoft : palette.raised.opacity(0.6), in: Capsule())
-            .overlay(Capsule().strokeBorder(selected ? palette.lotus.opacity(0.35) : palette.hairline, lineWidth: 1))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(PressableButtonStyle())
-        .help(state?.explanation ?? "Show every signal, grouped by state.")
-        .accessibilityLabel("\(label), \(count)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-/// Wraps chips onto as many lines as the width needs.
-private struct FlowRow: Layout {
-    var spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
-        arrange(proposal.width ?? 800, subviews).size
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
-        let result = arrange(bounds.width, subviews)
-        for (i, origin) in result.origins.enumerated() {
-            subviews[i].place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y), proposal: .unspecified)
-        }
-    }
-
-    private func arrange(_ width: CGFloat, _ subviews: Subviews) -> (size: CGSize, origins: [CGPoint]) {
-        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, maxX: CGFloat = 0
-        var origins: [CGPoint] = []
-        for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > width {
-                x = 0; y += rowHeight + spacing; rowHeight = 0
-            }
-            origins.append(CGPoint(x: x, y: y))
-            x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
-            maxX = max(maxX, x - spacing)
-        }
-        return (CGSize(width: maxX, height: y + rowHeight), origins)
-    }
-}
-
-// MARK: - Rows
-
-private struct GroupHeader: View {
-    let state: ObservabilityState
-    let count: Int
-    @Environment(\.colorScheme) private var colorScheme
+/// One set of column widths for the head and every row.
+private struct SignalColumns<Signal: View>: View {
+    var signal: Signal
+    var source: Text?
+    var rate: Text?
+    var seen: Text?
+    var reading: Text
 
     var body: some View {
-        let palette = MayaPalette(colorScheme)
-        HStack(spacing: 8) {
-            Image(systemName: state.glyph).font(.system(size: 12)).foregroundStyle(palette.muted)
-            Text(state.label).font(MayaType.headline).foregroundStyle(palette.text)
-            Text("\(count)").font(MayaType.value(12)).foregroundStyle(palette.faint)
-            Spacer(minLength: 0)
+        HStack(alignment: .firstTextBaseline, spacing: MayaSpace.s12) {
+            signal.frame(maxWidth: .infinity, alignment: .leading)
+            if let source, let rate, let seen {
+                source.frame(width: 72, alignment: .leading)
+                rate.frame(width: 52, alignment: .leading)
+                seen.frame(width: 84, alignment: .leading)
+            }
+            reading.frame(width: 72, alignment: .trailing)
         }
-        .padding(.horizontal, MayaSpace.s12)
-        .padding(.top, MayaSpace.s12)
-        .padding(.bottom, MayaSpace.s4)
-        .accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, MayaSpace.s8)
     }
 }
 
 private struct SignalRow: View {
     let signal: ObservabilitySignal
     let capture: ObservabilityCapture
+    let hasFacts: Bool
+    let reason: String?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.inspectReading) private var inspectReading
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
         let reading = signal.reading
-        VStack(alignment: .leading, spacing: MayaSpace.s8) {
-            HStack(alignment: .firstTextBaseline, spacing: MayaSpace.s8) {
-                Text(signal.name).font(MayaType.bodyEmphasis).foregroundStyle(palette.text)
-                Spacer(minLength: MayaSpace.s12)
-                Text(reading.displayText)
-                    .font(MayaType.value(15))
+        Button {
+            inspectReading(signal.name, reading)
+        } label: {
+            SignalColumns(
+                signal: VStack(alignment: .leading, spacing: 2) {
+                    Text(signal.name)
+                        .font(MayaType.body)
+                        .foregroundStyle(palette.text)
+                    if let detail {
+                        Text(detail)
+                            .font(MayaType.caption)
+                            .foregroundStyle(palette.faint)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                },
+                source: hasFacts ? Text(signal.source?.summary ?? Reading.placeholder).font(MayaType.code) : nil,
+                rate: hasFacts ? Text(rate).font(MayaType.caption) : nil,
+                seen: hasFacts ? Text(lastSeen).font(MayaType.caption) : nil,
+                reading: Text(reading.displayText)
+                    .font(MayaType.value(13))
                     .foregroundStyle(reading.isAvailable ? palette.text : palette.faint)
-                stateTag(palette)
-            }
-            facts(palette)
-            Text(signal.reason)
-                .font(MayaType.caption)
-                .foregroundStyle(palette.faint)
-                .fixedSize(horizontal: false, vertical: true)
+            )
+            .foregroundStyle(palette.muted)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
         }
-        .padding(MayaSpace.s12)
-        .mayaHover(radius: 0)
+        .buttonStyle(.plain)
+        .mayaHover()
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(signal.name), \(signal.state.label)")
+        .accessibilityHint("Opens the inspector")
     }
 
-    private func stateTag(_ palette: MayaPalette) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: signal.state.glyph).font(.system(size: 10, weight: .semibold))
-            Text(signal.state.label).font(MayaType.caption)
-        }
-        .foregroundStyle(palette.muted)
-        .padding(.horizontal, MayaSpace.s8)
-        .padding(.vertical, 3)
-        .background(palette.wash, in: Capsule())
-        .help(signal.state.explanation)
-    }
-
-    /// Labelled facts, each a legend above its value, so nothing is a glued string.
-    private func facts(_ palette: MayaPalette) -> some View {
-        HStack(alignment: .top, spacing: MayaSpace.s24) {
-            fact("Source", signal.source?.summary ?? "none", palette)
-            fact("Update rate", rate, palette)
-            fact("Last seen", lastSeen, palette)
-            fact("Sensor", signal.sensorType ?? "not stated by the pack", palette)
-            fact("Defined by", definedBy, palette)
-        }
-    }
-
-    private func fact(_ label: String, _ value: String, _ palette: MayaPalette) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(MayaType.legend).foregroundStyle(palette.faint)
-            Text(value).font(MayaType.caption).foregroundStyle(palette.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+    /// Who defines the signal, the sensor when the pack names one, and its own reason when
+    /// the group does not share one.
+    private var detail: String? {
+        let definition = signal.definedBy.map { "\($0.packId) \($0.identifier), \($0.verification ?? "verification not stated")" }
+        let parts = [definition, signal.sensorType, reason].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ". ")
     }
 
     private var rate: String {
@@ -310,13 +213,8 @@ private struct SignalRow: View {
     }
 
     private var lastSeen: String {
-        guard let last = signal.lastSeenNs, let end = capture.lastNs, end >= last else { return "never" }
+        guard let last = signal.lastSeenNs, let end = capture.lastNs, end >= last else { return "Never" }
         let ago = Double(end - last) / 1e9
         return "\(ago.formatted(.number.precision(.fractionLength(2)))) s before the end"
-    }
-
-    private var definedBy: String {
-        guard let d = signal.definedBy else { return "no pack entry" }
-        return "\(d.packId) \(d.identifier), \(d.verification ?? "verification not stated")"
     }
 }

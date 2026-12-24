@@ -32,13 +32,19 @@ public struct SegmentedPill<Option: Hashable>: View {
                     Text(title(option))
                         .font(MayaType.bodyEmphasis)
                         .foregroundStyle(selected ? palette.text : palette.muted)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, MayaSpace.s12)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 5)
                         .background {
                             if selected {
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                RoundedRectangle(cornerRadius: MayaRadius.control - 2, style: .continuous)
                                     .fill(palette.raised)
-                                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.4 : 0.08), radius: 3, y: 1)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: MayaRadius.control - 2, style: .continuous)
+                                            .strokeBorder(palette.hairline, lineWidth: 1)
+                                    )
                                     .matchedGeometryEffect(id: "thumb", in: thumb)
                             }
                         }
@@ -49,7 +55,7 @@ public struct SegmentedPill<Option: Hashable>: View {
             }
         }
         .padding(2)
-        .background(palette.background.opacity(colorScheme == .dark ? 0.7 : 0.5), in: RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous))
+        .background(palette.background, in: RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous)
                 .strokeBorder(palette.hairline, lineWidth: 1)

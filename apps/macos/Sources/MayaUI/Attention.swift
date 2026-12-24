@@ -5,13 +5,14 @@ import SwiftUI
 /// Reduce Motion: no scale; one gentle opacity dip instead.
 struct PulseTwice: ViewModifier {
     var trigger: String
+    var scale: CGFloat
     @State private var raised = false
     @State private var dimmed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(raised ? 1.06 : 1)
+            .scaleEffect(raised ? scale : 1)
             .opacity(dimmed ? 0.6 : 1)
             .task(id: trigger) {
                 if reduceMotion {
@@ -50,28 +51,43 @@ struct InOrderEntrance: ViewModifier {
     }
 }
 
+/// Sinks to 0.96 under the pointer and springs back. Reduce Motion: a small dim instead.
+struct PressSpring: ViewModifier {
+    var pressed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(pressed && !reduceMotion ? 0.96 : 1)
+            .opacity(pressed && reduceMotion ? 0.7 : 1)
+            .animation(MayaMotion.choose(MayaMotion.press, reduceMotion: reduceMotion), value: pressed)
+    }
+}
+
 public extension View {
     /// Two pulses when `trigger` changes, then still.
-    func pulseTwice(on trigger: String) -> some View {
-        modifier(PulseTwice(trigger: trigger))
+    func pulseTwice(on trigger: String, to scale: CGFloat = 1.12) -> some View {
+        modifier(PulseTwice(trigger: trigger, scale: scale))
     }
 
     /// Enter after `index` earlier siblings (40 ms each, capped at six).
     func inOrderEntrance(_ index: Int) -> some View {
         modifier(InOrderEntrance(index: index))
     }
+
+    /// The one press response, shared by every button.
+    func pressSpring(_ pressed: Bool) -> some View {
+        modifier(PressSpring(pressed: pressed))
+    }
 }
 
-/// A plain button that confirms a press: scale 0.97 over 150 ms, matching the
+/// A plain button that confirms a press: it sinks to 0.96 and springs back, matching the
 /// Quiet and Lotus styles. For bespoke buttons that draw their own chrome.
 public struct PressableButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.97 : 1))
-            .animation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion), value: configuration.isPressed)
+            .pressSpring(configuration.isPressed)
     }
 }

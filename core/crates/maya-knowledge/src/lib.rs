@@ -201,6 +201,7 @@ impl PackDefinition {
 pub struct WantedSignal {
     pub key: &'static str,
     pub name: &'static str,
+    /// Where the need is written down. For readers of this list, not for the interface.
     pub why: &'static str,
 }
 

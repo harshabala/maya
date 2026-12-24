@@ -703,7 +703,7 @@ impl AppState {
                 "profile_kind": kind,
                 "source": "offline-profile",
                 "modules": modules,
-                "note": "Live gateway installation list is not read in this phase."
+                "note": "The gateway's own installation list has not been read."
             }),
         )
     }

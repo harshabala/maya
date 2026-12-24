@@ -49,8 +49,7 @@ struct NotConnectedCard: View {
     var body: some View {
         let palette = MayaPalette(colorScheme)
         HStack(spacing: MayaSpace.s12) {
-            Image(systemName: "dot.radiowaves.left.and.right")
-                .font(.system(size: 13))
+            Icon(.plugs)
                 .foregroundStyle(palette.muted)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Not connected")
@@ -69,7 +68,6 @@ struct NotConnectedCard: View {
         }
         .padding(.horizontal, MayaSpace.s16)
         .padding(.vertical, MayaSpace.s12)
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous).strokeBorder(palette.hairline, lineWidth: 1))
+        .mayaBubble()
     }
 }

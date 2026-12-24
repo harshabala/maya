@@ -6,7 +6,7 @@
 ![Stack](https://img.shields.io/badge/Rust_%2B_SwiftUI-macOS-black?logo=rust)
 ![License](https://img.shields.io/badge/license-MIT-gray)
 
-<!-- TODO: hero screenshot of the Home / Observability screen (docs/screenshots/home.png). Not captured yet. -->
+![Maya's Home screen replaying a synthetic recording](docs/screenshots/home.png)
 
 AI can recommend. The policy engine decides what is executable. The owner decides whether an executable change is performed.
 
@@ -164,3 +164,5 @@ Maya is a personal project for one specific car. It is not affiliated with Škod
 ## License
 
 [MIT](LICENSE) © 2026 Harsha Balakrishnan
+
+Icons: [Phosphor](https://phosphoricons.com), [MIT](apps/macos/PHOSPHOR-LICENSE).
