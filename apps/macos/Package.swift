@@ -14,7 +14,7 @@ let package = Package(
     targets: [
         .target(name: "MayaKit"),
         .target(name: "MayaUI", dependencies: ["MayaKit"]),
-        .executableTarget(name: "Maya", dependencies: ["MayaKit", "MayaUI"]),
+        .executableTarget(name: "Maya", dependencies: ["MayaKit", "MayaUI"], resources: [.copy("Car/Model")]),
         .testTarget(name: "MayaKitTests", dependencies: ["MayaKit"]),
         .testTarget(name: "MayaUITests", dependencies: ["MayaUI"]),
     ]

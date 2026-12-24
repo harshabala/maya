@@ -52,6 +52,7 @@ cp "$DAEMON_SRC" "$MACOS_DIR/maya-daemon"
 chmod +x "$MACOS_DIR/maya-daemon"
 
 cp -R "$REPO_ROOT/fixtures" "$RESOURCES_DIR/fixtures"
+cp -R "$REPO_ROOT/apps/macos/Sources/Maya/Car/Model" "$RESOURCES_DIR/Model"
 
 if [ -f "$REPO_ROOT/apps/macos/Resources/AppIcon.icns" ]; then
   cp "$REPO_ROOT/apps/macos/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"

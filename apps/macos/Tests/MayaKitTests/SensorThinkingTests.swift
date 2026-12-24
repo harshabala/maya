@@ -11,7 +11,7 @@ private func rising(_ regime: String = "cruise") -> SensorTrace {
     return SensorTrace(
         signal: "s", signalName: "Sig", unit: "%", regime: regime, finding: "F-001", baselineTrips: 4,
         band: .init(p5: 0.9, median: 1, p95: 1.2),
-        points: medians.enumerated().map { .init(trip: $0 + 1, median: $1, samples: 30, evidence: $0 < 4 ? 0 : Double($0 - 3) * 0.6) },
+        points: medians.enumerated().map { .init(trip: $0 + 1, median: $1, samples: 30, evidence: $0 < 4 ? 0 : Double($0 - 3) * 0.6, trend: $1) },
         events: [
             .init(trip: 4, kind: .learned), .init(trip: 5, kind: .onset),
             .init(trip: 6, kind: .watch), .init(trip: 8, kind: .confirmed),
@@ -54,6 +54,43 @@ private func thinking(_ trace: SensorTrace, _ trip: Int) -> SensorThinking {
     #expect(trace.formatted(535).hasSuffix("(unit unknown)"))
 }
 
+@Test func theCrossCheckIsToldAsItStoodThatDay() {
+    var trace = rising()
+    trace.per100Trips = 100
+    trace.cross = .init(
+        partners: [.init(signal: "p", signalName: "Other sensor", because: "Both see it.")],
+        readings: [.init(trip: 6, reading: .unclear), .init(trip: 8, reading: .alone)]
+    )
+    #expect(thinking(trace, 5).pointsTo == nil, "nothing to check before there is a drift")
+    #expect(thinking(trace, 7).pointsTo == .unclear)
+    let now = thinking(trace, 8)
+    #expect(now.nextStep.contains("test the sensor"))
+    #expect(now.steps.first { $0.kind == .partners }?.says.contains("points to the sensor, not the car") == true)
+    #expect(now.steps.first { $0.kind == .trend }?.says.hasPrefix("Since trip 5 it has risen") == true)
+    #expect(!thinking(trace, 7).steps.contains { $0.kind == .trend }, "the rate covers the whole drift")
+    trace.cross?.readings[1].reading = .together
+    #expect(!thinking(trace, 8).nextStep.contains("test the sensor"))
+}
+
+@Test func everyCarSensorHasOnePlaceInTheModelAndARouteToMaya() throws {
+    struct Layout: Decodable {
+        struct Wire: Decodable { var from: String; var to: String; var path: [[Double]] }
+        var sensors: [String: [Double]]
+        var units: [String: [Double]]
+        var wires: [String: Wire]
+    }
+    let file = repoRoot.appendingPathComponent("apps/macos/Sources/Maya/Car/Model/octavia.json")
+    let layout = try JSONDecoder().decode(Layout.self, from: Data(contentsOf: file))
+    #expect(Set(CarSensor.all.map(\.code)) == Set(layout.sensors.keys))
+    #expect(CarSensor.all.count == Set(CarSensor.all.map(\.code)).count)
+    for sensor in CarSensor.all {
+        let wire = try #require(layout.wires[sensor.code])
+        #expect(wire.to == sensor.controller.code, "\(sensor.code) is drawn to the controller it is said to reach")
+        #expect(sensor.path.last?.id == "obd")
+        #expect(sensor.controller == .gateway || layout.wires[sensor.controller.code]?.to == "J533")
+    }
+}
+
 @Suite(.enabled(if: daemon != nil, "build maya-daemon first"))
 struct InsightsCoreTests {
     @Test @MainActor func demoShowsEveryOutcomeAndSettingAsideIsReversible() async throws {
@@ -81,7 +118,12 @@ struct InsightsCoreTests {
             }
         }
 
-        let first = try #require(model.sensors.first)
+        // Every watched signal can be found on the car.
+        for sensor in model.sensors { #expect(!CarSensor.behind(sensor.id).isEmpty, "\(sensor.id)") }
+        #expect(try model.verdict(#require(CarSensor.named("G62"))) == .confirmed)
+
+        let first = try #require(model.sensors.first { $0.id == "coolant_temperature" })
+        defer { model.setAside(first, nil) }
         let before = model.openFindings.count
         model.setAside(first, .known)
         #expect(model.openFindings.count == before - 1)
@@ -90,6 +132,11 @@ struct InsightsCoreTests {
         #expect(model.openFindings.count == before)
         model.setAside(first, .known)
         await model.setDemoFindings(false)
-        #expect(model.setAside.isEmpty)
+        // It is remembered, by this app and by the next launch.
+        let next = AppModel(core: client)
+        await next.setDemoFindings(true)
+        #expect(next.setAsideReason(first) == .known)
+        #expect(next.openFindings.count == before - 1)
+        next.setAside(first, nil)
     }
 }

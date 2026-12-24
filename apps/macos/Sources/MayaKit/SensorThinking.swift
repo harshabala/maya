@@ -3,7 +3,7 @@ import Foundation
 /// One step in how Maya reached a verdict, in its own words.
 public struct ThoughtStep: Equatable, Identifiable, Sendable {
     public enum Kind: String, Sendable {
-        case listened, normal, compared, weighed, watched, dropped, confirmed, crossChecked, limits
+        case listened, normal, compared, weighed, watched, dropped, confirmed, trend, crossChecked, partners, limits
     }
 
     public var kind: Kind
@@ -23,7 +23,9 @@ public struct ThoughtStep: Equatable, Identifiable, Sendable {
         case .watched: return .eye
         case .dropped: return .xCircle
         case .confirmed: return .warning
+        case .trend: return .chartLineUp
         case .crossChecked: return .magnifyingGlass
+        case .partners: return .circuitry
         case .limits: return .question
         }
     }
@@ -79,8 +81,16 @@ public struct SensorThinking: Sendable {
         case .watch:
             let left = max(0, confirmTrips - held)
             return "There is nothing to do yet. I'll know after \(count(left, "more trip"))."
-        case .confirmed: return "It is worth showing to a workshop. The note below has the numbers they will ask for."
+        case .confirmed:
+            return pointsTo == .alone
+                ? "Ask a workshop to test the sensor before anything else. The note below has the numbers."
+                : "It is worth showing to a workshop. The note below has the numbers they will ask for."
         }
+    }
+
+    /// Where the cross-check points, once there is a drift worth pointing at.
+    public var pointsTo: SensorTrace.CrossCheck.Reading? {
+        verdict >= .watch ? trace.crossReading(asOf: trip) : nil
     }
 
     /// Trips since the open watch was raised.
@@ -123,7 +133,9 @@ public struct SensorThinking: Sendable {
         ))
         steps.append(weighed(now))
         steps += history
+        if let trend { steps.append(trend) }
         if let cross = crossCheck { steps.append(cross) }
+        if let partners { steps.append(partners) }
         if verdict >= .watch {
             steps.append(ThoughtStep(
                 kind: .limits,
@@ -181,6 +193,45 @@ public struct SensorThinking: Sendable {
         }
     }
 
+    /// The rate is worked out over the whole drift, so it is told only from the newest trip.
+    private var trend: ThoughtStep? {
+        guard let rate = trace.per100Trips, trip == trace.lastTrip, verdict == .confirmed,
+              let onset = trace.events.last(where: { $0.kind == .onset })?.trip
+        else { return nil }
+        return ThoughtStep(
+            kind: .trend,
+            says: "Since trip \(onset) it has \(rate > 0 ? "risen" : "fallen") by about \(trace.formatted(abs(rate))) every 100 trips.",
+            because: "I take the middle of the slopes between every pair of trips, so one odd trip can't bend it."
+        )
+    }
+
+    /// Whether a second sensor that sees the same thing agrees.
+    private var partners: ThoughtStep? {
+        guard let pointsTo, let partner = trace.cross?.partners.first else { return nil }
+        let why = partner.because.map { $0 + " " } ?? ""
+        let other = "\(partner.signalName.prefix(1).lowercased())\(partner.signalName.dropFirst())"
+        switch pointsTo {
+        case .alone:
+            return ThoughtStep(
+                kind: .partners,
+                says: "The \(other) has not moved, so this points to the sensor, not the car.",
+                because: why + "If the car had changed, I would expect to see it in both."
+            )
+        case .together:
+            return ThoughtStep(
+                kind: .partners,
+                says: "The \(other) moved as well, so this points to the car, not the sensor.",
+                because: why + "Two sensors rarely go wrong together."
+            )
+        case .unclear:
+            return ThoughtStep(
+                kind: .partners,
+                says: "I'm comparing it with the \(other). It is too early to tell a tired sensor from a change in the car.",
+                because: why + "One of the two has not moved far enough to be sure."
+            )
+        }
+    }
+
     private var crossCheck: ThoughtStep? {
         let others = sensor.traces
         guard verdict >= .watch, others.count > 1 else { return nil }
@@ -199,7 +250,9 @@ public struct SensorThinking: Sendable {
     /// Plain text to hand to a workshop. It says where the numbers came from.
     public func workshopNote(sourceLabel: String) -> String {
         let latest = SensorThinking(sensor: sensor, trace: trace, trip: trace.lastTrip, confirmTrips: confirmTrips)
-        var lines = [sensor.name, latest.conclusion, ""]
+        var lines = [sensor.name, latest.conclusion]
+        lines += latest.steps.filter { $0.kind == .trend || $0.kind == .partners }.map(\.says)
+        lines.append("")
         for t in sensor.traces {
             guard let first = t.points.first, let last = t.points.last else { continue }
             let where_ = t.isWholeTrip ? "Whole trip" : t.regime.prefix(1).uppercased() + t.regime.dropFirst()

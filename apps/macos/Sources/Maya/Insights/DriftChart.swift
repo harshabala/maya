@@ -2,8 +2,8 @@ import MayaKit
 import MayaUI
 import SwiftUI
 
-/// One sensor's trips against its own usual range, and below it the evidence adding up toward
-/// the point where Maya speaks. Both share the trip axis. Trips after `trip` are not drawn:
+/// One sensor's trips against its own usual range, with the long-term trend drawn through them,
+/// and below it the evidence adding up toward the point where Maya speaks. Both share the trip axis. Trips after `trip` are not drawn:
 /// Maya had not seen them yet. Click or drag to go to a trip, or use the arrow keys.
 struct DriftChart: View {
     let trace: SensorTrace
@@ -22,6 +22,8 @@ struct DriftChart: View {
     private var first: Int { trace.points.first?.trip ?? 0 }
     private var last: Int { max(trace.lastTrip, first + 1) }
     private var seen: [SensorTrace.Point] { trace.points.filter { $0.trip <= trip } }
+    /// Trips are close together over a long history, so they shrink to stay apart.
+    private var dotRadius: CGFloat { trace.points.count > 90 ? 1.5 : 2.5 }
     private var domain: ClosedRange<Double> {
         let values = trace.points.map(\.median) + [trace.band.p5, trace.band.p95]
         let (low, high) = (values.min() ?? 0, values.max() ?? 1)
@@ -51,6 +53,7 @@ struct DriftChart: View {
             .foregroundStyle(palette.faint)
             .padding(.leading, gutter)
             .padding(.trailing, trailing)
+            legend(palette)
         }
         .focusable()
         .focused($focused)
@@ -80,10 +83,28 @@ struct DriftChart: View {
             .padding(.leading, gutter)
     }
 
+    private func legend(_ palette: MayaPalette) -> some View {
+        HStack(spacing: MayaSpace.s16) {
+            key("Each trip") { Circle().fill(palette.faint).frame(width: 5, height: 5) }
+            key("Long-term trend") { Capsule().fill(palette.text).frame(width: 16, height: 2) }
+            key("Usual range") { RoundedRectangle(cornerRadius: 2).fill(palette.text.opacity(0.14)).frame(width: 16, height: 9) }
+        }
+        .font(MayaType.legend)
+        .foregroundStyle(palette.muted)
+        .padding(.leading, gutter)
+    }
+
+    private func key(_ text: String, @ViewBuilder mark: () -> some View) -> some View {
+        HStack(spacing: 6) {
+            mark()
+            Text(text)
+        }
+    }
+
     private func summary(_ trip: Int) -> String {
         guard let point = trace.point(asOf: trip) else { return "" }
         let place = trace.band.contains(point.median) ? "Inside the usual range" : "Outside the usual range"
-        return "Trip \(point.trip): \(trace.formatted(point.median)). \(place)."
+        return "Trip \(point.trip): \(trace.formatted(point.median)). Trend: \(trace.formatted(point.trend)). \(place)."
     }
 
     private func plot(
@@ -131,16 +152,17 @@ struct DriftChart: View {
         context.fill(Path(roundedRect: band, cornerRadius: 3), with: .color(palette.text.opacity(0.09)))
         drawEvents(context, size, palette, labelled: true)
 
+        // The learning trips made the range, so none of them is marked as leaving it.
+        for (index, point) in seen.enumerated() {
+            let outside = index >= trace.baselineTrips && !trace.band.contains(point.median)
+            dot(context, point, size, radius: dotRadius, color: outside ? palette.watch : palette.faint.opacity(0.7), ring: nil)
+        }
         var line = Path()
         for (index, point) in seen.enumerated() {
-            let at = CGPoint(x: x(point.trip, size.width), y: y(point.median, size.height))
+            let at = CGPoint(x: x(point.trip, size.width), y: y(point.trend, size.height))
             if index == 0 { line.move(to: at) } else { line.addLine(to: at) }
         }
-        context.stroke(line, with: .color(palette.muted), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
-        // The learning trips made the range, so none of them is marked as leaving it.
-        for point in seen.dropFirst(trace.baselineTrips) where !trace.band.contains(point.median) {
-            dot(context, point, size, radius: 2.5, color: palette.watch, ring: nil)
-        }
+        context.stroke(line, with: .color(palette.text), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         if let point = trace.point(asOf: hovered ?? trip) {
             let outside = !trace.band.contains(point.median)
             crosshair(context, point.trip, size, palette)
@@ -157,7 +179,7 @@ struct DriftChart: View {
             let bar = CGRect(x: x(point.trip, size.width) - width / 2, y: top, width: width, height: size.height - top)
             context.fill(
                 Path(roundedRect: bar, cornerRadius: min(2, width / 2)),
-                with: .color(point.evidence > 1 ? palette.watch : palette.faint.opacity(0.7))
+                with: .color(point.evidence > 1 ? palette.watch.opacity(0.55) : palette.faint.opacity(0.7))
             )
         }
         var limit = Path()

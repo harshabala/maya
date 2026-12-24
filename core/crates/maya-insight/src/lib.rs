@@ -104,6 +104,24 @@ pub struct Config {
     pub group_window_trips: usize,
     /// Signals declared related (one finding even across regimes and onset times).
     pub related: Vec<Vec<String>>,
+    /// Which other sensors would also move if the car itself had changed.
+    pub partners: Vec<Partner>,
+    /// Trips in the trailing median that shows the long-term trend, and in the cross-check.
+    pub trend_trips: usize,
+    /// In baseline sigmas of that median: at or past `moved_sigma` a sensor has moved, within
+    /// `still_sigma` it has not, and between them the cross-check makes no claim.
+    pub moved_sigma: f64,
+    pub still_sigma: f64,
+}
+
+/// `other`, in `other_regime`, sees the same part of the car as `signal` in `regime` by a
+/// separate sensor. A real change should show in both, in either direction.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Partner {
+    pub signal: String,
+    pub regime: Regime,
+    pub other: String,
+    pub other_regime: Regime,
 }
 
 impl Default for Config {
@@ -122,6 +140,10 @@ impl Default for Config {
             confirm_trips: 4,
             group_window_trips: 3,
             related: Vec::new(),
+            partners: Vec::new(),
+            trend_trips: 11,
+            moved_sigma: 2.0,
+            still_sigma: 1.0,
         }
     }
 }
@@ -225,6 +247,28 @@ pub struct TracePoint {
     /// How far both detectors have moved toward an alarm, as a share of their limits: the
     /// lower of the two, so it passes 1 exactly when the alarm rule is met. 0 in the baseline.
     pub evidence: f64,
+    /// The long-term trend: the median of this trip and the `trend_trips - 1` before it (fewer
+    /// at the start). It never looks ahead, so it is what was known on the day.
+    pub trend: f64,
+}
+
+/// What the sensors that see the same thing say about a drift.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reading {
+    /// Too early to say: the drift or its partner is between moved and still.
+    Unclear,
+    /// This sensor moved and every partner stayed where it was, so suspect the sensor.
+    Alone,
+    /// A partner moved too, so the car itself is likely to have changed.
+    Together,
+}
+
+/// The cross-check of one drift, dated by the trip at which each reading was first true.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CrossCheck {
+    /// The partner series that had data, as (signal, regime).
+    pub partners: Vec<(String, Regime)>,
+    pub readings: Vec<(u32, Reading)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -260,8 +304,14 @@ pub struct Trace {
     pub baseline_median: f64,
     pub baseline_p5: f64,
     pub baseline_p95: f64,
+    /// The spread of the baseline trips that the detector and the cross-check measure in.
+    pub baseline_sigma: f64,
     pub points: Vec<TracePoint>,
     pub events: Vec<Event>,
+    /// Change per 100 trips since the drift began (Theil-Sen). `None` with no open drift.
+    pub per_100_trips: Option<f64>,
+    /// `None` with no open drift, or when no partner is declared or measured.
+    pub cross: Option<CrossCheck>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -300,6 +350,24 @@ pub fn mad(values: &[f64]) -> Option<f64> {
     let m = median(values)?;
     let dev: Vec<f64> = values.iter().map(|x| (x - m).abs()).collect();
     median(&dev)
+}
+
+/// Theil-Sen: the median of the slopes between every pair of points. One odd trip cannot
+/// bend it. `None` with fewer than `MIN_SLOPE_TRIPS` points.
+pub fn slope(points: &[(f64, f64)]) -> Option<f64> {
+    const MIN_SLOPE_TRIPS: usize = 8;
+    if points.len() < MIN_SLOPE_TRIPS {
+        return None;
+    }
+    let mut slopes = Vec::with_capacity(points.len() * (points.len() - 1) / 2);
+    for (i, a) in points.iter().enumerate() {
+        for b in &points[i + 1..] {
+            if a.0 != b.0 {
+                slopes.push((b.1 - a.1) / (b.0 - a.0));
+            }
+        }
+    }
+    median(&slopes)
 }
 
 // ---------------------------------------------------------------- regimes
@@ -444,11 +512,83 @@ pub fn analyse(trips: &[Trip], cfg: &Config) -> Report {
         traces.push(trace);
         anomalies.extend(found);
     }
+    cross_check(&mut traces, &anomalies, cfg);
     Report {
         bands,
         traces,
         findings: group(anomalies, cfg),
         dropped_watches,
+    }
+}
+
+/// Adds the trend's slope and the partners' reading to every trace with an open drift.
+fn cross_check(traces: &mut [Trace], anomalies: &[Anomaly], cfg: &Config) {
+    for a in anomalies {
+        let Some(at) = traces
+            .iter()
+            .position(|t| t.signal == a.signal && t.regime == a.regime)
+        else {
+            continue;
+        };
+        let own = &traces[at];
+        let since: Vec<(f64, f64)> = own
+            .points
+            .iter()
+            .filter(|p| p.trip >= a.onset_trip)
+            .map(|p| (f64::from(p.trip), p.median))
+            .collect();
+        let others: Vec<&Trace> = cfg
+            .partners
+            .iter()
+            .filter(|p| p.signal == a.signal && p.regime == a.regime)
+            .filter_map(|p| {
+                traces
+                    .iter()
+                    .find(|t| t.signal == p.other && t.regime == p.other_regime)
+            })
+            .collect();
+        let mut readings: Vec<(u32, Reading)> = Vec::new();
+        for p in own.points.iter().filter(|p| p.trip >= a.alarm_trip) {
+            let reading = read_partners(own, &others, p.trip, cfg);
+            if readings.last().map(|r| r.1) != Some(reading) {
+                readings.push((p.trip, reading));
+            }
+        }
+        let cross = (!others.is_empty()).then(|| CrossCheck {
+            partners: others
+                .iter()
+                .map(|t| (t.signal.clone(), t.regime))
+                .collect(),
+            readings,
+        });
+        let own = &mut traces[at];
+        own.per_100_trips = slope(&since).map(|s| s * 100.0);
+        own.cross = cross;
+    }
+}
+
+/// How far the trailing median stands from normal once `trip` was over, in baseline sigmas.
+/// `None` until the baseline and one full window after it are in.
+fn departure(t: &Trace, trip: u32, cfg: &Config) -> Option<f64> {
+    let seen = t.points.partition_point(|p| p.trip <= trip);
+    if seen < cfg.baseline_trips + cfg.trend_trips {
+        return None;
+    }
+    Some(((t.points[seen - 1].trend - t.baseline_median) / t.baseline_sigma).abs())
+}
+
+fn read_partners(own: &Trace, others: &[&Trace], trip: u32, cfg: &Config) -> Reading {
+    let z: Vec<Option<f64>> = others.iter().map(|t| departure(t, trip, cfg)).collect();
+    if z.iter().flatten().any(|z| *z >= cfg.moved_sigma) {
+        return Reading::Together;
+    }
+    // Only a sensor that has itself clearly moved can be said to have moved alone: early on,
+    // a partner that is about to follow looks the same as one that never will.
+    let moved = departure(own, trip, cfg).is_some_and(|z| z >= cfg.moved_sigma);
+    if moved && z.iter().all(|z| z.is_some_and(|z| z < cfg.still_sigma)) {
+        Reading::Alone
+    } else {
+        Reading::Unclear
     }
 }
 
@@ -485,14 +625,23 @@ fn detect_drift(
         baseline_p95: percentile(&base, 95.0).unwrap_or(f64::NAN),
         points: rows
             .iter()
-            .map(|r| TracePoint {
-                trip: r.trip,
-                median: r.median,
-                samples: r.samples,
-                evidence: 0.0,
+            .enumerate()
+            .map(|(i, r)| {
+                let from = (i + 1).saturating_sub(cfg.trend_trips);
+                let window: Vec<f64> = rows[from..=i].iter().map(|r| r.median).collect();
+                TracePoint {
+                    trip: r.trip,
+                    median: r.median,
+                    samples: r.samples,
+                    evidence: 0.0,
+                    trend: median(&window).unwrap_or(r.median),
+                }
             })
             .collect(),
         events: Vec::new(),
+        baseline_sigma: f64::NAN,
+        per_100_trips: None,
+        cross: None,
     };
     let (false, Some(mu), Some(base_mad)) = (learning, median(&base), mad(&base)) else {
         return (None, trace);
@@ -507,6 +656,7 @@ fn detect_drift(
     let sd =
         (base.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (base.len() - 1) as f64).sqrt();
     let sigma = (1.4826 * base_mad).max(sd).max(1e-6);
+    trace.baseline_sigma = sigma;
     let ewma_sd = (cfg.ewma_lambda / (2.0 - cfg.ewma_lambda)).sqrt();
     let step = |st: &mut Scan, row: &TripStat| {
         let z = ((row.median - mu) / sigma).clamp(-cfg.clamp_sigma, cfg.clamp_sigma);
@@ -1059,6 +1209,125 @@ mod tests {
         // Too few trips: a trace that is still learning, with no events.
         let few = analyse(&generate(4, 10, &[]), &Config::default());
         assert!(few.traces.iter().all(|t| t.events.is_empty()));
+    }
+
+    /// The partner table the demo uses: another sensor that sees the same part of the car.
+    fn with_partners() -> Config {
+        let pair = |a: &str, ra, b: &str, rb| Partner {
+            signal: a.into(),
+            regime: ra,
+            other: b.into(),
+            other_regime: rb,
+        };
+        use Regime::*;
+        Config {
+            partners: vec![
+                pair(
+                    "coolant_temperature",
+                    Cruise,
+                    "radiator_outlet_temperature",
+                    Cruise,
+                ),
+                pair(
+                    "long_term_fuel_trim",
+                    WarmIdle,
+                    "intake_manifold_pressure",
+                    WarmIdle,
+                ),
+            ],
+            ..Config::default()
+        }
+    }
+
+    fn final_reading(drifts: &[Drift], seed: u64, signal: &str, regime: Regime) -> Option<Reading> {
+        let report = analyse(&generate(seed, 160, drifts), &with_partners());
+        let trace = report
+            .traces
+            .iter()
+            .find(|t| t.signal == signal && t.regime == regime)
+            .expect("traced");
+        trace
+            .cross
+            .as_ref()
+            .and_then(|c| c.readings.last().map(|r| r.1))
+    }
+
+    /// ADR-018 has the rates over 100 seeds. The odd one out is why the app says a reading
+    /// "points to" the sensor or the car, and never that it is the cause.
+    #[test]
+    fn a_sensor_that_moves_alone_is_told_from_a_car_that_changed() {
+        let right = |kind, signal: &str, regime, expected| {
+            (0..20)
+                .filter(|&seed| {
+                    final_reading(&[Drift::standard(kind, 60)], seed, signal, regime)
+                        == Some(expected)
+                })
+                .count()
+        };
+        let sensor = right(
+            DriftKind::CoolantSensorAgeing,
+            "coolant_temperature",
+            Regime::Cruise,
+            Reading::Alone,
+        );
+        let car = right(
+            DriftKind::InletAirLeak,
+            "long_term_fuel_trim",
+            Regime::WarmIdle,
+            Reading::Together,
+        );
+        assert!(sensor >= 18, "sensor {sensor} of 20");
+        assert!(car >= 18, "car {car} of 20");
+    }
+
+    #[test]
+    fn a_steady_car_has_no_cross_check_and_no_slope() {
+        let report = analyse(&generate(4, 60, &[]), &with_partners());
+        assert!(report
+            .traces
+            .iter()
+            .all(|t| t.cross.is_none() && t.per_100_trips.is_none()));
+    }
+
+    #[test]
+    fn without_a_partner_nothing_is_claimed() {
+        let trips = generate(
+            3,
+            160,
+            &[Drift::standard(DriftKind::CoolantSensorAgeing, 60)],
+        );
+        let report = analyse(&trips, &Config::default());
+        assert!(!report.findings.is_empty());
+        assert!(report.traces.iter().all(|t| t.cross.is_none()));
+    }
+
+    #[test]
+    fn the_trend_never_looks_ahead_and_the_slope_recovers_the_drift() {
+        let trips = generate(
+            5,
+            160,
+            &[Drift::standard(DriftKind::CoolantSensorAgeing, 60)],
+        );
+        let cfg = with_partners();
+        let pick = |r: &Report| {
+            r.traces
+                .iter()
+                .find(|t| t.signal == "coolant_temperature" && t.regime == Regime::Cruise)
+                .unwrap()
+                .clone()
+        };
+        let whole = pick(&analyse(&trips, &cfg));
+        let early = pick(&analyse(&trips[..100], &cfg));
+        for (a, b) in early.points.iter().zip(&whole.points) {
+            assert_eq!(a.trend, b.trend);
+        }
+        let injected = Drift::standard(DriftKind::CoolantSensorAgeing, 60).per_trip * 100.0;
+        let slope = whole.per_100_trips.unwrap();
+        assert!(
+            (slope - injected).abs() < 0.2 * injected.abs(),
+            "{slope} vs {injected}"
+        );
+        assert_eq!(super::slope(&[(0.0, 1.0); 3]), None);
     }
 
     #[test]

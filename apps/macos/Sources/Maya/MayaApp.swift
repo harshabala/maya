@@ -66,7 +66,12 @@ private func captureReview(_ model: AppModel, directory: String) async {
         scroll.contentView.scroll(to: .zero)
     }
 
-    for item in [SidebarItem.health, .liveData, .faults, .modules, .planned, .settings] {
+    if ProcessInfo.processInfo.environment["MAYA_CAPTURE_CAR"] != nil {
+        await captureCar(model, directory)
+        return
+    }
+    await captureCar(model, directory)
+    for item in [SidebarItem.liveData, .faults, .modules, .planned, .settings] {
         model.selection = item
         capture(directory, "screen-\(item.rawValue.replacingOccurrences(of: " ", with: "-").lowercased())")
     }
@@ -87,7 +92,7 @@ private func captureReview(_ model: AppModel, directory: String) async {
     capture(directory, "home-findings-demo")
     model.openInsight("long_term_fuel_trim")
     capture(directory, "insights-drifting", height: 1250)
-    model.insightTrip = 33
+    model.insightTrip = 98
     capture(directory, "insights-replay", height: 1250)
     model.openInsight("warmup_duration_s")
     capture(directory, "insights-checking", height: 1250)
@@ -220,13 +225,76 @@ private func capture(_ directory: String, _ name: String, width: CGFloat = 1280,
     window.makeKeyAndOrderFront(nil)
     pumpRunLoop(times: 30)
     guard let frameView = window.contentView?.superview else { return }
+    carStage(in: frameView)?.settle()
+    pumpRunLoop(times: 4)
     frameView.layoutSubtreeIfNeeded()
     let bounds = frameView.bounds
-    guard let cached = frameView.bitmapImageRepForCachingDisplay(in: bounds) else { return }
-    frameView.cacheDisplay(in: bounds, to: cached)
+    guard let cached = cachedDisplay(frameView) else { return }
     guard let png = cached.representation(using: .png, properties: [:]) else { return }
     try? png.write(to: dir.appendingPathComponent("\(name).png"))
     fputs("snapshot wrote \(name) \(Int(bounds.width))x\(Int(bounds.height)) \(png.count)\n", stderr)
+}
+
+/// Health on the whole car, on two sensors, painted, and in light.
+@MainActor
+private func captureCar(_ model: AppModel, _ directory: String) async {
+    let dark = NSApp.appearance
+    model.selection = .health
+    model.carSensor = nil
+    _ = await CarModel.load()
+    await pause()
+    capture(directory, "car-empty", height: 1000)
+    await model.setDemoFindings(true)
+    await pause()
+    capture(directory, "car-whole", height: 1000)
+    for code in ["G62", "G39", "G46", "G61"] {
+        model.carSensor = code
+        await pause()
+        capture(directory, "car-\(code)", height: 1000)
+    }
+    model.carSensor = nil
+    model.carPainted = true
+    await pause()
+    capture(directory, "car-painted", height: 1000)
+    NSApp.appearance = NSAppearance(named: .aqua)
+    await pause()
+    capture(directory, "car-painted-light", height: 1000)
+    model.carPainted = false
+    await pause()
+    capture(directory, "car-whole-light", height: 1000)
+    model.carSensor = "G62"
+    await pause()
+    capture(directory, "car-G62-light", height: 1000)
+    NSApp.appearance = dark
+    model.carSensor = nil
+    model.openInsight("coolant_temperature")
+    capture(directory, "car-insight", height: 1250)
+    await model.setDemoFindings(false)
+}
+
+/// Long enough for the page to take in a change.
+@MainActor
+private func pause() async { try? await Task.sleep(for: .milliseconds(400)) }
+
+@MainActor
+private func carStage(in view: NSView) -> CarStageView? {
+    (view as? CarStageView) ?? view.subviews.lazy.compactMap { carStage(in: $0) }.first
+}
+
+@MainActor
+private func cachedDisplay(_ view: NSView) -> NSBitmapImageRep? {
+    guard let cached = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+    // Metal content is left out of a cached display, so the car is put there as a picture.
+    let stage = carStage(in: view)
+    let picture = stage.map { stage in
+        let picture = NSImageView(image: stage.settledPicture())
+        picture.frame = stage.bounds
+        stage.addSubview(picture)
+        return picture
+    }
+    view.cacheDisplay(in: view.bounds, to: cached)
+    picture?.removeFromSuperview()
+    return cached
 }
 
 @MainActor
