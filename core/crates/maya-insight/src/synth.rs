@@ -55,6 +55,8 @@ pub struct Drift {
     pub kind: DriftKind,
     pub onset: u32,
     pub per_trip: f64,
+    /// The first trip at which it is gone again. `None` means it lasts.
+    pub until: Option<u32>,
 }
 
 impl Drift {
@@ -70,11 +72,12 @@ impl Drift {
             kind,
             onset,
             per_trip,
+            until: None,
         }
     }
 
     fn added(&self, trip: u32) -> f64 {
-        if trip < self.onset {
+        if trip < self.onset || self.until.is_some_and(|end| trip >= end) {
             0.0
         } else {
             self.per_trip * f64::from(trip - self.onset + 1)

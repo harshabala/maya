@@ -4,6 +4,7 @@ import Observation
 public enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
     case overview = "Overview"
     case health = "Health"
+    case insights = "Insights"
     case liveData = "Live Data"
     case faults = "Faults"
     case diagnostics = "Diagnostics"
@@ -182,6 +183,13 @@ public final class AppModel {
     public var demoFindingsEnabled = false
     public var insightReport: InsightReport?
     public var insightError: String?
+    /// The sensor open on Insights.
+    public var insightSensor: String?
+    /// The trip Insights is looking back from. `nil` is the newest.
+    public var insightTrip: Int?
+    /// Findings the owner has set aside, with why. Kept until Maya quits: with only demo
+    /// findings to act on there is nothing worth storing yet.
+    public private(set) var setAside: [String: SetAsideReason] = [:]
     public var twinState: TwinState?
     public var planOutcome: PlanOutcome?
     public var planRunning = false
@@ -505,6 +513,8 @@ public final class AppModel {
     public func setDemoFindings(_ on: Bool) async {
         demoFindingsEnabled = on
         guard on else {
+            setAside = [:]
+            insightTrip = nil
             insightReport = nil
             insightError = nil
             return
@@ -557,6 +567,37 @@ public final class AppModel {
             twinError = error.localizedDescription
         }
         await refreshTwin()
+    }
+
+    /// Findings the owner has not set aside. A finding on several sensors stays until all are.
+    public var openFindings: [InsightFinding] {
+        let aside = Set(sensors.filter { setAsideReason($0) != nil }.map(\.id))
+        return visibleFindings.filter { finding in finding.anomalies.contains { !aside.contains($0.signal) } }
+    }
+
+    /// Every watched sensor in the visible report, the ones that need attention first.
+    public var sensors: [Sensor] {
+        guard demoFindingsEnabled, let insightReport, insightReport.synthetic else { return [] }
+        return Sensor.all(insightReport.traces)
+    }
+
+    public func setAsideReason(_ sensor: Sensor) -> SetAsideReason? {
+        setAside[Self.setAsideKey(sensor)]
+    }
+
+    public func setAside(_ sensor: Sensor, _ reason: SetAsideReason?) {
+        setAside[Self.setAsideKey(sensor)] = reason
+    }
+
+    /// The verdict is part of the key, so a watch that is later confirmed comes back.
+    private static func setAsideKey(_ sensor: Sensor) -> String {
+        "\(sensor.id):\(sensor.latest.rawValue)"
+    }
+
+    public func openInsight(_ signal: String?) {
+        insightSensor = signal ?? insightSensor
+        insightTrip = nil
+        selection = .insights
     }
 
     public var visibleFindings: [InsightFinding] {

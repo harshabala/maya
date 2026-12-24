@@ -8,6 +8,7 @@ public enum IconName: String, CaseIterable, Sendable {
     case arrowRight = "arrow-right"
     case arrowUp = "arrow-up"
     case arrowUpRight = "arrow-up-right"
+    case arrowsSplit = "arrows-split"
     case binoculars
     case books
     case broadcast
@@ -19,7 +20,9 @@ public enum IconName: String, CaseIterable, Sendable {
     case clockCounterClockwise = "clock-counter-clockwise"
     case cube
     case cursorClick = "cursor-click"
+    case copy
     case diamond
+    case eye
     case eyeSlash = "eye-slash"
     case filmStrip = "film-strip"
     case flask
@@ -42,6 +45,8 @@ public enum IconName: String, CaseIterable, Sendable {
     case power
     case question
     case record
+    case ruler
+    case scales
     case roadHorizon = "road-horizon"
     case sealCheck = "seal-check"
     case sidebarSimple = "sidebar-simple"

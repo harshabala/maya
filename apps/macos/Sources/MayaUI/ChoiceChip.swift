@@ -50,8 +50,8 @@ public struct ChoiceChip: View {
             .foregroundStyle(selected ? palette.text : palette.muted)
             .padding(.horizontal, MayaSpace.s12)
             .frame(height: 28)
-            .background(selected ? palette.lotusSoft : (hovering ? palette.hover : palette.raised), in: Capsule())
-            .overlay(Capsule().strokeBorder(selected ? palette.lotus.opacity(0.4) : palette.hairline, lineWidth: 1))
+            .background(selected ? palette.lotusSoft : (hovering ? palette.hover : palette.raised), in: Capsule(style: .circular))
+            .overlay(Capsule(style: .circular).strokeBorder(selected ? palette.lotus.opacity(0.4) : palette.hairline, lineWidth: 1))
             .contentShape(Capsule())
         }
         .buttonStyle(PressableButtonStyle())
