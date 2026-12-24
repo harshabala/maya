@@ -155,7 +155,7 @@
       {
         "name": "pill-spring",
         "value": "spring(response 0.28, damping 0.86)",
-        "purpose": "Sidebar marker and segmented thumb."
+        "purpose": "Sidebar selection and segmented thumb."
       },
       {
         "name": "breathe",
@@ -183,7 +183,7 @@
       "kind": "button",
       "refersTo": "button-quiet",
       "description": "Every other action.",
-      "html": "<button class=\"ds-btn-quiet\">Open CAN monitor</button>",
+      "html": "<button class=\"ds-btn-quiet\">Open live frames</button>",
       "css": ".ds-btn-quiet{background:#1D1A16;color:#F2EFE8;border:1px solid rgba(255,255,255,.07);border-radius:8px;padding:5px 12px;font:500 13px -apple-system,system-ui,sans-serif;transition:transform .15s cubic-bezier(.23,1,.32,1)}.ds-btn-quiet:hover{background:#25221D}.ds-btn-quiet:active{transform:scale(.97)}.ds-btn-quiet:focus-visible{outline:2px solid rgba(212,175,55,.8);outline-offset:2px}"
     },
     {
@@ -214,7 +214,7 @@
       "name": "Sidebar Item",
       "kind": "nav",
       "refersTo": "sidebar-item-selected",
-      "description": "Selected row: gold wash and a leading gold marker.",
+      "description": "Selected row: gold wash.",
       "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item is-selected\">Home</a><a class=\"ds-nav-item\">Health</a></nav>",
       "css": ".ds-nav{display:grid;gap:1px;width:220px;font:13px -apple-system,system-ui,sans-serif}.ds-nav-item{position:relative;height:30px;display:flex;align-items:center;padding:0 8px;border-radius:8px;color:#9B968C}.ds-nav-item:hover{background:rgba(255,255,255,.035)}.ds-nav-item.is-selected{background:rgba(212,175,55,.11);color:#F2EFE8;font-weight:500}.ds-nav-item.is-selected::before{content:'';position:absolute;left:-4px;width:2.5px;height:14px;border-radius:2px;background:#D4AF37;box-shadow:0 0 4px rgba(212,175,55,.6)}"
     },
@@ -229,7 +229,7 @@
   ],
   "narrative": {
     "northStar": "The Instrument Cabin",
-    "overview": "Maya looks like the cabin of the 2018 Octavia L&K it was built for, at night: a piano-black floor, dark walnut trim, the wide light numerals of an instrument cluster, and one gold mark that belongs to Maya. Nothing is decorative. Every surface either holds a reading or gets out of its way. The page has a single lit object, and everything else sits on the floor under a hairline title, the way a well-made dashboard puts one cluster in front of you and keeps the rest of the cabin dark.\n\nTwo voices share the screen and never mix. When the car speaks in the first person (the greeting, its one-line status, its replies in Ask Maya), it speaks in New York, Apple's serif. When the app shows data, it uses SF Pro, and readouts use SF Pro Expanded so a number reads like a gauge, not a statistic. Unknown values are shown as an em dash with a reason, never a guess. The honesty is part of the look.\n\nThe system rejects the generic dark dashboard: grids of identical rounded cards, glowing accents, a fade-in on every section, monospaced numerals everywhere, and labels glued together with middle dots.",
+    "overview": "Maya looks like the cabin of the 2018 Octavia L&K it was built for, at night: a piano-black floor, dark walnut trim, the wide numerals of an instrument cluster, and one gold mark that belongs to Maya. Nothing is decorative. Every surface either holds a reading or gets out of its way. The page has a single lit object, and everything else sits on the floor under a hairline title, the way a well-made dashboard puts one cluster in front of you and keeps the rest of the cabin dark.\n\nTwo voices share the screen and never mix. When the car speaks in the first person (the greeting, its one-line status, its replies in Ask Maya), it speaks in New York, Apple's serif. When the app shows data, it uses SF Pro, and readouts use SF Pro Expanded so a number reads like a gauge, not a statistic. Unknown values are shown as an em dash with a reason, never a guess. The honesty is part of the look.\n\nThe system rejects the generic dark dashboard: grids of identical rounded cards, glowing accents, a fade-in on every section, monospaced numerals everywhere, and labels glued together with middle dots.",
     "keyCharacteristics": [
       "Piano black and walnut, warm rather than neutral grey.",
       "One accent, lotus gold, used sparingly.",
@@ -279,7 +279,7 @@
     ],
     "donts": [
       "**Don't** build grids of identical rounded cards with the same shadow.",
-      "**Don't** add a second accent colour, gradients on text, or decorative glows beyond the lotus.",
+      "**Don't** add a second accent colour, gradients on text, or glows of any kind.",
       "**Don't** use monospace for numbers people read. Keep it for IDs, hex and bytes.",
       "**Don't** join labels with middle dots (\"A · B · C\"). The PRD's recorded-age suffix (\"· 3h ago\") is the one exception.",
       "**Don't** use all-caps labels, exclamation marks, or an arrow tacked onto button text.",

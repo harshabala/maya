@@ -2,87 +2,96 @@ import MayaKit
 import MayaUI
 import SwiftUI
 
-/// Native unified toolbar: breadcrumb, the ⌘K field, and the source capsule.
+/// The window's toolbar: where the data comes from, the ⌘K field, and the Inspector toggle.
+/// The page names itself, so there is no breadcrumb.
 struct ShellToolbar: ToolbarContent {
+    @Environment(AppModel.self) private var model
+
+    var body: some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            // The controls draw their own chrome; the system's glass would be a second one.
+            items(ToolbarItem(placement: .navigation) { SourceLabel() }.sharedBackgroundVisibility(.hidden),
+                  ToolbarItem(placement: .primaryAction) { controls }.sharedBackgroundVisibility(.hidden))
+        } else {
+            items(ToolbarItem(placement: .navigation) { SourceLabel() },
+                  ToolbarItem(placement: .primaryAction) { controls })
+        }
+    }
+
+    @ToolbarContentBuilder
+    private func items(_ source: some ToolbarContent, _ controls: some ToolbarContent) -> some ToolbarContent {
+        source
+        controls
+    }
+
+    private var controls: some View {
+        HStack(spacing: MayaSpace.s8) {
+            SearchField()
+            IconButton(
+                .sidebarSimple,
+                label: model.rightColumnVisible ? "Hide inspector" : "Show inspector",
+                isOn: model.rightColumnVisible
+            ) {
+                model.rightColumnVisible.toggle()
+            }
+            // Phosphor draws the panel on the left; ours is on the right.
+            .scaleEffect(x: -1)
+        }
+    }
+}
+
+/// What is feeding the numbers. It always says when that is not this car.
+private struct SourceLabel: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
 
-    var body: some ToolbarContent {
+    var body: some View {
         let palette = MayaPalette(colorScheme)
-        let entry = SidebarItem.sidebarEntries(developerMode: true).first { $0.item == model.selection }
-        ToolbarItem(placement: .navigation) {
-            breadcrumb(entry, palette: palette)
-        }
-        ToolbarItem(placement: .primaryAction) {
-            HStack(spacing: MayaSpace.s12) {
-                sourceLabel(palette)
-                searchButton(palette)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func sourceLabel(_ palette: MayaPalette) -> some View {
-        let replay = model.loadedFixtureName.flatMap { model.isConnected ? $0 : nil }
-        let color = replay != nil ? MayaPalette.watch : (model.coreOffline ? MayaPalette.fault : MayaPalette.info)
+        let tone: MayaTone = model.isConnected && model.loadedFixtureName != nil ? .watch : (model.coreOffline ? .fault : .info)
         HStack(spacing: 6) {
-            Circle()
-                .fill(color)
-                .frame(width: 6, height: 6)
-                .shadow(color: color.opacity(0.7), radius: 3)
+            StatusDot(tone)
             Text(model.sourceStatus)
                 .font(MayaType.caption)
-                .foregroundStyle(replay != nil ? color : palette.muted)
+                .foregroundStyle(tone == .info ? palette.muted : palette.tone(tone))
                 .lineLimit(1)
         }
         .fixedSize()
+        .padding(.leading, MayaSpace.s8)
         .accessibilityElement(children: .combine)
     }
+}
 
-    private func searchButton(_ palette: MayaPalette) -> some View {
+private struct SearchField: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var hovering = false
+
+    var body: some View {
+        let palette = MayaPalette(colorScheme)
+        let shape = RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous)
         Button {
             model.palettePresented = true
         } label: {
             HStack(spacing: MayaSpace.s8) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(palette.faint)
+                Icon(.magnifyingGlass, size: 14)
                 Text("Search or ask Maya")
                     .font(MayaType.body)
-                    .foregroundStyle(palette.muted)
                 Spacer(minLength: MayaSpace.s16)
                 Text("⌘K")
                     .font(MayaType.caption)
                     .foregroundStyle(palette.faint)
             }
-            .padding(.horizontal, MayaSpace.s12)
-            .frame(width: 260, height: 26)
-            .background(palette.raised.opacity(colorScheme == .dark ? 0.7 : 1), in: RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous).strokeBorder(palette.hairline, lineWidth: 1))
-            .contentShape(Rectangle())
+            .foregroundStyle(palette.muted)
+            .padding(.horizontal, MayaSpace.s8)
+            .frame(width: 232, height: 28)
+            .background(hovering ? palette.hover : palette.raised, in: shape)
+            .overlay(shape.strokeBorder(palette.hairlineStrong, lineWidth: 1))
+            .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
+        .onHover { hovering = $0 }
+        .animation(MayaMotion.hover, value: hovering)
         .accessibilityLabel("Open command palette")
         .accessibilityHint("Search destinations, load a fixture, or ask Maya")
-    }
-
-    private func breadcrumb(_ entry: SidebarEntry?, palette: MayaPalette) -> some View {
-        let label = model.selection.displayLabel
-        return HStack(spacing: 6) {
-            if let section = entry?.section, !section.isEmpty {
-                Text(section)
-                    .foregroundStyle(palette.faint)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(palette.faint)
-            }
-            Text(label)
-                .font(MayaType.bodyEmphasis)
-                .foregroundStyle(palette.text)
-        }
-        .font(MayaType.body)
-        .padding(.leading, MayaSpace.s8)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(entry?.section.isEmpty == false ? "\(entry?.section ?? ""), \(label)" : label)
     }
 }

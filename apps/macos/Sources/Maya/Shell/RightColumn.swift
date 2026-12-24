@@ -16,7 +16,7 @@ struct RightColumn: View {
             .padding(.horizontal, MayaSpace.s12)
             .padding(.vertical, MayaSpace.s8)
             .accessibilityLabel("Right column mode")
-            Rectangle().fill(palette.hairline).frame(height: 1)
+            Rule()
             Group {
                 switch model.rightColumnMode {
                 case .inspector:
@@ -58,8 +58,7 @@ struct InspectorPanel: View {
                             .foregroundStyle(palette.muted)
                             .padding(MayaSpace.s12)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(palette.surface, in: RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous).strokeBorder(palette.hairline, lineWidth: 1))
+                            .background(palette.raised, in: RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: MayaSpace.s12) {
                         Text("Where this comes from")
@@ -70,10 +69,7 @@ struct InspectorPanel: View {
                     Button {
                         model.showAsk(query: "Tell me about \(inspected.label.lowercased())")
                     } label: {
-                        HStack(spacing: MayaSpace.s8) {
-                            LotusGlyph(size: 12)
-                            Text("Ask Maya about this")
-                        }
+                        Text("Ask Maya about this")
                     }
                     .buttonStyle(LotusButtonStyle())
                 }
@@ -83,8 +79,7 @@ struct InspectorPanel: View {
                 .transition(MayaMotion.rise(reduceMotion))
             } else {
                 VStack(alignment: .leading, spacing: MayaSpace.s12) {
-                    Image(systemName: "scope")
-                        .font(.system(size: 20, weight: .light))
+                    Icon(.cursorClick, size: MayaIconSize.large)
                         .foregroundStyle(palette.faint)
                     Text("Select any value")
                         .font(MayaType.headline)
@@ -196,7 +191,7 @@ struct AskColumn: View {
         @Bindable var model = model
         VStack(spacing: 0) {
             presence(palette)
-            Rectangle().fill(palette.hairline).frame(height: 1)
+            Rule()
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: MayaSpace.s20) {
@@ -228,8 +223,6 @@ struct AskColumn: View {
     private func presence(_ palette: MayaPalette) -> some View {
         HStack(spacing: MayaSpace.s12) {
             LotusGlyph(size: 22, mood: model.coreOffline ? .absent : .present)
-                .frame(width: 32, height: 32)
-                .background(palette.lotusSoft, in: Circle())
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.nicknameReading.isAvailable ? model.nicknameReading.displayText : "Maya")
                     .font(MayaType.headline)
@@ -260,24 +253,16 @@ struct AskColumn: View {
     }
 
     private func mayaMessage(_ message: CopilotMessage, _ palette: MayaPalette) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                LotusGlyph(size: 11)
-                Text(model.nicknameReading.isAvailable ? model.nicknameReading.displayText : "Maya")
-                    .font(MayaType.caption)
-                    .foregroundStyle(palette.lotus)
-            }
-            // Maya speaks in its own voice (New York); your messages stay in the interface face.
-            Text(message.text)
-                .font(MayaType.voice(15))
-                .lineSpacing(4)
-                .foregroundStyle(palette.text)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .id(message.id)
-        .transition(MayaMotion.rise(reduceMotion))
+        // Maya speaks in its own voice (New York); your messages stay in the interface face.
+        Text(message.text)
+            .font(MayaType.voice(15))
+            .lineSpacing(4)
+            .foregroundStyle(palette.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .id(message.id)
+            .transition(MayaMotion.rise(reduceMotion))
     }
 
     private func composer(_ palette: MayaPalette) -> some View {
@@ -308,7 +293,7 @@ struct AskColumn: View {
         .background(palette.surface, in: RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous)
-                .strokeBorder(focused ? palette.lotus.opacity(0.55) : palette.hairlineStrong, lineWidth: 1)
+                .strokeBorder(focused ? palette.lotus : palette.hairlineStrong, lineWidth: focused ? 2 : 1)
         )
         .animation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion), value: focused)
         .padding(MayaSpace.s12)

@@ -3,7 +3,7 @@ import MayaKit
 import MayaUI
 import SwiftUI
 
-/// The CAN Monitor (PRD §6.11): raw frames, a per-ID aggregate, and which bytes move.
+/// Live (PRD §6.11, the CAN monitor): raw frames, a per-ID aggregate, and which bytes move.
 /// Everything here is counted and timed from received frames. Nothing is decoded.
 struct LiveDataView: View {
     enum Mode: String, CaseIterable, Hashable {
@@ -15,6 +15,7 @@ struct LiveDataView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
     @State private var mode: Mode = .frames
+    @FocusState private var filterFocused: Bool
 
     private var filteredFrames: [FrameRow] {
         let query = model.liveDataFilterQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -30,76 +31,84 @@ struct LiveDataView: View {
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
-        @Bindable var model = model
         let frames = filteredFrames
         VStack(alignment: .leading, spacing: MayaSpace.s16) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: MayaSpace.s4) {
-                    Text("CAN monitor")
-                        .font(MayaType.title)
-                        .foregroundStyle(palette.text)
-                    Text("Received frames, counted and timed. Payloads are shown raw, not decoded.")
-                        .font(MayaType.body)
-                        .foregroundStyle(palette.muted)
-                }
-                Spacer()
+            PageHeader(item: .liveData, subtitle: "Received frames, counted and timed. Payloads are shown raw, not decoded.") {
                 if !model.frames.isEmpty {
                     Text("\(frames.count) of \(model.frames.count) frames")
                         .font(MayaType.caption)
                         .monospacedDigit()
                         .foregroundStyle(palette.faint)
+                        .fixedSize()
                 }
                 Button {
                     model.isStreamPaused.toggle()
                 } label: {
-                    Label(model.isStreamPaused ? "Resume" : "Pause", systemImage: model.isStreamPaused ? "play.fill" : "pause.fill")
+                    IconLabel(model.isStreamPaused ? "Resume" : "Pause", icon: model.isStreamPaused ? .play : .pause)
                 }
                 .buttonStyle(QuietButtonStyle())
                 .accessibilityLabel(model.isStreamPaused ? "Resume frame stream" : "Pause frame stream")
             }
-            HStack(spacing: MayaSpace.s12) {
-                SegmentedPill(Mode.allCases, selection: $mode) { $0.rawValue }
-                    .frame(width: 320)
-                Spacer()
-                HStack(spacing: MayaSpace.s8) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 11))
-                        .foregroundStyle(palette.faint)
-                    TextField("Filter by ID or payload", text: $model.liveDataFilterQuery)
-                        .textFieldStyle(.plain)
-                        .font(MayaType.body)
-                        .foregroundStyle(palette.text)
-                        .accessibilityLabel("Filter frames by arbitration ID or hex payload")
-                    if !model.liveDataFilterQuery.isEmpty {
-                        Button {
-                            model.liveDataFilterQuery = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(palette.faint)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Clear filter")
-                    }
+            // One row when it fits; the filters drop under the view switch when it doesn't.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: MayaSpace.s12) {
+                    modePicker
+                    Spacer(minLength: MayaSpace.s12)
+                    filterField(palette).frame(width: 232)
+                    directionPicker
                 }
-                .padding(.horizontal, MayaSpace.s12)
-                .frame(width: 260, height: 28)
-                .mayaControlChrome()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("Direction in the recording")
-                        .font(MayaType.legend)
-                        .foregroundStyle(palette.faint)
-                    SegmentedPill(RecordingDirection.options, selection: $model.liveDataDirectionFilter, title: RecordingDirection.label)
-                        .frame(width: 292)
-                        .help(RecordingDirection.help)
-                        .accessibilityLabel("Direction in the recording")
+                VStack(alignment: .leading, spacing: MayaSpace.s8) {
+                    modePicker
+                    HStack(spacing: MayaSpace.s12) {
+                        filterField(palette)
+                        directionPicker
+                    }
                 }
             }
             content(frames, palette)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.horizontal, MayaSpace.s24)
-        .padding(.top, MayaSpace.s20)
-        .padding(.bottom, MayaSpace.s16)
+        .pageFrame()
+    }
+
+    private var modePicker: some View {
+        SegmentedPill(Mode.allCases, selection: $mode) { $0.rawValue }
+            .fixedSize()
+            .accessibilityLabel("View")
+    }
+
+    private var directionPicker: some View {
+        SegmentedPill(RecordingDirection.options, selection: Bindable(model).liveDataDirectionFilter, title: RecordingDirection.label)
+            .fixedSize()
+            .help(RecordingDirection.help)
+            .accessibilityLabel("Direction in the recording")
+    }
+
+    private func filterField(_ palette: MayaPalette) -> some View {
+        HStack(spacing: MayaSpace.s8) {
+            Icon(.magnifyingGlass, size: 14)
+                .foregroundStyle(palette.muted)
+            TextField("Filter by ID or payload", text: Bindable(model).liveDataFilterQuery)
+                .textFieldStyle(.plain)
+                .font(MayaType.body)
+                .foregroundStyle(palette.text)
+                .focused($filterFocused)
+                .accessibilityLabel("Filter frames by arbitration ID or hex payload")
+            if !model.liveDataFilterQuery.isEmpty {
+                Button {
+                    model.liveDataFilterQuery = ""
+                } label: {
+                    Icon(.x, size: MayaIconSize.small)
+                        .foregroundStyle(palette.muted)
+                        .contentShape(Rectangle().inset(by: -6))
+                }
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityLabel("Clear filter")
+            }
+        }
+        .padding(.horizontal, MayaSpace.s8)
+        .frame(height: 30)
+        .mayaControlChrome(focused: filterFocused)
     }
 
     @ViewBuilder
@@ -137,42 +146,70 @@ private struct FrameTable: View {
     var body: some View {
         let palette = MayaPalette(colorScheme)
         let start = frames.lazy.map(\.timestampNs).min() ?? 0
-        Table(frames) {
-            TableColumn("Time") { row in
-                Text(String(format: "+%.3f ms", Double(row.timestampNs - start) / 1_000_000))
-                    .font(MayaType.code)
-                    .foregroundStyle(palette.muted)
+        FramePanel {
+            FrameColumns(
+                time: Text("Time"), id: Text("ID"), length: Text("Length"),
+                payload: Text("Payload"), direction: Text("In recording")
+            )
+        } rows: {
+            ForEach(frames) { row in
+                FrameColumns(
+                    time: Text(String(format: "+%.3f ms", Double(row.timestampNs - start) / 1_000_000)).foregroundStyle(palette.muted),
+                    id: Text(row.arbitrationId).foregroundStyle(palette.text),
+                    length: Text("\(row.dlc)").foregroundStyle(palette.muted),
+                    payload: Text(formatHexPayload(row.dataHex)).foregroundStyle(palette.text),
+                    direction: Text(RecordingDirection.label(row.direction)).foregroundStyle(palette.faint)
+                )
+                .font(MayaType.code)
+                .frame(height: 26)
+                .mayaRowHover()
+                .accessibilityElement(children: .combine)
             }
-            .width(min: 90, ideal: 110)
-            TableColumn("ID") { row in
-                Text(row.arbitrationId)
-                    .font(MayaType.code)
-                    .foregroundStyle(palette.text)
-            }
-            .width(min: 70, ideal: 90)
-            TableColumn("DLC") { row in
-                Text("\(row.dlc)")
-                    .font(MayaType.code)
-                    .foregroundStyle(palette.muted)
-            }
-            .width(min: 36, ideal: 44)
-            TableColumn("Payload") { row in
-                Text(formatHexPayload(row.dataHex))
-                    .font(MayaType.code)
-                    .foregroundStyle(palette.text)
-            }
-            .width(min: 180, ideal: 240)
-            TableColumn("In recording") { row in
-                Text(RecordingDirection.label(row.direction))
-                    .font(MayaType.code)
-                    .foregroundStyle(palette.faint)
-                    .help(RecordingDirection.help)
-            }
-            .width(min: 88, ideal: 110)
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous).strokeBorder(palette.hairline, lineWidth: 1))
+    }
+}
+
+/// One set of column widths for the head and every row.
+private struct FrameColumns: View {
+    var time: Text
+    var id: Text
+    var length: Text
+    var payload: Text
+    var direction: Text
+
+    var body: some View {
+        HStack(spacing: 0) {
+            time.frame(width: 112, alignment: .leading)
+            id.frame(width: 72, alignment: .leading)
+            length.frame(width: 56, alignment: .leading)
+            payload.frame(maxWidth: .infinity, alignment: .leading)
+            direction.frame(width: 88, alignment: .leading)
+        }
+        .lineLimit(1)
+        .padding(.horizontal, MayaSpace.s16)
+    }
+}
+
+/// A panel with a fixed head and rows that scroll under it. Frames and By ID share it.
+private struct FramePanel<Head: View, Rows: View>: View {
+    @ViewBuilder var head: Head
+    @ViewBuilder var rows: Rows
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Card {
+            VStack(spacing: 0) {
+                head
+                    .font(MayaType.legend)
+                    .foregroundStyle(MayaPalette(colorScheme).muted)
+                    .frame(height: 32)
+                Rule()
+                ScrollView {
+                    LazyVStack(spacing: 0) { rows }
+                        .padding(.vertical, MayaSpace.s4)
+                }
+            }
+        }
     }
 }
 
@@ -180,40 +217,22 @@ private struct FrameTable: View {
 
 private struct IdAggregateList: View {
     var stats: [CanIdStats]
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let palette = MayaPalette(colorScheme)
-        Card {
-            VStack(spacing: 0) {
-                header(palette)
-                Rectangle().fill(palette.hairline).frame(height: 1)
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(stats) { stat in
-                            IdRow(stat: stat)
-                            Rectangle().fill(palette.hairline).frame(height: 1)
-                        }
-                    }
-                }
+        FramePanel {
+            HStack(spacing: 0) {
+                Text("ID").frame(width: 72, alignment: .leading)
+                Text("Frames").frame(width: 56, alignment: .trailing)
+                Text("Rate").frame(width: 80, alignment: .trailing)
+                Text("Period").frame(width: 80, alignment: .trailing)
+                Text("Jitter").frame(width: 72, alignment: .trailing)
+                Text("Last payload").padding(.leading, MayaSpace.s24)
+                Spacer(minLength: 0)
             }
+            .padding(.horizontal, MayaSpace.s16)
+        } rows: {
+            ForEach(stats) { IdRow(stat: $0) }
         }
-    }
-
-    private func header(_ palette: MayaPalette) -> some View {
-        HStack(spacing: 0) {
-            Text("ID").frame(width: 80, alignment: .leading)
-            Text("Frames").frame(width: 64, alignment: .trailing)
-            Text("Rate").frame(width: 88, alignment: .trailing)
-            Text("Period").frame(width: 88, alignment: .trailing)
-            Text("Jitter").frame(width: 80, alignment: .trailing)
-            Text("Last payload").padding(.leading, MayaSpace.s24)
-            Spacer()
-        }
-        .font(MayaType.caption)
-        .foregroundStyle(palette.faint)
-        .padding(.horizontal, MayaSpace.s16)
-        .padding(.vertical, MayaSpace.s8)
     }
 }
 
@@ -227,32 +246,32 @@ private struct IdRow: View {
             Text(stat.id)
                 .font(MayaType.code)
                 .foregroundStyle(palette.text)
-                .frame(width: 80, alignment: .leading)
+                .frame(width: 72, alignment: .leading)
             Text("\(stat.count)")
-                .frame(width: 64, alignment: .trailing)
+                .frame(width: 56, alignment: .trailing)
                 .foregroundStyle(palette.text)
             Text(stat.rateHz.map { String(format: "%.1f Hz", $0) } ?? Reading.placeholder)
-                .frame(width: 88, alignment: .trailing)
+                .frame(width: 80, alignment: .trailing)
                 .foregroundStyle(stat.rateHz == nil ? palette.faint : palette.text)
             Text(stat.periodMs.map { String(format: "%.2f ms", $0) } ?? Reading.placeholder)
-                .frame(width: 88, alignment: .trailing)
+                .frame(width: 80, alignment: .trailing)
                 .foregroundStyle(stat.periodMs == nil ? palette.faint : palette.text)
             Text(stat.jitterMs.map { String(format: "%.2f ms", $0) } ?? Reading.placeholder)
-                .frame(width: 80, alignment: .trailing)
+                .frame(width: 72, alignment: .trailing)
                 .foregroundStyle(stat.jitterMs == nil ? palette.faint : palette.text)
-            HStack(spacing: 3) {
+            HStack(spacing: 0) {
                 ForEach(Array(stat.lastPayload.enumerated()), id: \.offset) { index, value in
                     ByteCell(value: value, changed: stat.changedInLast.contains(index))
                 }
             }
             .padding(.leading, MayaSpace.s24)
-            Spacer()
+            Spacer(minLength: 0)
         }
         .font(MayaType.body)
         .monospacedDigit()
         .padding(.horizontal, MayaSpace.s16)
-        .padding(.vertical, 7)
-        .mayaHover(radius: 0)
+        .frame(height: 32)
+        .mayaRowHover()
         .help(stat.count < 2 ? "One frame: rate, period and jitter need at least two." : "")
         .accessibilityElement(children: .combine)
     }
@@ -272,7 +291,7 @@ private struct ByteCell: View {
             .font(MayaType.code)
             .foregroundStyle(flash ? palette.lotus : (changed ? palette.text : palette.muted))
             .frame(width: 24, height: 20)
-            .background(flash ? palette.lotusSoft : Color.clear, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .background(flash ? palette.lotusSoft : Color.clear, in: RoundedRectangle(cornerRadius: MayaSpace.s4, style: .continuous))
             .onAppear { if changed { pulse() } }
             .onChange(of: value) { _, _ in if changed { pulse() } }
     }
@@ -313,8 +332,7 @@ private struct ByteHeatmap: View {
                     "Byte changes",
                     subtitle: peak == 1 && cells.allSatisfy({ $0.changes == 0 })
                         ? "No byte has changed yet. Each ID needs at least two frames."
-                        : "How often each byte differs from the previous frame of the same ID.",
-                    systemImage: "square.grid.3x3"
+                        : "How often each byte differs from the previous frame of the same ID. Brighter means more often."
                 )
                 Chart(cells, id: \.markId) { cell in
                     RectangleMark(

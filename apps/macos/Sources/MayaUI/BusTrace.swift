@@ -68,9 +68,6 @@ public struct BusTrace: View {
                     let rect = CGRect(x: x - 1.25, y: mid - tickHeight / 2, width: 2.5, height: tickHeight)
                     ticks.addPath(Path(roundedRect: rect, cornerRadius: 1.25))
                 }
-                var glow = context
-                glow.addFilter(.blur(radius: 3))
-                glow.fill(ticks, with: .color(palette.text.opacity(colorScheme == .dark ? 0.35 : 0.15)))
                 context.fill(ticks, with: .color(palette.text.opacity(isHovered ? 1 : 0.85)))
             }
             .frame(height: laneHeight)

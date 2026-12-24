@@ -49,8 +49,6 @@ private let evidence = ObservabilityEvidence(frameIndex: 3, timestampNs: 10, can
     #expect(unread.framesSent == "Not received: not read")
     #expect(!unread.framesSent.localizedCaseInsensitiveContains("sent"))
     #expect(!unread.framesSentHelp.localizedCaseInsensitiveContains("sent"))
-    #expect(PlaneChrome.notReceivedTone == "info")
-    #expect(PlaneChrome.notReceivedTone != "ok")
 
     let map = ObservabilityMap(
         stage: ObservabilityStage(number: 1, key: "simulated", name: "Simulated", summary: "Nothing reaches the car."),
@@ -193,10 +191,11 @@ struct ObservabilityCoreTests {
     }
 }
 
-@Test func everyStateHasItsOwnGlyphLabelAndExplanation() {
+@Test func everyStateHasItsOwnIconLabelAndExplanation() {
     let states = ObservabilityState.allCases
-    #expect(Set(states.map(\.glyph)).count == states.count, "no two states share a glyph")
+    #expect(Set(states.map(\.icon)).count == states.count, "no two states share an icon")
     #expect(Set(states.map(\.label)).count == states.count)
+    #expect(Set(states.map(\.title)).count == states.count)
     #expect(states.allSatisfy { !$0.explanation.isEmpty })
 }
 

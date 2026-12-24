@@ -2,7 +2,8 @@
 
 Made 2026-11-30 by the coordinator so the owner can refine Maya's design in OpenPencil and hand the changes to a coding
 agent. Everything here except `CHANGES.md` is generated from code; do not edit the JSON by hand.
-Maya's `tokens.json` and `motion.json` come from the 2026-11-24 pilot extractor and are unchanged; this commit adds the `.fig`.
+`tokens.json` and `motion.json` were regenerated on 2026-12-25 for the interface rework. `maya.fig` and `fig.json` still show the
+earlier look and need rebuilding before the next round of edits in OpenPencil.
 
 | File | What it holds |
 |---|---|

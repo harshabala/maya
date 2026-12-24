@@ -33,11 +33,11 @@ struct AskBar: View {
         .background(palette.surface.opacity(0.6), in: Capsule())
         .overlay(
             Capsule().strokeBorder(
-                focused ? palette.lotus.opacity(0.6) : palette.hairlineStrong,
-                lineWidth: 1
+                focused ? palette.lotus : palette.hairlineStrong,
+                lineWidth: focused ? 2 : 1
             )
         )
-        .shadow(color: focused ? palette.lotus.opacity(0.18) : .black.opacity(colorScheme == .dark ? 0.4 : 0.08), radius: focused ? 14 : 18, y: 6)
+        .shadow(color: palette.floatingShadow.color, radius: palette.floatingShadow.radius, y: palette.floatingShadow.y)
         .animation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion), value: focused)
         .padding(.bottom, MayaSpace.s16)
         .frame(maxWidth: .infinity)
@@ -60,12 +60,10 @@ struct SendButton: View {
     var body: some View {
         let palette = MayaPalette(colorScheme)
         Button(action: action) {
-            Image(systemName: "arrow.up")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(enabled ? Color(hex: 0x16130A) : palette.faint)
+            Icon(.arrowUp, size: MayaIconSize.small)
+                .foregroundStyle(enabled ? palette.onLotus : palette.faint)
                 .frame(width: 28, height: 28)
                 .background(enabled ? palette.lotus : palette.raised, in: Circle())
-                .shadow(color: enabled ? palette.lotus.opacity(0.45) : .clear, radius: 6)
         }
         .buttonStyle(PressableButtonStyle())
         .disabled(!enabled)

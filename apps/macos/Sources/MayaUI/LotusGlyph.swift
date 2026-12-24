@@ -60,9 +60,8 @@ public struct LotusGlyph: View {
         let color = mood == .absent ? palette.faint : palette.lotus
         LotusShape()
             .trim(from: 0, to: trim)
-            .stroke(color, style: StrokeStyle(lineWidth: max(1, size / 12), lineCap: .round, lineJoin: .round))
+            .stroke(color, style: StrokeStyle(lineWidth: max(1.25, size / 13), lineCap: .round, lineJoin: .round))
             .frame(width: size, height: size * 0.86)
-            .shadow(color: mood == .absent ? .clear : palette.lotus.opacity(colorScheme == .dark ? 0.45 : 0.2), radius: size / 5)
             .opacity(mood == .working && breath ? 0.7 : 1)
             .onAppear {
                 if drawsIn, !reduceMotion, moment.map(MomentLedger.claim) ?? true {

@@ -20,14 +20,25 @@ public enum ObservabilityState: String, Decodable, Sendable, CaseIterable {
 
     public var isDecoded: Bool { self == .decodedLive || self == .decodedFromRecording }
 
-    /// An SF Symbol per state, so a state is never told apart by colour alone.
-    public var glyph: String {
+    /// The same words as `label`, set as a heading or a choice.
+    public var title: String {
         switch self {
-        case .decodedLive: return "waveform.path.ecg"
-        case .decodedFromRecording: return "play.rectangle"
-        case .needsReadRequest: return "hourglass"
-        case .definedNotSeen: return "eye.slash"
-        case .notInPack: return "questionmark.circle"
+        case .decodedLive: return "Decoded live"
+        case .decodedFromRecording: return "Decoded from recording"
+        case .needsReadRequest: return "Needs a read request"
+        case .definedNotSeen: return "Defined, not seen"
+        case .notInPack: return "Not in pack"
+        }
+    }
+
+    /// An icon per state, so a state is never told apart by colour alone.
+    public var icon: IconName {
+        switch self {
+        case .decodedLive: return .broadcast
+        case .decodedFromRecording: return .filmStrip
+        case .needsReadRequest: return .hourglass
+        case .definedNotSeen: return .eyeSlash
+        case .notInPack: return .question
         }
     }
 
@@ -187,9 +198,6 @@ public struct ObservabilityMap: Decodable, Equatable, Sendable {
 /// Maya did not receive. Words only. A number appears only when
 /// `observability.get_map` supplied it. This is not a transmit count.
 public struct PlaneChrome: Equatable, Sendable {
-    /// The not-received count is not a healthy transmit, so it is never Ok.
-    public static let notReceivedTone = "info"
-
     public var stage: String
     public var stageHelp: String
     public var framesSent: String

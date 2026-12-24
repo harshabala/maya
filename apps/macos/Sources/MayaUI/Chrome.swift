@@ -10,8 +10,7 @@ struct ControlChrome: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous)
         content
             .background(palette.raised, in: shape)
-            .overlay(shape.strokeBorder(focused ? palette.lotus.opacity(0.8) : palette.hairline, lineWidth: 1))
-            .shadow(color: focused ? palette.lotus.opacity(0.25) : .clear, radius: 6)
+            .overlay(shape.strokeBorder(focused ? palette.lotus : palette.hairlineStrong, lineWidth: focused ? 2 : 1))
     }
 }
 
@@ -31,22 +30,22 @@ struct SelectionChrome: ViewModifier {
 }
 
 struct BubbleChrome: ViewModifier {
-    var filled: Bool
     @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         let palette = MayaPalette(colorScheme)
         let shape = RoundedRectangle(cornerRadius: MayaRadius.card, style: .continuous)
         content
-            .background(filled ? palette.raised : palette.surface, in: shape)
+            .background(palette.raised, in: shape)
             .overlay(shape.strokeBorder(palette.hairline, lineWidth: 1))
     }
 }
 
-/// Hover feedback for anything inspectable: a 3 % wash and a pointing-hand cursor (PRD §11).
+/// Hover feedback for anything inspectable: a wash and a pointing-hand cursor (PRD §11).
 /// The cursor push and pop stay balanced even if the view disappears mid-hover.
 struct HoverWash: ViewModifier {
     var radius: CGFloat
+    var pointing = true
     @State private var hovering = false
     @State private var cursorPushed = false
     @Environment(\.colorScheme) private var colorScheme
@@ -62,7 +61,7 @@ struct HoverWash: ViewModifier {
             .animation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion), value: hovering)
             .onHover { inside in
                 hovering = inside
-                setCursor(inside)
+                if pointing { setCursor(inside) }
             }
             .onDisappear { setCursor(false) }
     }
@@ -87,8 +86,13 @@ public extension View {
         modifier(SelectionChrome(isSelected: isSelected))
     }
 
-    func mayaBubble(filled: Bool = true) -> some View {
-        modifier(BubbleChrome(filled: filled))
+    func mayaBubble() -> some View {
+        modifier(BubbleChrome())
+    }
+
+    /// Hover feedback for a table row that is read, not clicked: the wash without the hand.
+    func mayaRowHover() -> some View {
+        modifier(HoverWash(radius: 0, pointing: false))
     }
 
     func mayaHover(radius: CGFloat = MayaRadius.control) -> some View {
@@ -97,92 +101,105 @@ public extension View {
 }
 
 public struct QuietButtonStyle: ButtonStyle {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
-        let palette = MayaPalette(colorScheme)
-        let shape = RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous)
-        configuration.label
-            .font(MayaType.bodyEmphasis)
-            .foregroundStyle(isEnabled ? palette.text : palette.faint)
-            .padding(.horizontal, MayaSpace.s12)
-            .padding(.vertical, 5)
-            .background(configuration.isPressed ? palette.hover : palette.raised.opacity(isEnabled ? 1 : 0.5), in: shape)
-            .overlay(shape.strokeBorder(palette.hairline, lineWidth: 1))
-            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.97 : 1))
-            .animation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion), value: configuration.isPressed)
+        ButtonChrome(configuration: configuration, key: false)
     }
 }
 
-/// Key action. Gold text on a gold wash with a lit hairline; it never fills solid gold.
+/// Key action. Gold text on a gold wash with a gold hairline; it never fills solid gold.
 public struct LotusButtonStyle: ButtonStyle {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
-        let palette = MayaPalette(colorScheme)
-        let shape = RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous)
-        configuration.label
-            .font(MayaType.bodyEmphasis)
-            .foregroundStyle(isEnabled ? palette.lotus : palette.faint)
-            .padding(.horizontal, MayaSpace.s12)
-            .padding(.vertical, 5)
-            .background(configuration.isPressed ? palette.lotus.opacity(0.2) : palette.lotusSoft, in: shape)
-            .overlay(shape.strokeBorder(palette.lotus.opacity(isEnabled ? 0.45 : 0.15), lineWidth: 1))
-            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.97 : 1))
-            .animation(MayaMotion.choose(MayaMotion.hover, reduceMotion: reduceMotion), value: configuration.isPressed)
+        ButtonChrome(configuration: configuration, key: true)
     }
 }
 
-/// Small capsule with a status dot, e.g. "Replay of mqb-idle.jsonl". Colour always has words.
-/// With `pulsing`, the dot glows twice when the status changes, then holds still:
+/// The shared body of both button styles: one height, one hover, one press.
+private struct ButtonChrome: View {
+    let configuration: ButtonStyleConfiguration
+    var key: Bool
+    @State private var hovering = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        let palette = MayaPalette(colorScheme)
+        let shape = RoundedRectangle(cornerRadius: MayaRadius.control, style: .continuous)
+        let lit = isEnabled && (hovering || configuration.isPressed)
+        configuration.label
+            .font(MayaType.bodyEmphasis)
+            .foregroundStyle(isEnabled ? (key ? palette.lotus : palette.text) : palette.faint)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, MayaSpace.s12)
+            .frame(height: 28)
+            .background {
+                if key, isEnabled {
+                    shape.fill(palette.lotusSoft)
+                    if lit { shape.fill(palette.lotusSoft) }
+                } else {
+                    shape.fill(lit ? palette.hover : palette.raised)
+                }
+            }
+            .overlay(shape.strokeBorder(key && isEnabled ? palette.lotus.opacity(0.5) : palette.hairlineStrong, lineWidth: 1))
+            .contentShape(shape)
+            .pressSpring(configuration.isPressed)
+            .onHover { hovering = $0 }
+            .animation(MayaMotion.hover, value: hovering)
+    }
+}
+
+/// Small capsule with a status dot, e.g. "Nothing sent". Colour always has words.
+/// With `pulsing`, the dot swells twice when the status changes, then holds still:
 /// a change is worth noticing, a steady state is not.
 public struct StatusCapsule: View {
     private let text: String
-    private let color: Color
+    private let tone: MayaTone
     private let pulsing: Bool
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var glow = false
 
-    public init(_ text: String, color: Color, pulsing: Bool = false) {
+    public init(_ text: String, tone: MayaTone, pulsing: Bool = false) {
         self.text = text
-        self.color = color
+        self.tone = tone
         self.pulsing = pulsing
     }
 
     public var body: some View {
+        let color = MayaPalette(colorScheme).tone(tone)
         HStack(spacing: 6) {
-            Circle()
-                .fill(color)
-                .frame(width: 6, height: 6)
-                .shadow(color: color.opacity(0.8), radius: glow ? 5 : 1)
+            StatusDot(tone, pulsingOn: pulsing ? text : nil)
             Text(text)
                 .font(MayaType.caption)
                 .foregroundStyle(color)
                 .lineLimit(1)
         }
         .padding(.horizontal, MayaSpace.s8)
-        .padding(.vertical, 3)
-        .background(color.opacity(colorScheme == .dark ? 0.12 : 0.14), in: Capsule())
-        .task(id: text) { await pulseTwice() }
+        .frame(height: 20)
+        .background(color.opacity(0.12), in: Capsule())
+        .fixedSize()
         .accessibilityElement(children: .combine)
     }
+}
 
-    private func pulseTwice() async {
-        guard pulsing, !reduceMotion else { return }
-        for _ in 0..<2 {
-            withAnimation(MayaMotion.curve(0.35)) { glow = true }
-            try? await Task.sleep(for: .milliseconds(350))
-            withAnimation(MayaMotion.curve(0.45)) { glow = false }
-            try? await Task.sleep(for: .milliseconds(450))
-        }
+/// The 6 pt dot beside a state's words.
+public struct StatusDot: View {
+    private let tone: MayaTone
+    private let trigger: String?
+    @Environment(\.colorScheme) private var colorScheme
+
+    public init(_ tone: MayaTone, pulsingOn trigger: String? = nil) {
+        self.tone = tone
+        self.trigger = trigger
+    }
+
+    public var body: some View {
+        let dot = Circle()
+            .fill(MayaPalette(colorScheme).tone(tone))
+            .frame(width: 6, height: 6)
+            .accessibilityHidden(true)
+        if let trigger { dot.pulseTwice(on: trigger, to: 1.5) } else { dot }
     }
 }

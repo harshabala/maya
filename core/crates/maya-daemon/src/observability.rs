@@ -303,10 +303,7 @@ pub fn build_map(
             w.key,
             w.name,
             SignalState::NotInPack,
-            format!(
-                "No loaded pack defines this signal ({}). Maya does not guess where it is.",
-                w.why
-            ),
+            "No loaded pack defines this signal. Maya does not guess where it is.".to_string(),
         ));
     }
     ObservabilityMap {

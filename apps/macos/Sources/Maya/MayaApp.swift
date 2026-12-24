@@ -58,7 +58,6 @@ private func captureReview(_ model: AppModel, directory: String) async {
     model.selection = .overview
     model.palettePresented = false
     model.rightColumnMode = .inspector
-    model.rightColumnVisible = true
     capture(directory, "review-home-replay")
     if let scroll = NSApp.windows.compactMap({ $0.contentView }).first.flatMap(findScrollView) {
         scroll.contentView.scroll(to: NSPoint(x: 0, y: 760))
@@ -67,7 +66,7 @@ private func captureReview(_ model: AppModel, directory: String) async {
         scroll.contentView.scroll(to: .zero)
     }
 
-    for item in [SidebarItem.health, .liveData, .faults, .modules, .trips, .settings] {
+    for item in [SidebarItem.health, .liveData, .faults, .modules, .planned, .settings] {
         model.selection = item
         capture(directory, "screen-\(item.rawValue.replacingOccurrences(of: " ", with: "-").lowercased())")
     }
@@ -95,6 +94,7 @@ private func captureReview(_ model: AppModel, directory: String) async {
     capture(directory, "twin-plan-matched")
     await model.rehearse("disable the traction control")
     capture(directory, "twin-plan-no-match")
+    await model.rollbackTwin()
     await model.rehearse("Make the indicator blink five times instead of three")
     NSApp.appearance = NSAppearance(named: .aqua)
     capture(directory, "twin-plan-matched-light")
@@ -137,6 +137,7 @@ private func captureReview(_ model: AppModel, directory: String) async {
     capture(directory, "review-palette")
     model.palettePresented = false
 
+    model.selection = .health
     model.inspect(.coolantTemp, label: "Coolant")
     capture(directory, "review-inspector-unavailable")
 
@@ -158,9 +159,15 @@ private func captureReview(_ model: AppModel, directory: String) async {
     capture(directory, "review-ask")
 
     NSApp.appearance = NSAppearance(named: .aqua)
+    model.selection = .overview
     model.rightColumnMode = .ask
     model.rightColumnVisible = true
     capture(directory, "review-light-home")
+    // The smallest window with the inspector open is the tightest layout there is.
+    for item in [SidebarItem.liveData, .observability, .twin, .diagnostics, .overview] {
+        model.selection = item
+        capture(directory, "smallest-\(item.displayLabel.lowercased())", width: 1100, height: 700)
+    }
 
     model.disconnect()
     model.ipcState = .error("maya-daemon is not running")
@@ -181,7 +188,7 @@ private func findScrollView(_ view: NSView) -> NSScrollView? {
 }
 
 @MainActor
-private func capture(_ directory: String, _ name: String) {
+private func capture(_ directory: String, _ name: String, width: CGFloat = 1280, height: CGFloat = 860) {
     let dir = URL(fileURLWithPath: directory, isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     pumpRunLoop(times: 16)
@@ -191,7 +198,7 @@ private func capture(_ directory: String, _ name: String) {
         return
     }
     window.appearance = NSApp.appearance
-    window.setFrame(NSRect(x: 40, y: 40, width: 1280, height: 860), display: true)
+    window.setFrame(NSRect(x: 40, y: 40, width: width, height: height), display: true)
     window.makeKeyAndOrderFront(nil)
     pumpRunLoop(times: 30)
     guard let frameView = window.contentView?.superview else { return }

@@ -2,95 +2,80 @@ import MayaKit
 import MayaUI
 import SwiftUI
 
+/// What the vehicle profile says is in this car: the car itself, then its controllers.
 struct ModulesView: View {
+    private struct Fact: Identifiable {
+        var label: String
+        var field: ProfileField
+        var id: String { label }
+    }
+
+    private static let facts = [
+        Fact(label: "Model year", field: .modelYear),
+        Fact(label: "Engine", field: .engine),
+        Fact(label: "Transmission", field: .transmission),
+        Fact(label: "Platform", field: .platform),
+    ]
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Page(item: .modules, subtitle: "The car and its controllers, from the vehicle profile. Part numbers and coding are not read.") {
+            QuietSection("Vehicle") {
+                RuledRows(Self.facts) { fact in
+                    KVRow(label: fact.label, reading: model.reading(for: .profile(fact.field)), key: .profile(fact.field), showsReason: false)
+                }
+            }
+            ControllerSection(title: "Controllers")
+        }
+    }
+}
+
+/// The controllers in the module map, in two columns, and whether the bus has confirmed them.
+/// Faults and Modules both show it.
+struct ControllerSection: View {
+    var title: String
+    /// Replaces the confirmed or unconfirmed status when the page has something more exact to say.
+    var status: String?
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let palette = MayaPalette(colorScheme)
-        ScrollView {
-            VStack(alignment: .leading, spacing: MayaSpace.s16) {
-                VStack(alignment: .leading, spacing: MayaSpace.s4) {
-                    Text("ECU gateway modules")
-                        .font(MayaType.title)
-                        .foregroundStyle(palette.text)
-                    Text("Addresses and roles from the module map. Part numbers and coding are not read.")
-                        .font(MayaType.body)
-                        .foregroundStyle(palette.muted)
-                }
-                Card {
-                    VStack(alignment: .leading, spacing: MayaSpace.s8) {
-                        SectionHeader("Profile module map")
-                            .padding(.horizontal, MayaSpace.s12)
-                            .padding(.top, MayaSpace.s12)
-                        ModuleMapList(map: model.moduleMap, connected: model.isConnected)
-                            .padding(.bottom, MayaSpace.s8)
-                    }
-                }
-            }
-            .padding(MayaSpace.s16)
-        }
-    }
-}
-
-struct ModuleMapList: View {
-    let map: ModuleMap?
-    let connected: Bool
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let palette = MayaPalette(colorScheme)
-        VStack(alignment: .leading, spacing: MayaSpace.s8) {
-            if let map {
-                if !map.authoritative {
-                    Text("Expected from profile, not yet confirmed")
-                        .font(MayaType.caption)
-                        .foregroundStyle(palette.muted)
-                        .padding(.horizontal, MayaSpace.s12)
-                }
-                if let note = map.note, !note.isEmpty {
-                    Text(note)
-                        .font(MayaType.caption)
-                        .foregroundStyle(palette.faint)
-                        .padding(.horizontal, MayaSpace.s12)
-                }
-                if map.modules.isEmpty {
-                    EmptyState(reason: "The profile lists no modules.")
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(Array(map.modules.enumerated()), id: \.element.id) { index, module in
-                            ProfileModuleRow(module: module)
-                            if index < map.modules.count - 1 {
-                                Rectangle().fill(palette.hairline).frame(height: 1)
+        let confirmed = model.moduleMap?.authoritative == true
+        QuietSection(title) {
+            StatusCapsule(
+                status ?? (confirmed ? "Confirmed on the bus" : "Expected, not yet confirmed"),
+                tone: status == nil && confirmed ? .ok : .info
+            )
+        } content: {
+            if let modules = model.moduleMap?.modules, !modules.isEmpty {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: MayaSpace.s32)], spacing: 0) {
+                    ForEach(modules) { module in
+                        VStack(spacing: 0) {
+                            HStack(spacing: MayaSpace.s12) {
+                                Text(module.logicalAddress)
+                                    .font(MayaType.code)
+                                    .foregroundStyle(palette.faint)
+                                    .frame(width: 24, alignment: .leading)
+                                Text(module.role)
+                                    .font(MayaType.body)
+                                    .foregroundStyle(palette.text)
+                                    .lineLimit(1)
+                                Spacer(minLength: 0)
                             }
+                            .frame(height: 36)
+                            Rule()
                         }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(module.role), address \(module.logicalAddress), \(status ?? (confirmed ? "confirmed" : "expected from the profile"))")
                     }
                 }
             } else {
-                EmptyState(reason: connected ? "Module map has not been loaded." : "Not connected")
+                Text(model.isConnected ? "The profile lists no controllers." : "Not connected")
+                    .font(MayaType.body)
+                    .foregroundStyle(palette.muted)
             }
         }
-    }
-}
-
-struct ProfileModuleRow: View {
-    let module: ProfileModule
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let palette = MayaPalette(colorScheme)
-        HStack(spacing: MayaSpace.s8) {
-            Text(module.logicalAddress)
-                .font(MayaType.code)
-                .foregroundStyle(palette.text)
-                .frame(width: 28, alignment: .leading)
-            Text(module.role)
-                .font(MayaType.body)
-                .foregroundStyle(palette.text)
-            Spacer()
-        }
-        .padding(.horizontal, MayaSpace.s12)
-        .padding(.vertical, MayaSpace.s8)
-        .accessibilityLabel("\(module.role), address \(module.logicalAddress), expected from profile")
     }
 }

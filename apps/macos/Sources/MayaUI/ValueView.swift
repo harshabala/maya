@@ -49,7 +49,6 @@ public struct ValueView: View {
             VStack(alignment: .leading, spacing: scale == .inline ? 2 : MayaSpace.s4) {
                 Text(label)
                     .font(MayaType.legend)
-                    .tracking(0.2)
                     .foregroundStyle(palette.muted)
                     .lineLimit(1)
                 valueLine(palette)
@@ -94,9 +93,8 @@ public struct ValueView: View {
                 }
                 if reading.provenance == .live {
                     Circle()
-                        .fill(MayaPalette.ok)
+                        .fill(palette.ok)
                         .frame(width: 5, height: 5)
-                        .shadow(color: MayaPalette.ok.opacity(0.8), radius: 3)
                         .alignmentGuide(.firstTextBaseline) { $0[.bottom] + size * 0.3 }
                         .accessibilityHidden(true)
                 }

@@ -4,7 +4,14 @@ Format: Keep a Changelog. Versioning: SemVer (workspace version in `core/Cargo.t
 
 ## [Unreleased]
 
+### Changed
+- Interface rework. One icon set (Phosphor, MIT) drawn as shapes replaces SF Symbols. Every page shares one frame, one heading and one set of components; the design is in `DESIGN.md`. Text colours now clear 4.5:1 in dark and light. The Inspector is closed until a value is clicked, so pages have the whole window.
+- Trips, Maintenance, Library and Insights were four empty pages. They are now one Planned page that says what each is waiting for. The unused Features, Changes and Research destinations are gone.
+- The footer no longer repeats the source, so "Not received" and "Listen-only" are never cut off.
+- `observability.get_map` no longer puts planning-document references in a signal's reason.
+
 ### Added
+- `scripts/check_design.py`, run by `verify.sh` and CI: computes text contrast from the tokens, and fails on SF Symbols, raw fonts, raw colours and unused icons.
 - The always-on footer names the open stage and the frames-sent count when the observability map has been read, and says they are not read otherwise. Not read is not zero. Workstream 9 is not finished: the owner has not accepted a screen recording.
 - Ask Maya analysis-plane gate (workstream 4, no keys): a provider may receive only findings, readings and library text. The app rejects a car sentence that does not cite a finding or an available reading from that context, and does not show the rejected sentence. The only provider in this build is a local stand-in; it does not call a network. An eval set of 25 questions passes. The owner's API keys are not connected.
 - Rehearsal state persists across daemon restarts in `<data_dir>/twin/rehearsal.json`. A file is loaded only if its journal rolls back to the shipped snapshot; corrupt or dishonest files are ignored. The shipped snapshot is not written. Still simulator-only (ADR-017).

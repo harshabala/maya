@@ -68,23 +68,24 @@ private func decodeProfile(_ json: String) throws -> VehicleRecord {
     #expect(model.nicknameReading.unavailableReason == "Service offline")
 }
 
-@Test func sidebarHidesFeaturesChangesAndResearch() {
+@Test func sidebarShowsOnlyPagesWithSomethingOnThem() {
     let shown = SidebarItem.sidebarEntries(developerMode: false).map(\.item)
-    #expect(shown.first == .overview)
-    #expect(shown.contains(.faults))
-    #expect(shown.contains(.insights))
-    #expect(shown.contains(.trips))
-    #expect(shown.contains(.library))
-    #expect(!shown.contains(.features))
-    #expect(!shown.contains(.changes))
-    #expect(!shown.contains(.research))
-    #expect(!shown.contains(.replay))
+    #expect(shown == [
+        .overview, .health, .liveData, .observability,
+        .faults, .diagnostics, .twin, .modules,
+        .planned, .settings,
+    ])
     let developer = SidebarItem.sidebarEntries(developerMode: true).map(\.item)
-    #expect(developer.last == .replay)
+    #expect(developer == shown + [.replay])
     #expect(SidebarItem.faults.displayLabel == "Faults")
-    #expect(SidebarItem.insights.displayLabel == "Insights")
-    #expect(SidebarItem.research.displayLabel == "Research")
     #expect(SidebarItem.liveData.displayLabel == "Live")
+    #expect(Set(SidebarItem.allCases.map(\.icon)).count == SidebarItem.allCases.count, "no two pages share an icon")
+}
+
+@Test func bytesAreSpacedInPairs() {
+    #expect(spacedBytes("22F187") == "22 F1 87")
+    #expect(spacedBytes("22F") == "22 F")
+    #expect(spacedBytes("") == "")
 }
 
 @Test func paletteFiltersAndKeepsAskLast() {
@@ -108,6 +109,7 @@ private func decodeProfile(_ json: String) throws -> VehicleRecord {
 
 @Test @MainActor func inspectingAReadingOpensTheInspector() {
     let model = AppModel()
+    #expect(!model.rightColumnVisible, "closed until something is inspected")
     model.inspect(.rxRate, label: "CAN RX rate")
     #expect(model.inspected?.label == "CAN RX rate")
     #expect(model.inspected?.key == .rxRate)
