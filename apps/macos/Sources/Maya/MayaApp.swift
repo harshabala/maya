@@ -85,8 +85,26 @@ private func captureReview(_ model: AppModel, directory: String) async {
     await model.setDemoFindings(true)
     model.selection = .overview
     capture(directory, "home-findings-demo")
+    model.openInsight("long_term_fuel_trim")
+    capture(directory, "insights-drifting", height: 1250)
+    model.insightTrip = 33
+    capture(directory, "insights-replay", height: 1250)
+    model.openInsight("warmup_duration_s")
+    capture(directory, "insights-checking", height: 1250)
+    model.openInsight("clutch_engagement_point")
+    capture(directory, "insights-dropped", height: 1250)
+    model.rightColumnMode = .inspector
+    model.rightColumnVisible = true
+    capture(directory, "insights-narrow", width: 1100, height: 1250)
+    model.rightColumnVisible = false
+    NSApp.appearance = NSAppearance(named: .aqua)
+    model.openInsight("long_term_fuel_trim")
+    capture(directory, "insights-drifting-light", height: 1250)
+    NSApp.appearance = dark
     await model.setDemoFindings(false)
     capture(directory, "home-findings-empty")
+    model.selection = .insights
+    capture(directory, "insights-empty")
     model.selection = .twin
     await model.refreshTwin()
     capture(directory, "twin-empty")

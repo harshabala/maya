@@ -9,10 +9,10 @@ private func report(synthetic: Bool) -> InsightReport {
     let band = InsightBand(p5: 1, median: 2, p95: 3, sigma: 0.5)
     let ev = InsightEvidence(trip: 31, regime: "warm idle", tStartS: 0, tEndS: 10, samples: 20, median: 4)
     let a = InsightAnomaly(signal: "s", signalName: "S", unit: "%", unitKnown: true, regime: "warm idle", direction: "up", level: .confirmed,
-                           band: band, recentMedian: 4, onsetTrip: 30, alarmTrip: 34, evidence: [ev])
+                           band: band, recentMedian: 4, latestMedian: 4, onsetTrip: 30, alarmTrip: 34, evidence: [ev])
     let f = InsightFinding(id: "F-001", level: .confirmed, sentence: "x.", rule: "r", firstTrip: 30, alarmTrip: 34,
                            confirmTrips: 4, anomalies: [a])
-    return InsightReport(synthetic: synthetic, sourceLabel: "l", tripsAnalysed: 60, droppedWatches: 0, findings: [f])
+    return InsightReport(synthetic: synthetic, sourceLabel: "l", tripsAnalysed: 60, droppedWatches: 0, confirmTrips: 4, traces: [], findings: [f])
 }
 
 @Test func findingsAreHiddenUnlessDemoIsOnAndTheReportIsSynthetic() {
@@ -54,7 +54,7 @@ struct FindingsCoreTests {
     let band = InsightBand(p5: 1.1, median: 1.5, p95: 1.9, sigma: 0.2)
     func anomaly(_ unit: String?, _ known: Bool) -> InsightAnomaly {
         InsightAnomaly(signal: "s", signalName: "Sig", unit: unit, unitKnown: known, regime: "cruise", direction: "up",
-                       level: .watch, band: band, recentMedian: 2.9, onsetTrip: 1, alarmTrip: 2,
+                       level: .watch, band: band, recentMedian: 2.9, latestMedian: 2.9, onsetTrip: 1, alarmTrip: 2,
                        evidence: [InsightEvidence(trip: 3, regime: "cruise", tStartS: 0, tEndS: 9, samples: 20, median: 2.4)])
     }
     let pct = anomaly("%", true)
@@ -77,7 +77,7 @@ struct FindingsUnitTests {
         let report = try client.insightDemo()
         #expect(!report.findings.isEmpty)
         // A number must be followed by a unit: %, a space and a unit word, or "(unit unknown)".
-        let suffixes = ["%", " rpm", " s", " \u{b0}C", " km/h", " (unit unknown)", " seconds", " samples"]
+        let suffixes = ["%", " rpm", " min", " s", " \u{b0}C", " km/h", " (unit unknown)", " seconds", " samples"]
         for f in report.findings {
             var lines = [f.sentence]
             for a in f.anomalies {

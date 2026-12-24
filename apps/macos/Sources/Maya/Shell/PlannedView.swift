@@ -16,7 +16,6 @@ struct PlannedView: View {
     private static let plans: [Plan] = [
         Plan(icon: .record, title: "Recording", purpose: "Capture the car's own traffic, listen-only.", needs: "The CAN adapter"),
         Plan(icon: .roadHorizon, title: "Trips", purpose: "Split what was recorded into drives.", needs: "A recording from the car"),
-        Plan(icon: .lightbulb, title: "Insights", purpose: "Show what has changed in the car over time.", needs: "Decoded signals from real trips"),
         Plan(icon: .wrench, title: "Maintenance", purpose: "Keep service records and reminders.", needs: "The car's service history"),
         Plan(icon: .books, title: "Library", purpose: "Hold manuals and procedures for this car.", needs: "The documents themselves"),
     ]

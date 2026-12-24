@@ -39,7 +39,10 @@ public struct InsightAnomaly: Decodable, Equatable, Identifiable, Sendable {
     public var direction: String
     public var level: InsightLevel
     public var band: InsightBand
+    /// The trip median when the alarm was raised, not the value now.
     public var recentMedian: Double
+    /// The newest trip's median: where the signal is now.
+    public var latestMedian: Double
     public var onsetTrip: Int
     public var alarmTrip: Int
     public var evidence: [InsightEvidence]
@@ -55,7 +58,7 @@ public struct InsightAnomaly: Decodable, Equatable, Identifiable, Sendable {
     }
 
     public var bandText: String {
-        "\(signalName), \(regime): usual range \(formatted(band.p5)) to \(formatted(band.p95)), now \(formatted(recentMedian))."
+        "\(signalName), \(regime): usual range \(formatted(band.p5)) to \(formatted(band.p95)), now \(formatted(latestMedian))."
     }
 
     public func evidenceText(_ e: InsightEvidence) -> String {
@@ -87,6 +90,9 @@ public struct InsightReport: Decodable, Equatable, Sendable {
     public var sourceLabel: String
     public var tripsAnalysed: Int
     public var droppedWatches: Int
+    /// Further trips a drift must hold for before a watch is confirmed.
+    public var confirmTrips: Int
+    public var traces: [SensorTrace]
     public var findings: [InsightFinding]
 }
 

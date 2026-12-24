@@ -178,7 +178,11 @@ pub struct Anomaly {
     pub baseline_p95: f64,
     pub onset_trip: u32,
     pub alarm_trip: u32,
+    /// The trip median when the alarm was raised. Not the current value: a drift goes on.
     pub recent_median: f64,
+    /// The newest trip in the series and its median: where the signal is now.
+    pub latest_trip: u32,
+    pub latest_median: f64,
     /// Whether the EWMA is well past its limit (1.5 times) at the alarm trip. Every finding
     /// already needed the EWMA beyond its limit.
     pub ewma_corroborates: bool,
@@ -212,9 +216,59 @@ impl Finding {
     }
 }
 
+/// What the detector knew after one trip.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TracePoint {
+    pub trip: u32,
+    pub median: f64,
+    pub samples: usize,
+    /// How far both detectors have moved toward an alarm, as a share of their limits: the
+    /// lower of the two, so it passes 1 exactly when the alarm rule is met. 0 in the baseline.
+    pub evidence: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EventKind {
+    /// The baseline is complete and watching begins.
+    Learned,
+    /// Where a drift that was later raised is judged to have begun.
+    Onset,
+    Watch,
+    Confirmed,
+    /// A watch that did not persist.
+    Dropped,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Event {
+    pub trip: u32,
+    pub kind: EventKind,
+}
+
+/// The detector's own working for one signal in one regime, trip by trip, so a finding (or
+/// the absence of one) can be shown rather than asserted. Recorded by the scan itself.
+///
+/// After a watch is dropped the scan restarts from the trip after its alarm, so the points
+/// there show the restarted evidence, while the `Dropped` event is dated at the trip when
+/// the drift was seen not to have persisted.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Trace {
+    pub signal: String,
+    pub regime: Regime,
+    /// Trips in the baseline, counted from the first point. All of them while learning.
+    pub baseline_trips: usize,
+    pub baseline_median: f64,
+    pub baseline_p5: f64,
+    pub baseline_p95: f64,
+    pub points: Vec<TracePoint>,
+    pub events: Vec<Event>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Report {
     pub bands: Vec<Band>,
+    /// One per watched (signal, regime), whether or not anything was found.
+    pub traces: Vec<Trace>,
     pub findings: Vec<Finding>,
     /// Alarms that were raised as a watch and dropped because the drift did not persist.
     pub dropped_watches: usize,
@@ -343,6 +397,7 @@ pub fn analyse(trips: &[Trip], cfg: &Config) -> Report {
     let stats = trip_stats(trips, cfg);
     let mut bands = Vec::new();
     let mut anomalies = Vec::new();
+    let mut traces = Vec::new();
     let mut dropped_watches = 0;
     for ((signal, regime), rows) in &stats {
         let medians: Vec<f64> = rows.iter().map(|r| r.median).collect();
@@ -353,7 +408,9 @@ pub fn analyse(trips: &[Trip], cfg: &Config) -> Report {
             percentile(&medians, 5.0),
             percentile(&medians, 95.0),
         ) {
-            let learned = rows.len() >= cfg.min_band_trips && samples >= cfg.min_band_samples;
+            // A whole-trip metric is one number per trip, so only its trips can be counted.
+            let learned = rows.len() >= cfg.min_band_trips
+                && (*regime == Regime::Trip || samples >= cfg.min_band_samples);
             bands.push(Band {
                 signal: signal.clone(),
                 regime: *regime,
@@ -378,12 +435,18 @@ pub fn analyse(trips: &[Trip], cfg: &Config) -> Report {
         if circular {
             continue;
         }
-        let (found, dropped) = detect_drift(signal, *regime, rows, cfg);
-        dropped_watches += dropped;
+        let (found, trace) = detect_drift(signal, *regime, rows, cfg);
+        dropped_watches += trace
+            .events
+            .iter()
+            .filter(|e| e.kind == EventKind::Dropped)
+            .count();
+        traces.push(trace);
         anomalies.extend(found);
     }
     Report {
         bands,
+        traces,
         findings: group(anomalies, cfg),
         dropped_watches,
     }
@@ -401,23 +464,43 @@ struct Scan {
 /// `Confirmed` if the same drift is still beyond the CUSUM limit and the EWMA limit
 /// `confirm_trips` trips later, and is dropped (and the scan restarted) if it is not. With
 /// fewer than `confirm_trips` trips after the alarm it stays an open `Watch`.
-/// Returns the surviving anomaly, if any, and how many raised alarms were dropped.
+/// Returns the surviving anomaly, if any, and the trace of the whole scan.
 fn detect_drift(
     signal: &str,
     regime: Regime,
     rows: &[TripStat],
     cfg: &Config,
-) -> (Option<Anomaly>, usize) {
-    if rows.len() <= cfg.baseline_trips {
-        return (None, 0);
-    }
-    let base: Vec<f64> = rows[..cfg.baseline_trips]
+) -> (Option<Anomaly>, Trace) {
+    let learning = rows.len() <= cfg.baseline_trips;
+    let base: Vec<f64> = rows[..cfg.baseline_trips.min(rows.len())]
         .iter()
         .map(|r| r.median)
         .collect();
-    let (Some(mu), Some(base_mad)) = (median(&base), mad(&base)) else {
-        return (None, 0);
+    let mut trace = Trace {
+        signal: signal.into(),
+        regime,
+        baseline_trips: base.len(),
+        baseline_median: median(&base).unwrap_or(f64::NAN),
+        baseline_p5: percentile(&base, 5.0).unwrap_or(f64::NAN),
+        baseline_p95: percentile(&base, 95.0).unwrap_or(f64::NAN),
+        points: rows
+            .iter()
+            .map(|r| TracePoint {
+                trip: r.trip,
+                median: r.median,
+                samples: r.samples,
+                evidence: 0.0,
+            })
+            .collect(),
+        events: Vec::new(),
     };
+    let (false, Some(mu), Some(base_mad)) = (learning, median(&base), mad(&base)) else {
+        return (None, trace);
+    };
+    trace.events.push(Event {
+        trip: rows[cfg.baseline_trips - 1].trip,
+        kind: EventKind::Learned,
+    });
     // With a dozen baseline trips the MAD alone is a noisy, often too small, scale and makes
     // CUSUM cry wolf. Taking the larger of it and the sample deviation costs little power.
     let mean = base.iter().sum::<f64>() / base.len() as f64;
@@ -446,7 +529,14 @@ fn detect_drift(
             None
         }
     };
-    let (mut st, mut dropped) = (Scan::default(), 0);
+    // The lower of the two detectors, each as a share of its limit, in the leaning direction.
+    let evidence = |st: &Scan| -> f64 {
+        let lean = st.ewma / ewma_sd / cfg.ewma_limit;
+        let up = (st.s_hi / cfg.cusum_h).min(lean);
+        let down = (st.s_lo / cfg.cusum_h).min(-lean);
+        up.max(down).max(0.0)
+    };
+    let mut st = Scan::default();
     // The onset is the first trip after the relevant sum was last at zero.
     let (mut onset_hi, mut onset_lo) = (cfg.baseline_trips, cfg.baseline_trips);
     let mut i = cfg.baseline_trips;
@@ -458,6 +548,7 @@ fn detect_drift(
             onset_lo = i;
         }
         step(&mut st, &rows[i]);
+        trace.points[i].evidence = evidence(&st);
         let Some(dir) = alarm(&st) else {
             i += 1;
             continue;
@@ -469,21 +560,44 @@ fn detect_drift(
         };
         let alarm_idx = i;
         let mut level = Level::Watch;
+        trace.events.extend([
+            Event {
+                trip: rows[onset].trip,
+                kind: EventKind::Onset,
+            },
+            Event {
+                trip: rows[alarm_idx].trip,
+                kind: EventKind::Watch,
+            },
+        ]);
         if alarm_idx + cfg.confirm_trips < rows.len() {
             let mut ahead = st;
             for row in &rows[alarm_idx + 1..=alarm_idx + cfg.confirm_trips] {
                 step(&mut ahead, row);
             }
+            let settled = rows[alarm_idx + cfg.confirm_trips].trip;
             if alarm(&ahead) == Some(dir) {
                 level = Level::Confirmed;
+                trace.events.push(Event {
+                    trip: settled,
+                    kind: EventKind::Confirmed,
+                });
             } else {
-                dropped += 1;
+                trace.events.push(Event {
+                    trip: settled,
+                    kind: EventKind::Dropped,
+                });
                 st = Scan::default();
                 i = alarm_idx + 1;
                 continue;
             }
         }
         let level_z = st.ewma.abs() / ewma_sd;
+        // The finding is settled; keep recording so the trace runs to the newest trip.
+        for (row, point) in rows.iter().zip(&mut trace.points).skip(alarm_idx + 1) {
+            step(&mut st, row);
+            point.evidence = evidence(&st);
+        }
         let evidence = rows[onset..=alarm_idx]
             .iter()
             .map(|r| EvidenceRef {
@@ -503,19 +617,21 @@ fn detect_drift(
                 direction: dir,
                 baseline_median: mu,
                 baseline_sigma: sigma,
-                baseline_p5: percentile(&base, 5.0).unwrap_or(mu),
-                baseline_p95: percentile(&base, 95.0).unwrap_or(mu),
+                baseline_p5: trace.baseline_p5,
+                baseline_p95: trace.baseline_p95,
                 onset_trip: rows[onset].trip,
                 alarm_trip: rows[alarm_idx].trip,
                 recent_median: rows[alarm_idx].median,
+                latest_trip: rows[rows.len() - 1].trip,
+                latest_median: rows[rows.len() - 1].median,
                 ewma_corroborates: level_z > cfg.ewma_limit * 1.5,
                 level,
                 evidence,
             }),
-            dropped,
+            trace,
         );
     }
-    (None, dropped)
+    (None, trace)
 }
 
 fn group(mut anomalies: Vec<Anomaly>, cfg: &Config) -> Vec<Finding> {
@@ -574,9 +690,10 @@ fn group(mut anomalies: Vec<Anomaly>, cfg: &Config) -> Vec<Finding> {
                 .map(|a| {
                     format!(
                         "{} in {}: CUSUM (k={}, h={}) with EWMA beyond {} sigma, on per-trip medians against a baseline median of {:.3} \
-                         (sigma {:.3}, first {} trips) crossed at trip {}; onset trip {}; latest median {:.3}; {}",
+                         (sigma {:.3}, first {} trips) crossed at trip {}; onset trip {}; median {:.3} at the alarm and {:.3} at trip {}, the newest; {}",
                         a.signal, a.regime.label(), cfg.cusum_k, cfg.cusum_h, cfg.ewma_limit, a.baseline_median,
                         a.baseline_sigma, cfg.baseline_trips, a.alarm_trip, a.onset_trip, a.recent_median,
+                        a.latest_median, a.latest_trip,
                         match a.level { Level::Confirmed => format!("confirmed: still beyond both limits {} trips after the alarm", cfg.confirm_trips), Level::Watch => format!("watch: not yet {} further trips to confirm", cfg.confirm_trips) }
                     )
                 })
@@ -867,6 +984,81 @@ mod tests {
             .unwrap();
         assert_eq!(b.status, BandStatus::Learned);
         assert!(b.p5 <= b.median && b.median <= b.p95);
+        // One number per trip must not leave a metric learning for ever.
+        let metric = many
+            .bands
+            .iter()
+            .find(|b| b.regime == Regime::Trip)
+            .unwrap();
+        assert_eq!(metric.status, BandStatus::Learned);
+    }
+
+    fn events(t: &Trace, kind: EventKind) -> Vec<u32> {
+        t.events
+            .iter()
+            .filter(|e| e.kind == kind)
+            .map(|e| e.trip)
+            .collect()
+    }
+
+    #[test]
+    fn a_trace_agrees_with_the_finding_it_explains() {
+        let trips = generate(
+            11,
+            TRIPS,
+            &[Drift::standard(DriftKind::FuelTrimRise, ONSET)],
+        );
+        let r = analyse(&trips, &Config::default());
+        let a = &r.findings[0].anomalies[0];
+        let t = r
+            .traces
+            .iter()
+            .find(|t| t.signal == a.signal && t.regime == a.regime)
+            .unwrap();
+        assert_eq!(events(t, EventKind::Onset), [a.onset_trip]);
+        assert_eq!(events(t, EventKind::Watch), [a.alarm_trip]);
+        assert_eq!(events(t, EventKind::Confirmed), [a.alarm_trip + 4]);
+        // The evidence passes its limit at the alarm and not before.
+        let crossed = t.points.iter().find(|p| p.evidence > 1.0).unwrap();
+        assert_eq!(crossed.trip, a.alarm_trip);
+        assert_eq!(t.points.len(), TRIPS as usize);
+        // "Now" is the newest trip. The drift went on well past the value at the alarm.
+        assert_eq!(a.latest_trip, TRIPS - 1);
+        assert_eq!(a.latest_median, t.points.last().unwrap().median);
+        assert!(a.latest_median > a.recent_median + 2.0);
+    }
+
+    #[test]
+    fn a_dropped_watch_and_a_steady_signal_are_both_traced() {
+        let mut blip = Drift::standard(DriftKind::ClutchCreep, 38);
+        blip.until = Some(48);
+        let r = analyse(&generate(11, TRIPS, &[blip]), &Config::default());
+        assert!(r.findings.is_empty());
+        let clutch: Vec<&Trace> = r
+            .traces
+            .iter()
+            .filter(|t| t.signal == "clutch_engagement_point")
+            .collect();
+        assert!(clutch
+            .iter()
+            .any(|t| !events(t, EventKind::Dropped).is_empty()));
+        assert_eq!(
+            r.dropped_watches,
+            r.traces
+                .iter()
+                .map(|t| events(t, EventKind::Dropped).len())
+                .sum::<usize>()
+        );
+        let steady = r
+            .traces
+            .iter()
+            .find(|t| t.signal == "long_term_fuel_trim")
+            .unwrap();
+        assert_eq!(steady.events.len(), 1, "learned, and nothing since");
+        assert!(steady.points.iter().all(|p| p.evidence <= 1.0));
+        // Too few trips: a trace that is still learning, with no events.
+        let few = analyse(&generate(4, 10, &[]), &Config::default());
+        assert!(few.traces.iter().all(|t| t.events.is_empty()));
     }
 
     #[test]

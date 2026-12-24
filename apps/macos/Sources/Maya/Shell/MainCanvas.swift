@@ -69,6 +69,7 @@ struct MainCanvas: View {
         switch model.selection {
         case .overview: HomeView()
         case .health: HealthView()
+        case .insights: InsightsView()
         case .liveData: LiveDataView()
         case .observability: ObservabilityView()
         case .faults: FaultsView()

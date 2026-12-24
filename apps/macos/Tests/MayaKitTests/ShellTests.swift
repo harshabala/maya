@@ -71,7 +71,7 @@ private func decodeProfile(_ json: String) throws -> VehicleRecord {
 @Test func sidebarShowsOnlyPagesWithSomethingOnThem() {
     let shown = SidebarItem.sidebarEntries(developerMode: false).map(\.item)
     #expect(shown == [
-        .overview, .health, .liveData, .observability,
+        .overview, .health, .insights, .liveData, .observability,
         .faults, .diagnostics, .twin, .modules,
         .planned, .settings,
     ])

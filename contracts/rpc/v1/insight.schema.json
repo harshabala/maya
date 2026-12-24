@@ -4,12 +4,59 @@
   "title": "insight.find result",
   "description": "Findings for a set of trips. `synthetic` is true only for the demo trips Maya generates itself; the app must label every such finding as demo data. Findings are `watch` when first raised and `confirmed` after the drift persists (ADR-016).",
   "type": "object",
-  "required": ["synthetic", "source_label", "trips_analysed", "dropped_watches", "findings"],
+  "required": ["synthetic", "source_label", "trips_analysed", "dropped_watches", "confirm_trips", "traces", "findings"],
   "properties": {
     "synthetic": { "type": "boolean" },
     "source_label": { "type": "string" },
     "trips_analysed": { "type": "integer", "minimum": 0 },
     "dropped_watches": { "type": "integer", "minimum": 0 },
+    "confirm_trips": { "type": "integer", "minimum": 1 },
+    "traces": {
+      "description": "The detector's working for every watched signal and condition, found or not. `evidence` is the share of the alarm limit reached; it passes 1 exactly when a watch is raised.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["signal", "signal_name", "unit", "regime", "state", "finding", "baseline_trips", "band", "points", "events"],
+        "properties": {
+          "signal": { "type": "string" },
+          "signal_name": { "type": "string" },
+          "unit": { "type": ["string", "null"] },
+          "regime": { "type": "string" },
+          "state": { "enum": ["learning", "steady", "watch", "confirmed"] },
+          "finding": { "type": ["string", "null"] },
+          "baseline_trips": { "type": "integer", "minimum": 0 },
+          "band": {
+            "type": "object",
+            "required": ["p5", "median", "p95"],
+            "properties": { "p5": { "type": "number" }, "median": { "type": "number" }, "p95": { "type": "number" } }
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["trip", "median", "samples", "evidence"],
+              "properties": {
+                "trip": { "type": "integer" },
+                "median": { "type": "number" },
+                "samples": { "type": "integer", "minimum": 1 },
+                "evidence": { "type": "number", "minimum": 0 }
+              }
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["trip", "kind"],
+              "properties": {
+                "trip": { "type": "integer" },
+                "kind": { "enum": ["learned", "onset", "watch", "confirmed", "dropped"] }
+              }
+            }
+          }
+        }
+      }
+    },
     "findings": {
       "type": "array",
       "items": {

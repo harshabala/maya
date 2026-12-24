@@ -5,6 +5,7 @@ Format: Keep a Changelog. Versioning: SemVer (workspace version in `core/Cargo.t
 ## [Unreleased]
 
 ### Changed
+- Insights page: every watched sensor with its verdict, drift chart, evidence against the alarm limit, and the steps behind it, replayable trip by trip. `insight.find` now returns that working as `traces`. A confirmed change can be copied as a workshop note, and a change can be set aside with a reason until Maya quits. Synthetic demo trips only.
 - Interface rework. One icon set (Phosphor, MIT) drawn as shapes replaces SF Symbols. Every page shares one frame, one heading and one set of components; the design is in `DESIGN.md`. Text colours now clear 4.5:1 in dark and light. The Inspector is closed until a value is clicked, so pages have the whole window.
 - Trips, Maintenance, Library and Insights were four empty pages. They are now one Planned page that says what each is waiting for. The unused Features, Changes and Research destinations are gone.
 - The footer no longer repeats the source, so "Not received" and "Listen-only" are never cut off.

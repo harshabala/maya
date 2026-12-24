@@ -20,6 +20,7 @@ extension SidebarItem {
         var entries: [SidebarEntry] = [
             SidebarEntry(section: "", item: .overview),
             SidebarEntry(section: "Understand", item: .health),
+            SidebarEntry(section: "Understand", item: .insights),
             SidebarEntry(section: "Understand", item: .liveData),
             SidebarEntry(section: "Understand", item: .observability),
             SidebarEntry(section: "Diagnose", item: .faults),
@@ -39,6 +40,7 @@ extension SidebarItem {
         switch self {
         case .overview: return .house
         case .health: return .heartbeat
+        case .insights: return .lightbulb
         case .liveData: return .waveform
         case .observability: return .binoculars
         case .faults: return .stethoscope
@@ -56,6 +58,7 @@ extension SidebarItem {
         switch self {
         case .overview: return "Home"
         case .health: return "Health"
+        case .insights: return "Insights"
         case .liveData: return "Live"
         case .observability: return "Observability"
         case .faults: return "Faults"
