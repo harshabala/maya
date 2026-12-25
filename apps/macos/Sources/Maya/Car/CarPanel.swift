@@ -87,7 +87,11 @@ struct CarPanel: View {
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        finding(sensor, palette)
+        if let spot = model.weakSpot(on: sensor), let report = model.failureReport {
+            weakSpot(WeakSpotStory(spot: spot, report: report), palette)
+        } else {
+            finding(sensor, palette)
+        }
         fact("How it measures", sensor.measures, palette)
         VStack(alignment: .leading, spacing: MayaSpace.s8) {
             Text("How it's connected")
@@ -101,6 +105,21 @@ struct CarPanel: View {
             .foregroundStyle(palette.faint)
             .fixedSize(horizontal: false, vertical: true)
             .help(CarSensor.sources.map { "\($0.title): \($0.url)" }.joined(separator: "\n"))
+    }
+
+    private func weakSpot(_ story: WeakSpotStory, _ palette: MayaPalette) -> some View {
+        VStack(alignment: .leading, spacing: MayaSpace.s8) {
+            StatusCapsule(story.label, tone: (story.report.state(story.spot) ?? .steady).tone)
+            VStack(alignment: .leading, spacing: MayaSpace.s2) {
+                Text(story.spot.name).font(MayaType.bodyEmphasis)
+                Text(story.conclusion).font(MayaType.body)
+            }
+            .foregroundStyle(palette.text)
+            .fixedSize(horizontal: false, vertical: true)
+            Text("Open it below for the full history.")
+                .font(MayaType.caption)
+                .foregroundStyle(palette.muted)
+        }
     }
 
     /// What Maya has noticed, else the live value or a plain statement that there is none.

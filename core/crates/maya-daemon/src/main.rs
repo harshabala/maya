@@ -1,4 +1,5 @@
 mod capture;
+mod failure;
 mod insight;
 mod observability;
 mod packs;

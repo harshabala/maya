@@ -7,8 +7,8 @@
 
 use maya_insight::synth::{generate, Drift, DriftKind};
 use maya_insight::{
-    analyse, Config, Direction, EventKind, Finding, Level, Partner, Point, Reading, Regime, Report,
-    Trace, Trip,
+    analyse, Anomaly, Config, Direction, EventKind, Finding, Level, Partner, Point, Reading,
+    Regime, Report, Trace, Trip,
 };
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -29,6 +29,9 @@ fn display_name(key: &str) -> String {
         "clutch_engagement_point" => return "Clutch engagement point".into(),
         "radiator_outlet_temperature" => return "Radiator outlet temperature".into(),
         "intake_manifold_pressure" => return "Intake manifold pressure".into(),
+        "gearbox_pump_interval_s" => return "Time between pump starts".into(),
+        "clutch_travel" => return "Clutch travel to grip".into(),
+        "cam_crank_offset" => return "Camshaft behind crankshaft".into(),
         _ => {}
     }
     maya_knowledge::WANTED_SIGNALS
@@ -117,7 +120,7 @@ fn demo_trips() -> Vec<Trip> {
     trips
 }
 
-fn parse_trips(v: &Value) -> Result<Vec<Trip>, String> {
+pub(crate) fn parse_trips(v: &Value) -> Result<Vec<Trip>, String> {
     let arr = v.as_array().ok_or("trips must be an array")?;
     if arr.len() > MAX_TRIPS {
         return Err(format!("at most {MAX_TRIPS} trips"));
@@ -296,19 +299,36 @@ fn trace_json(t: &Trace, report: &Report, units: &BTreeMap<String, String>) -> V
             .find(|a| a.signal == t.signal && a.regime == t.regime)?;
         Some((f, a))
     });
-    let state = match hit {
-        Some((_, a)) if a.level == Level::Confirmed => "confirmed",
+    working_json(
+        t,
+        state(t, hit.map(|(_, a)| a)),
+        hit.map(|(f, _)| f.id.as_str()),
+        units.get(&t.signal).map(String::as_str),
+    )
+}
+
+pub(crate) fn state(t: &Trace, drift: Option<&Anomaly>) -> &'static str {
+    match drift {
+        Some(a) if a.level == Level::Confirmed => "confirmed",
         Some(_) => "watch",
         None if t.events.is_empty() => "learning",
         None => "steady",
-    };
+    }
+}
+
+pub(crate) fn working_json(
+    t: &Trace,
+    state: &str,
+    finding: Option<&str>,
+    unit: Option<&str>,
+) -> Value {
     json!({
         "signal": t.signal,
         "signal_name": display_name(&t.signal),
-        "unit": units.get(&t.signal),
+        "unit": unit,
         "regime": t.regime.label(),
         "state": state,
-        "finding": hit.map(|(f, _)| f.id.as_str()),
+        "finding": finding,
         "baseline_trips": t.baseline_trips,
         "band": { "p5": t.baseline_p5, "median": t.baseline_median, "p95": t.baseline_p95 },
         "points": t.points.iter().map(|p| json!({

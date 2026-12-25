@@ -32,7 +32,7 @@ There is no transmit path in this version. No UDS writes, adaptations, or hidden
 | Findings engine | `maya-insight`: personal bands, CUSUM/EWMA drift detection, `watch` / `confirmed` levels; proven on synthetic drift fixtures only |
 | Digital twin | Placeholder twin built from the profile, `twin.get`, `plan.rehearse`, `twin.rollback`, persisted rehearsal journal |
 | Ask Maya | Citation gate only: uncited car claims are rejected by the app. No live model or API keys connected |
-| macOS app | SwiftUI app (Home with Findings, Insights, Live, Health with the car in 3D, Faults, Diagnostics, Modules, Observability, Twin, Settings) that starts the daemon itself |
+| macOS app | SwiftUI app (Home with Findings, Insights, Live, Health with the car in 3D and its known weak spots, Faults, Diagnostics, Modules, Observability, Twin, Settings) that starts the daemon itself |
 
 ## Quick start
 

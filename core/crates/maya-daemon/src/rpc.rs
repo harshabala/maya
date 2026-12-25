@@ -152,6 +152,7 @@ const ALLOWED: &[&str] = &[
     "diag.dry_run",
     "observability.get_map",
     "insight.find",
+    "failure.watch",
     "twin.get",
     "plan.rehearse",
     "twin.rollback",
@@ -379,6 +380,10 @@ impl AppState {
             "plan.rehearse" => self.plan_rehearse(req.id, &req.params),
             "twin.rollback" => self.twin_rollback(req.id),
             "insight.find" => match crate::insight::find(&req.params) {
+                Ok(v) => RpcResponse::ok(req.id, v),
+                Err(e) => RpcResponse::err(req.id, -32602, e),
+            },
+            "failure.watch" => match crate::failure::find(&req.params) {
                 Ok(v) => RpcResponse::ok(req.id, v),
                 Err(e) => RpcResponse::err(req.id, -32602, e),
             },

@@ -66,11 +66,16 @@ private func captureReview(_ model: AppModel, directory: String) async {
         scroll.contentView.scroll(to: .zero)
     }
 
+    if ProcessInfo.processInfo.environment["MAYA_CAPTURE_WEAK_SPOTS"] != nil {
+        await captureWeakSpots(model, directory)
+        return
+    }
     if ProcessInfo.processInfo.environment["MAYA_CAPTURE_CAR"] != nil {
         await captureCar(model, directory)
         return
     }
     await captureCar(model, directory)
+    await captureWeakSpots(model, directory)
     for item in [SidebarItem.liveData, .faults, .modules, .planned, .settings] {
         model.selection = item
         capture(directory, "screen-\(item.rawValue.replacingOccurrences(of: " ", with: "-").lowercased())")
@@ -236,6 +241,36 @@ private func capture(_ directory: String, _ name: String, width: CGFloat = 1280,
 }
 
 /// Health on the whole car, on two sensors, painted, and in light.
+@MainActor
+private func captureWeakSpots(_ model: AppModel, _ directory: String) async {
+    let dark = NSApp.appearance
+    model.selection = .health
+    _ = await CarModel.load()
+    await model.refreshFailures()
+    model.weakSpot = .coolantLeak
+    await pause()
+    capture(directory, "weak-no-data", height: 2000)
+    await model.setDemoFindings(true)
+    for spot in WeakSpot.allCases {
+        model.weakSpot = spot
+        await pause()
+        capture(directory, "weak-\(spot.rawValue)", height: 2000)
+    }
+    model.selection = .overview
+    await pause()
+    capture(directory, "weak-home", height: 1250)
+    model.selection = .health
+    model.weakSpot = .gearboxPressure
+    NSApp.appearance = NSAppearance(named: .aqua)
+    model.carSensor = "G270"
+    await pause()
+    capture(directory, "weak-light", height: 2000)
+    NSApp.appearance = dark
+    model.carSensor = nil
+    model.weakSpot = nil
+    await model.setDemoFindings(false)
+}
+
 @MainActor
 private func captureCar(_ model: AppModel, _ directory: String) async {
     let dark = NSApp.appearance

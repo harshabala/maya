@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://maya.local/contracts/rpc/v1/failure.schema.json",
+  "title": "failure.watch result",
+  "description": "What Maya makes of the ways this car is known to fail (ADR-021). `synthetic` is true only for the demo trips Maya generates itself. A watch is present only when its signal has trips.",
+  "type": "object",
+  "required": ["synthetic", "source_label", "watches", "tank", "drills"],
+  "properties": {
+    "synthetic": { "type": "boolean" },
+    "source_label": { "type": "string" },
+    "watches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "state", "trace", "trips_left"],
+        "properties": {
+          "key": { "enum": ["gearbox_pressure", "clutch_wear", "timing_chain"] },
+          "state": { "enum": ["learning", "steady", "watch", "confirmed"] },
+          "trace": { "description": "The same shape as a trace in insight.schema.json, corrected for the weather.", "type": "object" },
+          "trips_left": {
+            "description": "Null unless synthetic and confirmed. `high` is null when the limit may never be reached.",
+            "type": ["object", "null"],
+            "required": ["low", "high"],
+            "properties": { "low": { "type": "integer", "minimum": 0 }, "high": { "type": ["integer", "null"] } }
+          }
+        }
+      }
+    },
+    "tank": {
+      "type": "object",
+      "required": ["state", "checks"],
+      "properties": {
+        "state": { "enum": ["learning", "steady", "watch", "confirmed", null] },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["day", "level", "topped_up"],
+            "properties": {
+              "day": { "type": "integer", "minimum": 0 },
+              "level": { "description": "0 is the MIN mark and 100 the MAX mark.", "type": "number", "minimum": 0, "maximum": 100 },
+              "topped_up": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "drills": { "description": "Scores over made-up cars. Not a prediction for the real one.", "type": "object" }
+  }
+}
