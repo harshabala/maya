@@ -86,6 +86,8 @@ final class CarStageView: SCNView {
 
     private var yaw = Follower(View.yaw), pitch = Follower(View.pitch), distance = Follower(View.distance)
     private var focus = [Follower(View.centre.x), Follower(View.centre.y), Follower(View.centre.z)]
+    private var solid = false
+    private var halos: [SCNNode] = []
     private var body = Follower(0)
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
@@ -149,12 +151,14 @@ final class CarStageView: SCNView {
     """
 
     private func dress() {
-        for (kind, rim) in [("body", 0.55), ("glass", 0.3), ("well", 0.0), ("part_seats", 0.4), ("part_cabin", 0.4), ("part_tank", 0.4)] {
+        for (kind, rim) in [("body", 0.55), ("glass", 0.3), ("well", 0.0), ("dark", 0.12), ("lamp", 0.35), ("seam", 3.2), ("light", 1.6), ("part_seats", 0.4), ("part_cabin", 0.4), ("part_tank", 0.4)] {
             let material = SCNMaterial()
             material.lightingModel = .blinn
             material.shaderModifiers = [.fragment: Self.skin]
             material.setValue(rim, forKey: "rim")
             material.name = kind
+            // Openings are single sheets, seen from either side.
+            material.isDoubleSided = kind == "dark" || kind == "well"
             skins.append(material)
             for part in car.parts(kind) {
                 part.node.geometry?.materials = [material]
@@ -183,6 +187,16 @@ final class CarStageView: SCNView {
             part.node.geometry?.materials = [flat(.constant, through: true)]
             part.node.renderingOrder = 30
             sensors[part.name] = part.node
+            // On the painted car a pale edge keeps a dark dot clear of the lamps and tyres.
+            if let edge = part.node.geometry?.copy() as? SCNGeometry {
+                edge.materials = [flat(.constant, through: true)]
+                edge.firstMaterial?.diffuse.contents = NSColor(Self.paper.raised)
+                let halo = SCNNode(geometry: edge)
+                halo.renderingOrder = 29
+                halo.scale = SCNVector3(1.35, 1.35, 1.35)
+                part.node.addChildNode(halo)
+                halos.append(halo)
+            }
         }
         for (node, order) in [(ring, 31), (pulse, 32)] {
             node.geometry?.materials = [flat(.constant, through: true)]
@@ -223,10 +237,10 @@ final class CarStageView: SCNView {
     ) {
         self.reduceMotion = reduceMotion
         let repaint = palette != self.palette || marks != self.marks
-        let moved = shown != self.shown
-        (self.marks, self.palette, self.shown) = (marks, palette, shown)
+        let moved = shown != self.shown || solid != self.solid
+        (self.marks, self.palette, self.shown, self.solid) = (marks, palette, shown, solid)
         if repaint { paint(palette) }
-        if repaint || moved { highlight(palette) }
+        if repaint || moved { highlight(solid ? Self.paper : palette) }
         body.target = solid ? 1 : 0
         if held != self.held {
             self.held = held
@@ -235,22 +249,38 @@ final class CarStageView: SCNView {
         wake()
     }
 
+    /// The owner's car is white in both themes, so what is drawn on it takes the light theme's inks.
+    private static let paper = MayaPalette(.light)
+
     private func paint(_ palette: MayaPalette) {
         let ink = NSColor(palette.text).usingColorSpace(.sRGB) ?? .white
         let dark = palette.scheme == .dark
         for material in skins {
             switch material.name {
-            case "body", "glass", "well", "part_seats", "part_cabin", "part_tank":
+            case "body", "glass", "well", "dark", "lamp", "seam", "light", "part_seats", "part_cabin", "part_tank":
                 material.setValue(SCNVector3(ink.redComponent, ink.greenComponent, ink.blueComponent), forKey: "ink")
-                material.diffuse.contents = NSColor(material.name == "glass" || material.name == "well" ? palette.background : (dark ? palette.faint : palette.hover))
-                material.specular.contents = NSColor(palette.faint)
-                material.shininess = 0.6
+                material.diffuse.contents = NSColor(skinColor(material.name))
+                material.specular.contents = NSColor(Self.paper.faint)
+                material.shininess = 0.45
+                if material.name == "body" {  // lifts the shaded side, so it reads as white and not grey
+                    material.emission.contents = NSColor(Self.paper.raised)
+                    material.emission.intensity = 0.07
+                }
             case "trim": material.diffuse.contents = NSColor(dark ? palette.muted : palette.faint)
             case "tyre": material.diffuse.contents = NSColor(dark ? palette.raised : palette.muted)
             default: material.diffuse.contents = NSColor(dark ? palette.faint : palette.hover)
                 material.specular.contents = NSColor(dark ? palette.faint : palette.surface)
                 material.shininess = 0.3
             }
+        }
+    }
+
+    /// The painted car: white panels, dark openings and joints.
+    private func skinColor(_ kind: String?) -> Color {
+        switch kind {
+        case "glass", "well", "dark", "seam": Self.paper.text
+        case "lamp": Self.paper.muted
+        default: Self.paper.raised
         }
     }
 
@@ -270,6 +300,7 @@ final class CarStageView: SCNView {
             let tint: Color = code == shown ? palette.lotus : (marks[code] == .watch ? palette.watch : palette.text)
             node.geometry?.firstMaterial?.diffuse.contents = NSColor(tint)
         }
+        for halo in halos { halo.isHidden = !solid }
         ring.isHidden = shown == nil
         ring.geometry?.firstMaterial?.diffuse.contents = gold
         pulse.geometry?.firstMaterial?.diffuse.contents = NSColor(palette.text)
