@@ -149,12 +149,14 @@ final class CarStageView: SCNView {
     """
 
     private func dress() {
-        for (kind, rim) in [("body", 0.55), ("glass", 0.3), ("well", 0.0), ("part_seats", 0.4), ("part_cabin", 0.4), ("part_tank", 0.4)] {
+        for (kind, rim) in [("body", 0.55), ("glass", 0.3), ("well", 0.0), ("dark", 0.12), ("lamp", 0.35), ("seam", 3.2), ("light", 1.6), ("part_seats", 0.4), ("part_cabin", 0.4), ("part_tank", 0.4)] {
             let material = SCNMaterial()
             material.lightingModel = .blinn
             material.shaderModifiers = [.fragment: Self.skin]
             material.setValue(rim, forKey: "rim")
             material.name = kind
+            // Openings are single sheets, seen from either side.
+            material.isDoubleSided = kind == "dark" || kind == "well"
             skins.append(material)
             for part in car.parts(kind) {
                 part.node.geometry?.materials = [material]
@@ -240,17 +242,27 @@ final class CarStageView: SCNView {
         let dark = palette.scheme == .dark
         for material in skins {
             switch material.name {
-            case "body", "glass", "well", "part_seats", "part_cabin", "part_tank":
+            case "body", "glass", "well", "dark", "lamp", "seam", "light", "part_seats", "part_cabin", "part_tank":
                 material.setValue(SCNVector3(ink.redComponent, ink.greenComponent, ink.blueComponent), forKey: "ink")
-                material.diffuse.contents = NSColor(material.name == "glass" || material.name == "well" ? palette.background : (dark ? palette.faint : palette.hover))
-                material.specular.contents = NSColor(palette.faint)
-                material.shininess = 0.6
+                material.diffuse.contents = NSColor(skinColor(material.name, palette, dark: dark))
+                material.specular.contents = NSColor(dark ? palette.muted : palette.faint)
+                material.shininess = 0.45
             case "trim": material.diffuse.contents = NSColor(dark ? palette.muted : palette.faint)
             case "tyre": material.diffuse.contents = NSColor(dark ? palette.raised : palette.muted)
             default: material.diffuse.contents = NSColor(dark ? palette.faint : palette.hover)
                 material.specular.contents = NSColor(dark ? palette.faint : palette.surface)
                 material.shininess = 0.3
             }
+        }
+    }
+
+    /// The painted car: pale panels, dark openings and joints.
+    private func skinColor(_ kind: String?, _ palette: MayaPalette, dark: Bool) -> Color {
+        switch kind {
+        case "glass", "well", "dark", "seam": dark ? palette.background : palette.text
+        case "lamp": dark ? palette.surface : palette.muted
+        case "light": dark ? palette.text : palette.surface
+        default: dark ? palette.faint : palette.hover
         }
     }
 
