@@ -17,8 +17,12 @@ struct HealthView: View {
     private var shown: String? { hovered ?? model.carSensor }
 
     var body: some View {
+        ScrollViewReader { scroll in page(scroll) }
+    }
+
+    private func page(_ scroll: ScrollViewProxy) -> some View {
         let palette = MayaPalette(colorScheme)
-        Page(
+        return Page(
             item: .health,
             subtitle: "Where every sensor sits, and what Maya makes of it.",
             accessory: {
@@ -52,9 +56,18 @@ struct HealthView: View {
                         .frame(width: 304, height: stage, alignment: .top)
                 }
             }
+            .id("car")
+            WeakSpots()
             SensorIndex(hovered: $hovered)
         }
         .onExitCommand { model.carSensor = nil }
+        // The car may be out of sight when a sensor further down the page is picked.
+        .onChange(of: model.carSensor) { _, sensor in
+            guard sensor != nil else { return }
+            withAnimation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion)) { scroll.scrollTo("car", anchor: .top) }
+        }
+        // Arriving from Home, the weak spot is what was asked for.
+        .onAppear { if let spot = model.weakSpot { scroll.scrollTo(spot, anchor: .top) } }
         .task {
             let loaded = await CarModel.load()
             withAnimation(MayaMotion.choose(MayaMotion.curve(0.4), reduceMotion: reduceMotion)) { car = loaded }

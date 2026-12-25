@@ -4,9 +4,12 @@
 use crate::{Point, Trip};
 
 /// SplitMix64 with a Box-Muller normal. Deterministic across platforms.
-struct Rng(u64);
+pub(crate) struct Rng(u64);
 
 impl Rng {
+    pub(crate) fn new(seed: u64) -> Self {
+        Rng(seed.wrapping_mul(0xD134_2543_DE82_EF95).wrapping_add(1))
+    }
     fn next_u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
@@ -14,10 +17,10 @@ impl Rng {
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         z ^ (z >> 31)
     }
-    fn unit(&mut self) -> f64 {
+    pub(crate) fn unit(&mut self) -> f64 {
         ((self.next_u64() >> 11) as f64 + 0.5) / (1u64 << 53) as f64
     }
-    fn normal(&mut self, sd: f64) -> f64 {
+    pub(crate) fn normal(&mut self, sd: f64) -> f64 {
         sd * (-2.0 * self.unit().ln()).sqrt() * (std::f64::consts::TAU * self.unit()).cos()
     }
 }
@@ -103,7 +106,7 @@ const TRIP_SECONDS: u32 = 1300;
 /// `coolant_temperature` is what the sensor says. `radiator_outlet_temperature` follows the
 /// real coolant, so an ageing sensor leaves it alone.
 pub fn generate(seed: u64, trips: u32, drifts: &[Drift]) -> Vec<Trip> {
-    let mut rng = Rng(seed.wrapping_mul(0xD134_2543_DE82_EF95).wrapping_add(1));
+    let mut rng = Rng::new(seed);
     (0..trips)
         .map(|id| {
             let add = |kind: DriftKind| {

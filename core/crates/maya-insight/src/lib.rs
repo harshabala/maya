@@ -6,6 +6,7 @@
 //! and no model. Findings only ever add a "watch" or "confirmed" note. There is deliberately
 //! no input for manufacturer fault state and nothing here can suppress one.
 
+pub mod failure;
 pub mod synth;
 
 use std::collections::BTreeMap;
@@ -112,6 +113,9 @@ pub struct Config {
     /// `still_sigma` it has not, and between them the cross-check makes no claim.
     pub moved_sigma: f64,
     pub still_sigma: f64,
+    /// The metric that holds each trip's outside temperature. With it, whole-trip metrics are
+    /// corrected for the weather before they are watched. `None` leaves them as measured.
+    pub weather: Option<String>,
 }
 
 /// `other`, in `other_regime`, sees the same part of the car as `signal` in `regime` by a
@@ -144,6 +148,7 @@ impl Default for Config {
             trend_trips: 11,
             moved_sigma: 2.0,
             still_sigma: 1.0,
+            weather: None,
         }
     }
 }
@@ -459,10 +464,51 @@ fn trip_stats(trips: &[Trip], cfg: &Config) -> BTreeMap<(String, Regime), Vec<Tr
     out
 }
 
+/// Takes the weather out of every whole-trip metric.
+///
+/// How much a metric follows the outside temperature is read from the change between one trip
+/// and the next. Wear moves too slowly to show there, so a season cannot pass for wear or hide
+/// it. Each trip is corrected only with what was known by then.
+fn correct_for_weather(
+    stats: &mut BTreeMap<(String, Regime), Vec<TripStat>>,
+    weather: &str,
+    cfg: &Config,
+) {
+    let Some(outside) = stats.remove(&(weather.to_string(), Regime::Trip)) else {
+        return;
+    };
+    let outside: BTreeMap<u32, f64> = outside.iter().map(|r| (r.trip, r.median)).collect();
+    for ((_, regime), rows) in stats.iter_mut() {
+        if *regime != Regime::Trip {
+            continue;
+        }
+        rows.retain(|r| outside.contains_key(&r.trip));
+        let temps: Vec<f64> = rows.iter().map(|r| outside[&r.trip]).collect();
+        let learned = cfg.baseline_trips.min(rows.len());
+        let Some(usual) = median(&temps[..learned]) else {
+            continue;
+        };
+        let (mut both, mut square) = (0.0, 0.0);
+        let mut follows = vec![0.0; rows.len()];
+        for i in 1..rows.len() {
+            let step = temps[i] - temps[i - 1];
+            both += step * (rows[i].median - rows[i - 1].median);
+            square += step * step;
+            follows[i] = if square > 0.0 { both / square } else { 0.0 };
+        }
+        for i in 0..rows.len() {
+            rows[i].median -= follows[i.max(learned - 1)] * (temps[i] - usual);
+        }
+    }
+}
+
 // ---------------------------------------------------------------- analysis
 
 pub fn analyse(trips: &[Trip], cfg: &Config) -> Report {
-    let stats = trip_stats(trips, cfg);
+    let mut stats = trip_stats(trips, cfg);
+    if let Some(weather) = &cfg.weather {
+        correct_for_weather(&mut stats, weather, cfg);
+    }
     let mut bands = Vec::new();
     let mut anomalies = Vec::new();
     let mut traces = Vec::new();

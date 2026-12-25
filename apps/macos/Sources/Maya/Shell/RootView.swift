@@ -43,6 +43,8 @@ struct RootView: View {
         // The Inspector opens however it is triggered: a click on any value, ⌥⌘I, Ask.
         .animation(MayaMotion.choose(MayaMotion.screen, reduceMotion: reduceMotion), value: model.rightColumnVisible)
         .background(palette.background.ignoresSafeArea())
+        // Home and Health both speak of weak spots, so they are read as soon as the core answers.
+        .task(id: model.isConnected) { if model.isConnected { await model.refreshFailures() } }
         .environment(\.inspectReading) { label, reading in
             model.inspect(label: label, reading: reading)
         }

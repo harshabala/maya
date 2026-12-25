@@ -1,0 +1,56 @@
+{
+  "already_worn": {
+    "clutch_wear": {
+      "caught": 182,
+      "notice": 62.5,
+      "notice_poor": 14.0,
+      "runs": 200
+    },
+    "gearbox_pressure": {
+      "caught": 182,
+      "notice": 63.5,
+      "notice_poor": 15.0,
+      "runs": 200
+    },
+    "timing_chain": {
+      "caught": 182,
+      "notice": 70.0,
+      "notice_poor": 18.1,
+      "runs": 200
+    }
+  },
+  "failures": {
+    "clutch_wear": {
+      "caught": 200,
+      "notice": 79.5,
+      "notice_poor": 25.900000000000002,
+      "runs": 200
+    },
+    "gearbox_pressure": {
+      "caught": 196,
+      "notice": 81.0,
+      "notice_poor": 25.0,
+      "runs": 200
+    },
+    "timing_chain": {
+      "caught": 200,
+      "notice": 85.5,
+      "notice_poor": 26.900000000000002,
+      "runs": 200
+    }
+  },
+  "healthy": {
+    "alarmed": 7,
+    "cars": 400
+  },
+  "tank": {
+    "caught": 392,
+    "notice": 82.5,
+    "notice_poor": 20.0,
+    "runs": 400
+  },
+  "tank_healthy": {
+    "alarmed": 2,
+    "cars": 400
+  }
+}

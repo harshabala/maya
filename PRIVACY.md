@@ -8,6 +8,7 @@ Under `~/Library/Application Support/Maya` (or `MAYA_DATA_DIR`), directory mode 
 
 - `maya.sqlite`: vehicle profile (nickname, optional VIN you enter, model info), capture session metadata (adapter/firmware identity, serial device path, bitrate, timestamps, frame counts, notes), knowledge packs, stored AI/action-plan proposals.
 - `logs/`: raw rx-only CAN capture files for each session (SHA-256 recorded).
+- Coolant tank readings you save on Health stay in the app's own settings on this Mac. They are not part of a recording or a backup.
 - `twin/rehearsal.json`: the digital-twin rehearsal and its undo journal. It is a simulator state, not a reading from the car. A file that does not undo back to the shipped snapshot is ignored.
 
 The seeded profile has no VIN. A VIN is only stored if you enter it.

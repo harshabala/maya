@@ -195,6 +195,18 @@ public final class AppModel {
         didSet { UserDefaults.standard.set(setAside.mapValues(\.rawValue), forKey: Self.setAsideStore) }
     }
     static let setAsideStore = "maya.setAside"
+    /// The ways this car is known to fail, and what Maya makes of each.
+    public var failureReport: FailureReport?
+    public var failureError: String?
+    /// The weak spot open on Health.
+    public var weakSpot: WeakSpot?
+    /// The owner's own looks at the coolant tank, oldest first. Remembered between launches.
+    public private(set) var tankChecks: [TankCheck] =
+        UserDefaults.standard.data(forKey: AppModel.tankStore)
+            .flatMap { try? JSONDecoder().decode([TankCheck].self, from: $0) } ?? [] {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(tankChecks), forKey: Self.tankStore) }
+    }
+    static let tankStore = "maya.tankChecks"
     /// The sensor held open on the car. `nil` shows the whole car.
     public var carSensor: String?
     /// Whether the car is drawn painted, or see-through.
@@ -527,6 +539,7 @@ public final class AppModel {
             insightTrip = nil
             insightReport = nil
             insightError = nil
+            await refreshFailures()
             return
         }
         let core = self.core
@@ -536,6 +549,53 @@ public final class AppModel {
         } catch {
             insightReport = nil
             insightError = error.localizedDescription
+        }
+        await refreshFailures()
+    }
+
+    public func refreshFailures() async {
+        let (core, demo, tank) = (self.core, demoFindingsEnabled, tankChecks)
+        do {
+            let report = try await Task.detached { try core.failures(demo: demo, tank: tank) }.value
+            // Demo data may have been switched, or a look saved, while this was on its way.
+            guard demo == demoFindingsEnabled, tank == tankChecks else { return }
+            failureReport = report
+            failureError = nil
+        } catch {
+            failureReport = nil
+            failureError = error.localizedDescription
+        }
+    }
+
+    public func saveTankCheck(level: Double, toppedUp: Bool, date: Date = .now) async {
+        tankChecks.append(TankCheck(date: date, level: level, toppedUp: toppedUp))
+        await refreshFailures()
+    }
+
+    public func removeLastTankCheck() async {
+        _ = tankChecks.popLast()
+        await refreshFailures()
+    }
+
+    /// Weak spots with a first sign, or a coolant reading worth a second look.
+    public var weakSpotsShowing: [WeakSpotStory] {
+        guard let failureReport, failureReport.synthetic == demoFindingsEnabled else { return [] }
+        return WeakSpot.allCases
+            .filter { (failureReport.state($0) ?? .steady) >= .watch }
+            .map { WeakSpotStory(spot: $0, report: failureReport) }
+    }
+
+    public func openWeakSpot(_ spot: WeakSpot) {
+        weakSpot = spot
+        carSensor = nil
+        selection = .health
+    }
+
+    /// The weak spot whose first sign this sensor is showing, if any.
+    public func weakSpot(on sensor: CarSensor) -> WeakSpot? {
+        guard let failureReport, failureReport.synthetic == demoFindingsEnabled else { return nil }
+        return WeakSpot.allCases.first {
+            $0.sensorCode == sensor.code && (failureReport.state($0) ?? .steady) >= .watch
         }
     }
 
@@ -613,7 +673,9 @@ public final class AppModel {
     /// The worst verdict on a car sensor, leaving out what the owner set aside.
     public func verdict(_ sensor: CarSensor) -> SensorVerdict? {
         let watched = watched(sensor)
-        return watched.isEmpty ? nil : watched.filter { setAsideReason($0) == nil }.map(\.latest).max() ?? .steady
+        let drifting = watched.filter { setAsideReason($0) == nil }.map(\.latest).max()
+        let failing = weakSpot(on: sensor).flatMap { failureReport?.state($0) }
+        return [drifting, failing].compactMap(\.self).max() ?? (watched.isEmpty ? nil : .steady)
     }
 
     /// Opens Health with one sensor picked out on the car.

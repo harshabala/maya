@@ -108,7 +108,7 @@ public struct SensorTrace: Decodable, Equatable, Identifiable, Sendable {
     }
 }
 
-public enum SensorVerdict: String, Comparable, Sendable {
+public enum SensorVerdict: String, Comparable, Decodable, Sendable {
     case steady, learning, watch, confirmed
 
     private var rank: Int {
