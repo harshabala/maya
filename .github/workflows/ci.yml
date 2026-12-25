@@ -1,17 +1,23 @@
 name: ci
 on:
   push:
+    branches: [develop]
   pull_request:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
   core:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: core
     steps:
       - uses: actions/checkout@v4
+      - name: Install Linux serialport dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libudev-dev pkg-config
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -34,12 +40,14 @@ jobs:
       - run: swift test
         working-directory: apps/macos
   msrv:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: core
     steps:
       - uses: actions/checkout@v4
+      - name: Install Linux serialport dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libudev-dev pkg-config
       - uses: dtolnay/rust-toolchain@1.89.0
       - run: cargo test --workspace --locked --no-run
   supply-chain:

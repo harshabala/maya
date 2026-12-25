@@ -11,3 +11,10 @@ The target experience is a quiet, native Apple-quality macOS application, not a 
 Phase 0 is read-only. Do not add a reachable write path to the adapter.
 
 Read `SAFETY.md` first. Run `./scripts/verify.sh` before finishing. Never add a transmit, write, coding, adaptation or actuation path, never enable the `transmit` feature, and never run anything against a real vehicle or adapter.
+
+## CI
+
+- `.github/workflows/ci.yml` runs on `pull_request` and pushes to `develop` only (not arbitrary branch pushes), with PR-only `concurrency` cancellation to avoid duplicate queued runs.
+- Only `app` (daemon build, smoke test, `swift test`) runs on `macos-latest`.
+- `core`, `msrv`, `supply-chain`, and `schemas` run on `ubuntu-latest`; `core` and `msrv` install `libudev-dev` and `pkg-config` for `serialport`.
+- Keep Rust-only checks off `macos-latest` unless a change requires macOS; `macos-latest` queues frequently time out before a runner is assigned.
